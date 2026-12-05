@@ -18,43 +18,54 @@
 ## 2. Plan par grand axe
 
 ### Axe 1 — Socle comptable (SFD §6.1, SOC-01…07) → `tests/socle-comptable.test.ts`
+
 - **Nominaux** : création d'écriture OD multi-lignes équilibrée → 201 `BROUILLARD`, origine `MANUELLE` par défaut, numéro `OD-xxxxx` ; validation → `VALIDEE` + empreinte SHA-256 (64 hex) ; annulation d'une validée → `ANNULEE` ; filtre des écritures par exercice/statut ; piste d'audit (actions tracées, empreintes chaînées distinctes) ; auxiliaire et analytique conservés sur les lignes.
 - **Limites/erreurs** : écriture déséquilibrée → 422 ; compte inconnu du plan → 422 ; journal inconnu → 422 ; exercice inexistant → 422 ; **exercice verrouillé → 422** (HIS-04) ; ligne négative → 422 ; ligne débit+crédit positifs → 422 ; double validation → 422 ; annulation d'un brouillard → 422 ; **écriture validée non modifiable** (PUT/PATCH → 404, libellé inchangé).
 - **Rôles (SOC-06)** : utilisateur SAISIE → 403 sur valider/annuler, mais peut saisir.
 
 ### Axe 2 — Affectation bancaire (SFD §6.2, AFF-01…07)
+
 - MVP : pas d'endpoint de flux bancaire sur `main`. Testable dès livraison : import de flux, affectation compte/auxiliaire/TVA ligne à ligne, règles automatiques avec validation manuelle, zone brouillard, lettrage, pièce jointe sur la ligne (AFF-06), puce IA **à la demande uniquement** (jamais de déclenchement automatique — CDC §2.2).
 - **À tracer** : AFF-07 (affectation + pièce en < 30 s) = test de performance manuel.
 
 ### Axe 3 — Opérations diverses (SFD §6.3, OD-01…04)
+
 - Couvert via le journal OD (création multi-lignes, équilibrage en temps réel, annulation — voir ECART-OD-04). OD récurrentes/régularisation : non livrées, à tester à la livraison (modèles modifiables avant validation, OD-02).
 
 ### Axe 4 — États, historique et FEC (SFD §6.3/§6.4, SOC-03, HIS-01…06) → `tests/etats-fec.test.ts`
+
 - **Nominaux** : balance et grand livre **uniquement sur écritures VALIDEE**, solde = débit − crédit, grand livre avec solde cumulé et filtre par compte ; export FEC téléchargeable (`FEC_<exercice>.txt`), en-tête 12 colonnes, montants en format français (`250,00`), séparateur CRLF, brouillard exclu.
 - **Limites** : compte absent de la balance si seule écriture brouillard ; FEC d'un exercice sans écriture validée = en-tête seul.
 - **Non livré** : comparaison N/N-1/N-2 avec SIG (HIS-02), verrouillage avec dérogation tracée (HIS-04), exports PDF/tableur (HIS-05) → ECART-TRI-01 et ECART-FEC-01/02 pour le FEC (voir §3).
 
 ### Axe 5 — Connexion bancaire et justificatifs (SFD §6.5, BAN-01…09)
+
 - Non livré sur `main` (modèles `FluxBancaire`/`Piece` présents, pas d'endpoints). Cas à préparer : synchro manuelle du compte sélectionné, fallback CSV annualisé avec contrôle de doublons, détection de doublon par empreinte, rattachement automatique pièce↔écriture, rapprochement à 3 temps avec alerte d'écart, renouvellement SCA 90 jours.
 
 ### Axe 6 — Facturation électronique (SFD §6.6, FE-01…06) — P2
+
 - Non livré. Cas à préparer : cycle de vie (déposée/rejetée/lue/acceptée), contrôles SIREN/SIRET et mentions obligatoires avant émission, cohérence avec le régime TVA (FE-06), couche d'adaptation découplée (FE-01).
 
 ### Axe 7 — TVA activable/désactivable (SFD §6.7, TVA-01…06) — P2
+
 - Non livré (champ `regimeTva` en base). Cas à préparer : mode désactivé = aucune ventilation demandée, mention « TVA non applicable, art. 293 B du CGI », aucune déclaration générée ; réactivation avec prise d'effet à date choisie ; CA3/CA12 selon régime ; propagation de bout en bout (TVA-06).
 
 ### Axe 8 — EDI fiscal annuel (SFD §6.9, EDI-01…09) — P2
+
 - Non livré. Cas à préparer : génération sans ressaisie depuis l'exercice clôturé, contrôles de cohérence (total bilan, résultat), formulaires 2050–2059/2033/2065/2035/2042/2058-A…G/2072, accusé de réception archivé, mode dégradé PDF/EDI, aucun formulaire TVA si TVA désactivée (EDI-09).
 
 ### Axe 9 — Sécurité, rôles et Configuration (SFD §6.8, CFG-01…07, SOC-06) → `tests/securite-roles-config.test.ts`
+
 - **Nominaux** : login OK (JWT), `/moi`, lecture des référentiels (société, exercices, plan PCG 2026 complet, 5 journaux BQ/CA/AC/VE/OD).
 - **Limites/erreurs** : mauvais mot de passe / email inconnu → 401 ; login sans champs → 400 ; sans token → 401 ; token invalide → 401 `TOKEN_INVALID` ; rôle SAISIE → 403 sur les clés ; clé sans valeur → 400 ; upsert d'une clé sans doublon.
 - **Confidentialité (CFG-06)** : la valeur d'une clé n'est **jamais** renvoyée (ni en clair, ni en base64) et n'apparaît pas dans le journal d'audit.
 
 ### Axe 10 — Accessibilité RGAA 4.1.2 AA (SFD §6.11, ACC-01…08) — P1 transverse
+
 - Front : maquettes conformes (skip link, focus visible, `label for`, `th scope`, contrastes mesurés §3.4). Tests auto front à renforcer (Karma) : un seul `h1`, `lang="fr"`, titres uniques, puce IA actionnable au clavier. Audit lecteur d'écran / zoom 200 % à tracer manuellement (déclaration d'accessibilité, maquette 14).
 
 ### Axe 11 — Cas limites transverses → `tests/cas-limites.test.ts`
+
 - Tolérance d'équilibrage : écart 0,004 accepté, **0,005 accepté (borne incluse)**, 0,01 refusé.
 - Ligne 0/0 acceptée (comportement limite documenté — à confirmer métier : une écriture de lignes nulles est-elle autorisée ?).
 - Numérotation : numéros uniques et croissants par exercice.
