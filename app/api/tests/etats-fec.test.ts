@@ -98,7 +98,7 @@ describe("HIS-05 — Export FEC (NF Z 42-020)", () => {
     const r = await request(app).get(`/api/v1/exports/fec?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
     const lignes = r.text.split("\r\n").filter((l: string) => l.length > 0);
     expect(lignes[0]).toBe(
-      "JournalCode|JournalLib|EcritureNum|EcritureDate|CompteNum|CompteLib|CompAuxNum|CompAuxLib|EcritureLib|Debit|Credit|EcritureDateJJMMAA"
+      "JournalCode|JournalLib|EcritureNum|EcritureDate|CompteNum|CompteLib|CompAuxNum|CompAuxLib|EcritureLib|Debit|Credit|EcritureSens|DateLettrage|Lettrage|DateValidation|Montantdevise|Idevise|PieceRef"
     );
     expect(lignes.length).toBeGreaterThan(1);
   });

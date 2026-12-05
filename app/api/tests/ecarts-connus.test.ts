@@ -87,7 +87,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
     expect(r.status).toBe(403);
   });
 
-  it.skip("ECART-FEC-01 — FEC NF Z 42-020 : EcritureDate au format AAAAMMJJ (colonne 4), pas JJ/MM/AAAA", async () => {
+  it("ECART-FEC-01 — FEC NF Z 42-020 : EcritureDate au format AAAAMMJJ (colonne 4), pas JJ/MM/AAAA", async () => {
     const r = await request(app).get(`/api/v1/exports/fec?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
     const lignes = r.text.split("\r\n").filter((l: string) => l.length > 0);
     for (const l of lignes.slice(1)) {
@@ -96,7 +96,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
     }
   });
 
-  it.skip("ECART-FEC-02 — FEC NF Z 42-020 : 18 colonnes requises (Lettrage, DateLettrage, DateValidation, Montantdevise, Idevise…), pas 12", async () => {
+  it("ECART-FEC-02 — FEC NF Z 42-020 : 18 colonnes requises (Lettrage, DateLettrage, DateValidation, Montantdevise, Idevise…), pas 12", async () => {
     const r = await request(app).get(`/api/v1/exports/fec?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
     const header = r.text.split("\r\n")[0];
     expect(header.split("|").length).toBeGreaterThanOrEqual(18);
