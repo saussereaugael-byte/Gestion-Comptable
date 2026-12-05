@@ -37,6 +37,7 @@ model Utilisateur {
   societeId     Int
   societe       Societe  @relation(fields: [societeId], references: [id])
   auditLogs     AuditLog[]
+  ecrituresCreees Ecriture[] @relation("EcritureCreateur")
   createdAt     DateTime @default(now())
 }
 
@@ -92,6 +93,8 @@ model Ecriture {
   origine    String   @default("MANUELLE") // MANUELLE | REGLE | BANQUE | OD | EDI
   statut     String   @default("BROUILLARD") // BROUILLARD | VALIDEE | ANNULEE
   empreinte  String?  // hash chaîné (piste d'audit)
+  createdBy  Int?
+  createur   Utilisateur? @relation("EcritureCreateur", fields: [createdBy], references: [id])
   lignes     LigneEcriture[]
   pieces     Piece[]
   createdAt  DateTime @default(now())

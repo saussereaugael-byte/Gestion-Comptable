@@ -11,6 +11,7 @@ const prisma = new PrismaClient();
 
 let token = "";
 let tokenSaisie = "";
+let tokenValidateur = "";
 let exerciceId = 0;
 let saisieUserId = 0;
 
@@ -47,10 +48,21 @@ beforeAll(async () => {
   saisieUserId = u.id;
   const loginSaisie = await request(app).post("/api/v1/auth/login").send({ email: "saisie-test@compta.local", password: "saisie1234" });
   tokenSaisie = loginSaisie.body.token;
+  // Second utilisateur VALIDATION : SOC-06 interdit l'auto-validation
+  const hashV = await argon2.hash("valid1234");
+  await prisma.utilisateur.upsert({
+    where: { email: "validateur@compta.local" },
+    update: { role: "VALIDATION" },
+    create: { email: "validateur@compta.local", passwordHash: hashV, role: "VALIDATION", societeId: ex.societeId },
+  });
+  const loginV = await request(app).post("/api/v1/auth/login").send({ email: "validateur@compta.local", password: "valid1234" });
+  tokenValidateur = loginV.body.token;
 });
 
 afterAll(async () => {
   await prisma.utilisateur.delete({ where: { id: saisieUserId } }).catch(() => undefined);
+  await prisma.auditLog.deleteMany({ where: { utilisateur: { email: "validateur@compta.local" } } }).catch(() => undefined);
+  await prisma.utilisateur.deleteMany({ where: { email: "validateur@compta.local" } }).catch(() => undefined);
   await prisma.$disconnect();
 });
 
@@ -116,7 +128,7 @@ describe("SOC-02/SOC-05 — Validation et annulation", () => {
   it("valide une écriture brouillard : statut VALIDEE + empreinte SHA-256 chaînée (SOC-04)", async () => {
     const c = await creer(ecritureOd());
     const id = c.body.ecriture.id;
-    const v = await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
+    const v = await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     expect(v.status).toBe(200);
     expect(v.body.ecriture.statut).toBe("VALIDEE");
     expect(v.body.ecriture.empreinte).toMatch(/^[0-9a-f]{64}$/);
@@ -125,8 +137,8 @@ describe("SOC-02/SOC-05 — Validation et annulation", () => {
   it("refuse de valider deux fois la même écriture", async () => {
     const c = await creer(ecritureOd());
     const id = c.body.ecriture.id;
-    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
-    const v2 = await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
+    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
+    const v2 = await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     expect(v2.status).toBe(422);
     expect(v2.body.message).toMatch(/déjà validée/i);
   });
@@ -142,19 +154,19 @@ describe("SOC-02/SOC-05 — Validation et annulation", () => {
   it("annule une écriture validée (statut ANNULEE)", async () => {
     const c = await creer(ecritureOd());
     const id = c.body.ecriture.id;
-    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
+    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     const a = await request(app).post(`/api/v1/ecritures/${id}/annuler`).set("Authorization", `Bearer ${token}`);
     expect(a.status).toBe(200);
     expect(a.body.ecriture.statut).toBe("ANNULEE");
     // une écriture annulée ne peut plus être validée ni annulée
-    const v = await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
+    const v = await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     expect(v.status).toBe(422);
   });
 
   it("rend une écriture validée non modifiable : aucune route PUT/PATCH (SOC-05)", async () => {
     const c = await creer(ecritureOd());
     const id = c.body.ecriture.id;
-    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
+    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     const put = await request(app).put(`/api/v1/ecritures/${id}`).set("Authorization", `Bearer ${token}`).send({ libelle: "modifié" });
     const patch = await request(app).patch(`/api/v1/ecritures/${id}`).set("Authorization", `Bearer ${token}`).send({ libelle: "modifié" });
     expect(put.status).toBe(404);
