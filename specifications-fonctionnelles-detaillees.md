@@ -91,6 +91,19 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 - L'information n'est **jamais véhiculée par la seule couleur** (RGAA 10.9) : badges « Débit »/« Crédit » avec libellé explicite, liens du contenu soulignés.
 - Focus clavier toujours visible (anneau 3 px, RGAA 10.7) ; zoom 200 % sans perte de contenu (RGAA 10.4/10.11).
 
+### 3.5 Visuels saisonniers (4 thèmes)
+
+En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose trois autres visuels : **Printemps**, **Été**, **Automne**. **Selon la date du jour, le visuel de la saison courante s'applique automatiquement** (Hiver : 21/12 → 20/03 ; Printemps : 20/03 → 21/06 ; Été : 21/06 → 23/09 ; Automne : 23/09 → 21/12), via une surcouche de variables CSS (`theme-printemps.css`, `theme-ete.css`, `theme-automne.css` sur la base `iceberg.css` + `theme-saison.js`) ; un sélecteur manuel permet de forcer un visuel.
+
+| Visuel | Période | Palette | Contrastes mesurés (WCAG 2.1) |
+| --- | --- | --- | --- |
+| Hiver — Iceberg | 21/12 → 20/03 | bleu glacier / ardoise | ink 12,3:1, muted 5,0:1, accent 6,0:1 — AA |
+| Printemps | 20/03 → 21/06 | vert prairie | ink 11,7:1, muted 5,6:1, accent 6,0:1 — AA |
+| Été | 21/06 → 23/09 | sable / doré | ink 12,4:1, muted 6,1:1, accent 5,0:1 — AA |
+| Automne | 23/09 → 21/12 | roux / citrouille | ink 13,0:1, muted 5,5:1, accent 6,7:1 — AA |
+
+**Les 4 visuels sont conformes à la déclaration d'accessibilité** (RGAA v4.1.2 AA) : chaque palette a des contrastes texte ≥ 4,5:1 et composants ≥ 3:1 mesurés, et la bascule de thème ne change que les couleurs (structure, focus, lecteurs d'écran inchangés).
+
 ---
 
 ## 4. Architecture fonctionnelle (vue d'ensemble)
