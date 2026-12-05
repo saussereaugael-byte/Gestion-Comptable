@@ -13,7 +13,7 @@ Maquettes HTML statiques des écrans de l'application comptable TPE/PME, conform
 | Écran | Module couvert |
 | --- | --- |
 | `01-tableau-de-bord.html` | Tableaux de bord (TRV-05) |
-| `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe (AFF-01…08) |
+| `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe, **rapprochement multi-lignes** : sélection même crédit/fournisseur, « Suggérer l'affectation » depuis un document déposé, validation groupée (AFF-01…11, UC-RAP-01/02) |
 | `03-saisie-od.html` | Opérations diverses + puce IA (OD-01…05) |
 | `04-etats-comptables.html` | Socle comptable, états, piste d'audit (SOC-01…07) |
 | `05-cloture-exercice.html` | Clôture guidée (HIS-01…06) |
@@ -30,6 +30,7 @@ Maquettes HTML statiques des écrans de l'application comptable TPE/PME, conform
 
 - **Puce IA** : l'assistant IA n'est jamais déclenché automatiquement ; il est appelé via la puce « IA » sur chaque écran de saisie pour pré-remplir. L'utilisateur peut corriger, modifier, créer chaque écriture et déposer une pièce jointe quand elle n'est pas présente.
 - **Synchronisation bancaire** : écran dédié permettant de sélectionner le compte à synchroniser, avec à défaut le chargement d'exports comptables annualisés en CSV et un encart de glisser-déposer de documents.
+- **Rapprochement multi-lignes** (UC-RAP-01/02) : sur l'écran d'affectation bancaire, puces IA « lignes du même crédit / même fournisseur », encart glisser-déposer du document de référence (tableau d'amortissement, échéancier), bouton « Suggérer l'affectation » et validation groupée en un seul acte.
 
 ## Ouverture
 
