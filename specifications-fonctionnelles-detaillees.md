@@ -144,7 +144,6 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | AFF-10 | **Bouton « Suggérer l'affectation »** sur une sélection multi-lignes : l'IA analyse le document joint (tableau d'amortissement, échéancier, relevé annuel) et propose la ventilation par ligne (ex. remboursement du principal vs intérêts). L'utilisateur confirme ou modifie manuellement ; la validation applique l'affectation à **toutes les lignes sélectionnées en un seul acte**. |
 | AFF-11 | **Dépôt de document de référence** (PDF ou photo) via encart glisser-déposer : tableau d'amortissement d'un prêt, échéancier de primes d'assurance, relevé annuel de mensualisation — utilisé par la suggestion IA et conservé avec les écritures (10 ans). |
 
-
 #### Cas d'usage de rapprochement multi-lignes
 
 **UC-RAP-01 — Rapprochement des lignes bancaires d'une année relatives au remboursement d'un prêt**
