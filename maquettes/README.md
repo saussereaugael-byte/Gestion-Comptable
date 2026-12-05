@@ -13,7 +13,7 @@ Maquettes HTML statiques des écrans de l'application comptable TPE/PME, conform
 | Écran | Module couvert |
 | --- | --- |
 | `01-tableau-de-bord.html` | Tableaux de bord (TRV-05) |
-| `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe, **rapprochement multi-lignes** : sélection même crédit/fournisseur, « Suggérer l'affectation » depuis un document déposé, validation groupée (AFF-01…11, UC-RAP-01/02) |
+| `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe, **rapprochement multi-lignes** : bouton unique « IA — Même fournisseur, créancier ou client », encart « Justificatif(s) » en dépôt multiple (un ou N PDF/images lus par l'IA), « Suggérer l'affectation », validation groupée (AFF-01…12, UC-RAP-01/02) — **UC-RAP-01 : ventilation propre à chaque échéance mensuelle** (12 mois = 12 ventilations 164/6611 distinctes, lues par l'IA dans le tableau d'amortissement) |
 | `03-saisie-od.html` | Opérations diverses + puce IA (OD-01…05) |
 | `04-etats-comptables.html` | Socle comptable, états, piste d'audit (SOC-01…07) |
 | `05-cloture-exercice.html` | Clôture guidée (HIS-01…06) |
