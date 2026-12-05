@@ -175,6 +175,7 @@ model FluxBancaire {
   statut        String   @default("A_AFFECTER")
   ecritureId    Int?
   suggestion    String?  // JSON de la suggestion IA (mock MVP)
+  tiers         String?  // fournisseur / créancier / client déduit du libellé (AFF-09)
   createdAt     DateTime @default(now())
   pieces        Piece[]
 }
