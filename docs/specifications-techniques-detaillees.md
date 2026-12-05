@@ -48,7 +48,7 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
 | `lignes_ecriture` | Lignes d'écriture | id, ecriture_id, compte_id, auxiliaire, libelle, debit, credit, analytique |
 | `pieces` | Justificatifs | id, ecriture_id (optionnel), flux_id (rattachement ligne bancaire), societe_id, nom, type, stockage (LOCAL MVP / S3 cible), chemin, empreinte (anti-doublon SHA-256), texte_extrait (indexation), date |
 | `regles_affectation` | Règles auto banque | id, societe_id, nom, critere (libelle/montant/tiers/frequence), valeur, compte, actif |
-| `flux_bancaires` | Flux bancaires importés (MVP : import manuel) | id, societe_id, compte_iban, date, libelle, montant, devise, reference, piece_nom, statut (A_AFFECTER/AFFECTE), ecriture_id, suggestion (JSON), created_at |
+| `flux_bancaires` | Flux bancaires importés (MVP : import manuel) | id, societe_id, compte_iban, date, libelle, montant, devise, reference, piece_nom, statut (A_AFFECTER/AFFECTE), ecriture_id, suggestion (JSON), tiers (déduit du libellé, AFF-09), created_at |
 | `cles_api` | Clés chiffrées | id, societe_id, service (ia/banque/facturation/edi), valeur_chiffree, date_expiration |
 | `audit_log` | Piste d'audit | id, date, utilisateur_id, action, entite, empreinte_precedente (chaînage) |
 
@@ -67,7 +67,7 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
   - `GET /api/v1/societe`, `GET /api/v1/exercices`, `GET /api/v1/comptes`, `GET /api/v1/journaux`
   - `GET/POST /api/v1/ecritures`, `POST /api/v1/ecritures/{id}/valider`, `POST /api/v1/ecritures/{id}/annuler`
   - `GET /api/v1/etats/balance`, `GET /api/v1/etats/grand-livre`, `GET /api/v1/exports/fec?exerciceId=`
-  - Affectation bancaire : `GET /api/v1/flux` (+ `?statut=`), `POST /api/v1/flux/import`, `POST /api/v1/flux/{id}/suggestion`, `POST /api/v1/flux/{id}/affecter`, `POST /api/v1/flux/valider-selection`
+  - Affectation bancaire : `GET /api/v1/flux` (+ `?statut=`), `POST /api/v1/flux/import` (déduit le `tiers`), `POST /api/v1/flux/{id}/suggestion`, `POST /api/v1/flux/{id}/affecter`, `POST /api/v1/flux/valider-selection` (+ `lignesParFlux` pour les ventilations modifiées manuellement), `GET /api/v1/flux/memes-tiers?fluxId=` (AFF-09), `POST /api/v1/flux/suggestion-document` (AFF-10/12, UC-RAP-01/02 : lit les pièces déposées, ventilation propre par échéance)
   - `GET/POST /api/v1/regles`, `DELETE /api/v1/regles/{id}`
   - `GET /api/v1/configuration/cles`, `PUT /api/v1/configuration/cles/{service}`
   - Pièces justificatives (dépôt manuel, encart « Justificatif(s) ») : `POST /api/v1/pieces?nom=&fluxId=|ecritureId=` (corps binaire brut, ≤ 25 Mo, doublon → 409 `DOUBLON` par empreinte SHA-256), `GET /api/v1/pieces?fluxId=|ecritureId=`, `GET /api/v1/pieces/{id}` (métadonnées + texte extrait), `GET /api/v1/pieces/{id}/fichier`, `POST /api/v1/pieces/{id}/rattacher`, `DELETE /api/v1/pieces/{id}`
@@ -92,9 +92,9 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
 | Module | Spécificités techniques |
 | --- | --- |
 | Socle comptable | validation des comptes contre le plan de l'exercice (PCG 2023–2026 embarqué, version selon date d'ouverture) ; équilibrage D=C contrôlé en transaction |
-| Banque | **MVP** : import manuel de flux (`POST /flux/import`), règles `libelle_contient`, suggestion IA mock à la demande, validation groupée. **Cible** : agrégateur PSD2 (ex. Powens/Bridge), SCA 90 j, récupération justificatifs + rattachement auto, CSV annualisé (BAN-11) |
+| Banque | **MVP** : import manuel de flux (`POST /flux/import`), règles `libelle_contient`, suggestion IA mock à la demande, validation groupée, sélection « même tiers » (AFF-09), suggestion depuis document déposé avec ventilation par échéance (AFF-10/12, UC-RAP-01/02). **Cible** : agrégateur PSD2 (ex. Powens/Bridge), SCA 90 j, récupération justificatifs + rattachement auto, CSV annualisé (BAN-11) |
 | Pièces justificatives | **MVP livré** : dépôt manuel (`POST /pieces`, un fichier par requête), empreinte SHA-256 anti-doublon (409), stockage local `data/pieces`, indexation texte (txt/csv + PDF textuel via zlib ; images → OCR IA cible), rattachement flux/écriture. **Cible** : Object Storage S3 chiffré, OCR complet (BAN-05) |
-| Assistant IA | appel API IA (clé en Configuration) ; contexte = guide de comptabilité interne de la société + historique ; suggestions jamais auto-appliquées (bouton/puce IA) ; ventilation par échéance (UC-RAP-01, lecture PDF/image d'un ou N justificatifs) |
+| Assistant IA | appel API IA (clé en Configuration) ; contexte = guide de comptabilité interne de la société + historique ; suggestions jamais auto-appliquées (bouton/puce IA) ; ventilation par échéance (UC-RAP-01, lecture PDF/image d'un ou N justificatifs — MVP : parsing déterministe du texte extrait, appel réel via clé IA en production) |
 | Facturation électronique | couche d'adaptation découplée (PDP/PPF) ; cycle de vie suivi ; contrôles SIREN/TVA/mentions |
 | TVA | paramètre société propagé bout en bout ; CA3/CA12 ; franchise en base (mention art. 293 B CGI) |
 | EDI fiscal | génération liasse depuis exercice clôturé ; contrôles de cohérence ; passerelle EDI (espace pro / partenaire agréé) ; accusés archivés ; mode dégradé export EDI/PDF |
