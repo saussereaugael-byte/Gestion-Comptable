@@ -29,49 +29,70 @@
 
     <div class="card">
       <h2>Clés API — services externes</h2>
-      <fieldset>
-        <legend>Clés et identifiants des services connectés (saisie masquée, chiffrée au repos)</legend>
-        <div class="grid cols-2">
-          <div>
-            <label for="cle-ia">Clé API — Intelligence artificielle (assistant de saisie) · <span class="badge err">Obligatoire</span></label>
-            <input type="password" id="cle-ia" autocomplete="off" placeholder="Saisir la clé…">
-            <div class="field-note" id="cle-ia-note">Utilisée par l'assistant d'aide à la saisie (AFF-03). <span class="badge ok">Clé valide — testée</span></div>
-          </div>
-          <div>
-            <label for="cle-fe">Clé API — Facturation électronique (plateforme publique / PDP)</label>
-            <input type="password" id="cle-fe" autocomplete="off" placeholder="Saisir la clé…">
-            <div class="field-note">Émission/réception des factures (FE-01). <span class="badge warn">Non configurée</span></div>
-          </div>
-          <div>
-            <label for="cle-edi">Identifiants EDI — Administration fiscale (espace professionnel / partenaire EDI agréé)</label>
-            <input type="password" id="cle-edi" autocomplete="off" placeholder="Saisir les identifiants…">
-            <div class="field-note">Télédéclaration liasse IS + télépaiement (EDI-04). <span class="badge warn">Non configurés</span></div>
-          </div>
-          <div>
-            <label for="cle-banque">Clés API — Agrégation bancaire (open banking PSD2)</label>
-            <input type="password" id="cle-banque" autocomplete="off" placeholder="Saisir la clé…">
-            <div class="field-note">Connexion comptes + justificatifs (BAN-01/04). <span class="badge ok">Configurée</span></div>
-          </div>
+      <div class="grid cols-2">
+        <div>
+          <label>Clé API — Intelligence artificielle (puce IA de pré-remplissage) · <span class="badge err">Obligatoire</span></label>
+          <input type="password" placeholder="••••••••••••••••••" value="sk-demo-ne-pas-afficher">
+          <div class="field-note">Utilisée uniquement quand l'utilisateur clique sur la puce IA (AFF-03/OD-05). <span class="badge ok">Clé valide — testée</span></div>
         </div>
-      </fieldset>
+        <div>
+          <label for="fld-1">Clé API — Facturation électronique (plateforme publique / PDP)</label><input id="fld-1" autocomplete="off" type="password" placeholder="••••••••••••••••••">
+          <div class="field-note">Émission/réception des factures (FE-01). <span class="badge warn">Non configurée</span></div>
+        </div>
+        <div>
+          <label for="fld-2">Identifiants EDI — Administration fiscale (espace professionnel / partenaire EDI agréé)</label><input id="fld-2" autocomplete="off" type="password" placeholder="••••••••••••••••••">
+          <div class="field-note">Télédéclaration liasse + télépaiement, adapté au type de société (EDI-04). <span class="badge warn">Non configurés</span></div>
+        </div>
+        <div>
+          <label for="fld-3">Clés API — Agrégation bancaire (open banking PSD2)</label><input id="fld-3" type="password" placeholder="••••••••••••••••••">
+          <div class="field-note">Connexion comptes + justificatifs + synchro (BAN-01/10). <span class="badge ok">Configurée</span></div>
+        </div>
+      </div>
     </div>
 
     <div class="card">
       <h2>Paramètres société (CFG-07)</h2>
-      <fieldset>
-        <legend>Identité et régime de la société</legend>
-        <div class="grid cols-3">
-          <div><label for="p-denom">Dénomination sociale</label><input type="text" id="p-denom" autocomplete="organization" value="[Nom de la société]"></div>
-          <div><label for="p-siren">SIREN</label><input type="text" id="p-siren" inputmode="numeric" pattern="[0-9]{9}" aria-describedby="p-siren-note" value="[9 chiffres]"><div class="field-note" id="p-siren-note">9 chiffres, sans espace</div></div>
-          <div><label for="p-forme">Forme juridique</label><select id="p-forme"><option>SCI</option><option>SARL</option><option>SAS</option><option>EI / EURL</option></select></div>
-          <div><label for="p-fiscal">Régime fiscal</label><select id="p-fiscal"><option>IS — Impôt sur les sociétés</option><option>IR — BNC</option></select></div>
-          <div><label for="p-tva">Régime de TVA</label><select id="p-tva"><option>Réel normal</option><option>Réel simplifié</option><option>Franchise en base</option></select></div>
-          <div><label for="p-ouverture">Date d'ouverture de l'exercice</label><input type="text" id="p-ouverture" value="01/01/2026"></div>
-          <div><label for="p-seuil">Seuil d'immobilisation (€ HT)</label><input type="number" id="p-seuil" min="0" step="1" value="500"></div>
-          <div><label for="p-pcg">Plan de comptes</label><select id="p-pcg"><option>PCG 2026 (exercice ouvert en 2026)</option><option>PCG 2025</option></select></div>
-          <div><label for="p-guide">Guide de comptabilité interne</label><input type="text" id="p-guide" value="guide-interne.md (chargé)" readonly aria-describedby="p-guide-note"><div class="field-note" id="p-guide-note">Document interne de référence pour l'assistant de saisie</div></div>
+      <div class="grid cols-3">
+        <div><label for="fld-4">Dénomination sociale</label><input id="fld-4" autocomplete="organization" type="text" value="[Nom de la société]"></div>
+        <div><label for="fld-5">SIREN</label><input id="fld-5" inputmode="numeric" pattern="[0-9]{9}" aria-describedby="fld-5-note" type="text" value="[9 chiffres]"></div>
+        <div>
+          <label for="fld-6">Type de société (CFG-08)</label><select id="fld-6">
+            <option>Société numérique (commerciale / prestations de services)</option>
+            <option selected>SCI — Société civile immobilière</option>
+          </select>
+          <div class="field-note">Détermine les normes et formulaires applicables (voir encart ci-dessous).</div>
         </div>
-      </fieldset>
+        <div><label for="fld-7">Forme juridique</label><select id="fld-7"><option>SCI</option><option>SARL</option><option>SAS</option><option>EI / EURL</option></select></div>
+        <div><label for="fld-8">Régime fiscal</label><select id="fld-8"><option>IS — Impôt sur les sociétés</option><option>IR — BIC/BNC (SCI transparente)</option></select></div>
+        <div><label for="fld-9">Régime de TVA</label><select id="fld-9"><option>Réel normal</option><option>Réel simplifié</option><option>Franchise en base</option><option>Non assujetti (location nue SCI)</option></select></div>
+        <div><label for="fld-10">Date d'ouverture de l'exercice</label><input id="fld-10" type="text" value="01/01/2026"></div>
+        <div><label for="fld-11">Seuil d'immobilisation (€ HT)</label><input id="fld-11" type="number" value="500"></div>
+        <div><label for="fld-12">Plan de comptes</label><select id="fld-12"><option>PCG 2026 (exercice ouvert en 2026)</option><option>PCG 2025</option></select></div>
+        <div><label for="fld-13">Guide de comptabilité interne</label><input id="fld-13" type="text" value="guide-interne.md (chargé)"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Normes comptables françaises applicables (CFG-09)</h2>
+      <p class="small muted">Référentiels communs aux deux types de société : PCG (règlement ANC n° 2014-03 modifié) · piste d'audit et FEC (art. L.47 A LPF, normes NF Z 42-020 / NF 20306) · conservation 10 ans (art. L.123-22 C. com.) · facturation électronique (art. 289 CGI, réforme 2026-2027) · TVA (CGI, art. 293 B pour la franchise en base).</p>
+      <div class="grid cols-2">
+        <div>
+          <h3>Société numérique</h3>
+          <ul class="small">
+            <li>Liasse fiscale 2050-2059 (réel normal IS) ou 2033 (simplifié) + déclaration 2065 (IS) ou 2035/2042 (IR)</li>
+            <li>TVA : CA3 / CA12 selon régime</li>
+            <li>Comptes de résultat par nature (classe 6/7), SIG</li>
+          </ul>
+        </div>
+        <div>
+          <h3>SCI</h3>
+          <ul class="small">
+            <li>Si option IS : liasse 2072 + 2050-SD ; si IR (transparence) : déclaration 2044 (revenus fonciers) / 2072-C</li>
+            <li>TVA : location nue non assujettie ; location meublée assujettie (CA3/CA12)</li>
+            <li>Comptes spécifiques : 26/27 (titres SCI), 61/70 (loyers), 512 banque, inventaire des biens détenus</li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <div class="card">
