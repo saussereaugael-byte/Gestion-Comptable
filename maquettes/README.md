@@ -6,8 +6,8 @@ Maquettes HTML statiques des écrans de l'application comptable TPE/PME, conform
 
 - `assets/iceberg.css` — design system de base **Hiver « Iceberg »** (tokens, composants, puce IA, zone de dépôt)
 - `assets/theme-printemps.css`, `theme-ete.css`, `theme-automne.css` — surcouches des 3 autres saisons (variables uniquement)
-- `assets/theme-saison.js` — applique automatiquement le visuel de la saison courante selon la date du jour (sélecteur manuel possible)
-- `index.html` — galerie des maquettes + sélecteur de visuel
+- `assets/theme-saison.js` — applique le visuel de la saison courante selon la date du jour + **switch de thème en haut à droite de chaque page** (choix persisté, « Auto » par défaut)
+- `index.html` — galerie des maquettes
 - `01` à `14` — un écran par module fonctionnel
 
 ## Visuels saisonniers (4 thèmes, tous conformes RGAA AA)

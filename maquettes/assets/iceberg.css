@@ -244,3 +244,10 @@ legend { font-size: 12px; font-weight: 700; padding: 0 6px; color: var(--ice-acc
   color: var(--ice-muted); font-size: 12.5px;
 }
 .dropzone strong { color: var(--ice-accent-ink); }
+
+/* ---------- Switch de thème (haut à droite) ---------- */
+.theme-switch select {
+  width: auto; padding: 6px 10px; font-size: 12px; font-weight: 600;
+  border: 1px solid #9FB8C9; border-radius: 999px; background: var(--ice-surface);
+  color: var(--ice-ink); cursor: pointer;
+}
