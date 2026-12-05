@@ -24,7 +24,7 @@ Maquettes HTML statiques des écrans de l'application comptable TPE/PME, conform
 | `10-edi-fiscal.html` | EDI fiscal annuel (EDI-01…09) |
 | `11-configuration.html` | Clés API + **type de société (société numérique / SCI)** + normes applicables (CFG-01…09) |
 | `12-facturation-clients.html` | Facturation clients (TRV-01) |
-| `13-comparaison-exercices.html` | **Comparaison d'exercices** : année en cours par défaut vs un ou N exercices passés (HIS-02) |
+| `13-comparaison-exercices.html` | **Comparaison d'exercices** : structure conforme au compte de résultats annuel (liasse 2052), 5 exercices 2026→2022, SIG inclus (HIS-02) |
 | `14-accessibilite.html` | Déclaration d'accessibilité RGAA v4.1.2 + plan du site (ACC-01…08) |
 
 ## Accessibilité (RGAA v4.1.2, niveau AA)
