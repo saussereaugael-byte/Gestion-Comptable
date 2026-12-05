@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 · Facturation clients — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Saisie</div>
+      <a href="12-facturation-clients.html" class="active">Facturation clients</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Facturation clients</h1><div class="subtitle">Devis, factures, avoirs, relances (TRV-01) · envoi aussi via la plateforme de facturation électronique</div></div>
+      <div><a class="btn btn-secondary small" href="#">+ Devis</a><a class="btn btn-primary small" href="#">+ Facture</a></div>
+    </div>
+
+    <div class="grid cols-4">
+      <div class="card kpi"><div class="label">Devis en cours</div><div class="value">4</div><div class="delta up">1 à relancer</div></div>
+      <div class="card kpi"><div class="label">Factures émises (mois)</div><div class="value">18</div><div class="delta up">▲ 12 % vs N-1</div></div>
+      <div class="card kpi"><div class="label">Impayés &gt; 30 j</div><div class="value">6 150,00 €</div><div class="delta down">2 clients</div></div>
+      <div class="card kpi"><div class="label">Avoirs émis</div><div class="value">1</div><div class="delta down">-320,00 €</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Factures récentes</h2>
+      <table>
+        <tr><th>N°</th><th>Client</th><th>Date</th><th class="num">HT</th><th class="num">TTC</th><th>Statut</th><th>Échéance</th><th></th></tr>
+        <tr><td>F-2026-118</td><td>Client BETA</td><td>02/12/2026</td><td class="num">3 000,00</td><td class="num">3 600,00</td><td><span class="badge ok">Payée — virement reçu</span></td><td>02/01/2027</td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
+        <tr><td>F-2026-119</td><td>Client GAMMA</td><td>04/12/2026</td><td class="num">983,33</td><td class="num">1 180,00</td><td><span class="badge info">Envoyée (e-facture lue)</span></td><td>04/01/2027</td><td><a class="btn btn-ghost small" href="#">Relancer</a></td></tr>
+        <tr><td>F-2026-117</td><td>Client DELTA</td><td>10/11/2026</td><td class="num">2 000,00</td><td class="num">2 400,00</td><td><span class="badge err">En retard +25 j</span></td><td>10/12/2026</td><td><a class="btn btn-danger small" href="#">Relancer</a></td></tr>
+        <tr><td>A-2026-03</td><td>Client BETA</td><td>28/11/2026</td><td class="num">-266,67</td><td class="num">-320,00</td><td><span class="badge ok">Avoir émis</span></td><td>—</td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
+      </table>
+    </div>
+  </main>
+</div>
+</body>
+</html>

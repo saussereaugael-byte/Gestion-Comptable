@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11 · Configuration — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Divers</div>
+      <a href="11-configuration.html" class="active">Configuration</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Configuration</h1><div class="subtitle">Clés API et paramètres société — aucune clé n'est codée en dur dans l'application (CFG-01)</div></div>
+      <a class="btn btn-primary small" href="#">Enregistrer</a>
+    </div>
+
+    <div class="callout warn">
+      <span class="t">Sécurité (CFG-06)</span>
+      Les clés sont saisies masquées (type mot de passe), chiffrées au repos, jamais journalisées. Test de validité et révocation disponibles. Ne partagez jamais ces clés.
+    </div>
+
+    <div class="card">
+      <h2>Clés API — services externes</h2>
+      <div class="grid cols-2">
+        <div>
+          <label>Clé API — Intelligence artificielle (assistant de saisie) · <span class="badge err">Obligatoire</span></label>
+          <input type="password" placeholder="••••••••••••••••" value="sk-demo-ne-pas-afficher">
+          <div class="field-note">Utilisée par l'assistant d'aide à la saisie (AFF-03). <span class="badge ok">Clé valide — testée</span></div>
+        </div>
+        <div>
+          <label>Clé API — Facturation électronique (plateforme publique / PDP)</label>
+          <input type="password" placeholder="••••••••••••••••">
+          <div class="field-note">Émission/réception des factures (FE-01). <span class="badge warn">Non configurée</span></div>
+        </div>
+        <div>
+          <label>Identifiants EDI — Administration fiscale (espace professionnel / partenaire EDI agréé)</label>
+          <input type="password" placeholder="••••••••••••••••">
+          <div class="field-note">Télédéclaration liasse IS + télépaiement (EDI-04). <span class="badge warn">Non configurés</span></div>
+        </div>
+        <div>
+          <label>Clés API — Agrégation bancaire (open banking PSD2)</label>
+          <input type="password" placeholder="••••••••••••••••">
+          <div class="field-note">Connexion comptes + justificatifs (BAN-01/04). <span class="badge ok">Configurée</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Paramètres société (CFG-07)</h2>
+      <div class="grid cols-3">
+        <div><label>Dénomination sociale</label><input type="text" value="[Nom de la société]"></div>
+        <div><label>SIREN</label><input type="text" value="[9 chiffres]"></div>
+        <div><label>Forme juridique</label><select><option>SCI</option><option>SARL</option><option>SAS</option><option>EI / EURL</option></select></div>
+        <div><label>Régime fiscal</label><select><option>IS — Impôt sur les sociétés</option><option>IR — BNC</option></select></div>
+        <div><label>Régime de TVA</label><select><option>Réel normal</option><option>Réel simplifié</option><option>Franchise en base</option></select></div>
+        <div><label>Date d'ouverture de l'exercice</label><input type="text" value="01/01/2026"></div>
+        <div><label>Seuil d'immobilisation (€ HT)</label><input type="number" value="500"></div>
+        <div><label>Plan de comptes</label><select><option>PCG 2026 (exercice ouvert en 2026)</option><option>PCG 2025</option></select></div>
+        <div><label>Guide de comptabilité interne</label><input type="text" value="guide-interne.md (chargé)"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Droits &amp; rôles (SOC-06)</h2>
+      <table>
+        <tr><th>Utilisateur</th><th>Rôle</th><th>Dernière connexion</th></tr>
+        <tr><td>Dirigeant</td><td><span class="badge info">Saisie + Validation + Clôture</span></td><td>05/12/2026</td></tr>
+        <tr><td>Expert-comptable externe</td><td><span class="badge neutral">Lecture + validation à distance</span></td><td>04/12/2026</td></tr>
+        <tr><td>Collaborateur</td><td><span class="badge neutral">Saisie seule</span></td><td>03/12/2026</td></tr>
+      </table>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · États comptables — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Général</div>
+      <a href="01-tableau-de-bord.html">Tableau de bord</a>
+      <a href="04-etats-comptables.html" class="active">États comptables</a>
+      <a href="06-historique-exercices.html">Historique exercices</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>États comptables</h1><div class="subtitle">Exercice 2026 · période : 01/01 → 05/12/2026</div></div>
+      <div><a class="btn btn-secondary small" href="#">Exporter FEC</a><a class="btn btn-secondary small" href="#">Exporter PDF</a><a class="btn btn-secondary small" href="#">Exporter tableur</a></div>
+    </div>
+
+    <div class="toolbar">
+      <a class="btn btn-primary small" href="#">Balance générale</a>
+      <a class="btn btn-secondary small" href="#">Balance auxiliaire</a>
+      <a class="btn btn-secondary small" href="#">Grand livre</a>
+      <a class="btn btn-secondary small" href="#">Livre-journal</a>
+      <a class="btn btn-secondary small" href="#">Brouillard</a>
+    </div>
+
+    <div class="card">
+      <h2>Balance générale (extrait)</h2>
+      <table>
+        <tr><th>Compte</th><th>Libellé</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th><th>Sens</th></tr>
+        <tr><td><code class="account">261</code></td><td>Titres de participation</td><td class="num">105 000,00</td><td class="num">—</td><td class="num">105 000,00</td><td><span class="badge info">Débiteur</span></td></tr>
+        <tr><td><code class="account">411</code></td><td>Clients</td><td class="num">3 600,00</td><td class="num">—</td><td class="num">3 600,00</td><td><span class="badge info">Débiteur</span></td></tr>
+        <tr><td><code class="account">44566</code></td><td>TVA sur ABS</td><td class="num">1 842,30</td><td class="num">—</td><td class="num">1 842,30</td><td><span class="badge info">Débiteur</span></td></tr>
+        <tr><td><code class="account">512</code></td><td>Banque</td><td class="num">64 120,00</td><td class="num">15 800,00</td><td class="num">48 320,00</td><td><span class="badge info">Débiteur</span></td></tr>
+        <tr><td><code class="account">401</code></td><td>Fournisseurs</td><td class="num">—</td><td class="num">9 840,00</td><td class="num">9 840,00</td><td><span class="badge ok">Créditeur</span></td></tr>
+        <tr><td><code class="account">761</code></td><td>Produits de participations</td><td class="num">—</td><td class="num">8 400,00</td><td class="num">8 400,00</td><td><span class="badge ok">Créditeur</span></td></tr>
+        <tr><td colspan="2"><strong>Total</strong></td><td class="num"><strong>174 562,30</strong></td><td class="num"><strong>33 040,00</strong></td><td class="num">—</td><td><span class="badge warn">Brouillard non soldé</span></td></tr>
+      </table>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Piste d'audit (SOC-04)</h2>
+        <table>
+          <tr><th>Écriture</th><th>Origine</th><th>Horodatage</th><th>Empreinte</th></tr>
+          <tr><td>OD-2026-0142</td><td><span class="badge info">Saisie manuelle</span></td><td>05/12/2026 11:32</td><td><code class="account">a3f9…c21e</code></td></tr>
+          <tr><td>BNQ-2026-1187</td><td><span class="badge ok">Flux bancaire</span></td><td>05/12/2026 06:01</td><td><code class="account">77bd…90aa</code></td></tr>
+          <tr><td>BNQ-2026-1188</td><td><span class="badge neutral">Règle auto</span></td><td>05/12/2026 06:01</td><td><code class="account">01ce…f4b7</code></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Contrôles</h2>
+        <ul>
+          <li><span class="badge ok">OK</span> Équilibre débit = crédit sur chaque écriture</li>
+          <li><span class="badge ok">OK</span> Tous les comptes valides dans le plan de l'exercice 2026</li>
+          <li><span class="badge warn">À traiter</span> Compte d'attente <code class="account">471</code> non soldé : 320,00 €</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

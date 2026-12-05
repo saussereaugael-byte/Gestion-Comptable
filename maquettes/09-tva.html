@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 · Paramètre TVA — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Conformité</div>
+      <a href="09-tva.html" class="active">TVA</a>
+      <a href="08-facturation-electronique.html">Facturation électronique</a>
+      <a href="10-edi-fiscal.html">EDI fiscal</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Paramètre TVA de la société</h1><div class="subtitle">Propagation de bout en bout : saisie, factures, déclarations, EDI (TVA-06)</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Régime de TVA (TVA-01)</h2>
+      <div class="grid cols-3">
+        <div class="card" style="border-color: var(--ice-accent); box-shadow: inset 0 0 0 1px var(--ice-accent);">
+          <h3>Assujetti — réel normal</h3>
+          <p class="small muted">CA3 mensuelle. Ventilation TVA demandée à la saisie.</p>
+          <span class="badge ok">Régime actuel</span>
+        </div>
+        <div class="card">
+          <h3>Assujetti — réel simplifié</h3>
+          <p class="small muted">CA12 annuelle, acomptes.</p>
+          <a class="btn btn-secondary small" href="#">Basculer</a>
+        </div>
+        <div class="card">
+          <h3>Franchise en base</h3>
+          <p class="small muted">TVA désactivée : factures avec mention « TVA non applicable, art. 293 B du CGI », aucune déclaration générée.</p>
+          <a class="btn btn-secondary small" href="#">Désactiver la TVA</a>
+        </div>
+      </div>
+      <p class="small muted">Réactivation possible avec prise d'effet à la date choisie (franchise dépassée, option pour le réel) — TVA-03.</p>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Déclarations générées depuis la comptabilité (TVA-04)</h2>
+        <table>
+          <tr><th>Période</th><th>Formulaire</th><th>CA</th><th>TVA nette</th><th>Statut</th></tr>
+          <tr><td>Nov. 2026</td><td>CA3</td><td class="num">36 800,00</td><td class="num">1 210,00</td><td><span class="badge ok">Télétransmise</span></td></tr>
+          <tr><td>Oct. 2026</td><td>CA3</td><td class="num">35 200,00</td><td class="num">980,50</td><td><span class="badge ok">Télétransmise</span></td></tr>
+          <tr><td>Déc. 2026</td><td>CA3</td><td class="num">40 500,00</td><td class="num">1 340,00</td><td><span class="badge warn">À établir — échéance 24/01/2027</span></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Cas particuliers (TVA-05)</h2>
+        <ul>
+          <li>TVA partiellement déductible (coefficient de déduction)</li>
+          <li>Autoliquidation (prestations UE / importations)</li>
+          <li>Acomptes TVA sur encaissements</li>
+        </ul>
+        <div class="callout warn"><span class="t">Mode TVA désactivé</span>Si la société est en franchise en base : aucune ventilation TVA à la saisie, factures sans TVA avec mention art. 293 B du CGI, aucune déclaration générée — cohérence automatique avec l'EDI (TVA-02, EDI-09).</div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
