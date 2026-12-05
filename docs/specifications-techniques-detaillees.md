@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 (alignement sur le MVP livré : stack Node/Express/Prisma, routes API réelles, table flux_bancaires, CI en place, écarts connus tracés) |
+| **Version** | 1.2 (OD récurrentes/régularisation, états financiers, clôture guidée, comparaison d'exercices, exports CSV/PDF) |
 | **Complète** | Les spécifications fonctionnelles détaillées (SFD) et le cahier des charges (CDC) du dépôt |
 | **Périmètre** | Architecture, stack, modèle de données, API, sécurité, déploiement, CI/CD, conformité |
 
@@ -44,46 +44,51 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
 | `exercices` | Exercices | id, societe_id, annee, date_ouverture, date_cloture, verrouille, plan_comptable_version |
 | `comptes` | Plan de comptes (PCG + perso) | id, exercice_id, code, libelle, classe, sens_usuel |
 | `journaux` | Banque, caisse, achats, ventes, OD | id, societe_id, code, libelle |
-| `ecritures` | Écritures | id, exercice_id, journal_id, numero, date, libelle, origine (manuelle/regle/banque/OD/EDI), statut (brouillard/validee), hash_empreinte |
-| `lignes_ecriture` | Lignes d'écriture | id, ecriture_id, compte_id, auxiliaire, libelle, debit, credit, analytique |
+| `ecritures` | Écritures | id, exercice_id, journal_id, numero (**séquence par journal** — ECART-NUM corrigé), date, libelle, origine (manuelle/regle/banque/OD/EDI), statut (brouillard/validee/annulee), hash_empreinte |
+| `lignes_ecriture` | Lignes d'écriture | id, ecriture_id, compte_id, auxiliaire, libelle, debit, credit, analytique, lettrage, date_lettrage (AFF-04) |
 | `pieces` | Justificatifs | id, ecriture_id (optionnel), flux_id (rattachement ligne bancaire), societe_id, nom, type, stockage (LOCAL MVP / S3 cible), chemin, empreinte (anti-doublon SHA-256), texte_extrait (indexation), date |
 | `regles_affectation` | Règles auto banque | id, societe_id, nom, critere (libelle/montant/tiers/frequence), valeur, compte, actif |
-| `flux_bancaires` | Flux bancaires importés (MVP : import manuel) | id, societe_id, compte_iban, date, libelle, montant, devise, reference, piece_nom, statut (A_AFFECTER/AFFECTE), ecriture_id, suggestion (JSON), tiers (déduit du libellé, AFF-09), created_at |
-| `cles_api` | Clés chiffrées | id, societe_id, service (ia/banque/facturation/edi), valeur_chiffree, date_expiration |
+| `modele_od` | OD récurrentes (OD-02) | id, societe_id, nom, frequence, prochaine_date, journal_code, lignes (JSON), actif |
+| `flux_bancaires` | Flux bancaires importés | id, societe_id, compte_iban, date, libelle, montant, devise, reference, piece_nom, statut (A_AFFECTER/AFFECTE), ecriture_id, suggestion (JSON), tiers (AFF-09), lien_interne_id (BAN-07), created_at |
+| `connexion_banque` | Connexions PSD2 (BAN-01/02) | id, societe_id, banque, compte_iban, consentement_du, consentement_expire_le (J+90 SCA), statut, dernier_rafraichissement, actif |
+| `cles_api` | Clés chiffrées | id, societe_id, service (ia/banque/facturation/edi), valeur_chiffree (AES-256-GCM), date_expiration |
 | `audit_log` | Piste d'audit | id, date, utilisateur_id, action, entite, empreinte_precedente (chaînage) |
 
 - Écriture validée **non modifiable** : correction par OD inverse uniquement.
-- Piste d'audit : hash chaîné (SHA-256 de l'enregistrement précédent), conforme NF Z 42-020 / NF 20306 ; export FEC par exercice.
-- MVP livré : modèles Prisma en camelCase (`Societe`, `Utilisateur`, `FluxBancaire`, `RegleAffectation`, `CleApi`…) ; la cible production reste PostgreSQL.
+- Piste d'audit : hash chaîné (SHA-256 de l'enregistrement précédent), conforme NF Z 42-020 / NF 20306 ; export FEC par exercice (18 colonnes, Lettrage/DateLettrage renseignés).
+- MVP livré : modèles Prisma en camelCase ; la cible production reste PostgreSQL.
 
 ---
 
 ## 3. API REST (conventions)
 
-- Base : `/api/v1/...` ; JSON ; pagination `?page=&pageSize=` ; erreurs `{ code, message, details }` (400/401/403/404/409/422/500).
-- Authentification : `POST /api/v1/auth/login` (email + mot de passe) → JWT (MVP ; refresh + `POST /api/v1/auth/totp` 2FA prévus en P2). En-tête `Authorization: Bearer <jwt>`.
-- Routes livrées (MVP, `app/api/src/server.ts`) :
+- Base : `/api/v1/...` ; JSON ; erreurs `{ code, message, details }` (400/401/403/404/409/422/500).
+- Authentification : `POST /api/v1/auth/login` → JWT (MVP ; refresh + 2FA TOTP prévus en P2). En-tête `Authorization: Bearer <jwt>`.
+- Routes livrées (`app/api/src/server.ts`) :
   - `POST /api/v1/auth/login`, `GET /api/v1/moi`
   - `GET /api/v1/societe`, `GET /api/v1/exercices`, `GET /api/v1/comptes`, `GET /api/v1/journaux`
-  - `GET/POST /api/v1/ecritures`, `POST /api/v1/ecritures/{id}/valider`, `POST /api/v1/ecritures/{id}/annuler`
-  - `GET /api/v1/etats/balance`, `GET /api/v1/etats/grand-livre`, `GET /api/v1/exports/fec?exerciceId=`
-  - Affectation bancaire : `GET /api/v1/flux` (+ `?statut=`), `POST /api/v1/flux/import` (déduit le `tiers`), `POST /api/v1/flux/{id}/suggestion`, `POST /api/v1/flux/{id}/affecter`, `POST /api/v1/flux/valider-selection` (+ `lignesParFlux` pour les ventilations modifiées manuellement), `GET /api/v1/flux/memes-tiers?fluxId=` (AFF-09), `POST /api/v1/flux/suggestion-document` (AFF-10/12, UC-RAP-01/02 : lit les pièces déposées, ventilation propre par échéance)
+  - `GET/POST /api/v1/ecritures`, `POST /api/v1/ecritures/{id}/valider`, `POST /api/v1/ecritures/{id}/annuler`, `POST /api/v1/ecritures/lettrer`, `GET /api/v1/lettrage?code=` (AFF-04)
+  - `GET /api/v1/etats/balance`, `GET /api/v1/etats/grand-livre`, `GET /api/v1/etats/compte-de-resultat`, `GET /api/v1/etats/bilan`, `GET /api/v1/etats/sig`, `GET /api/v1/etats/comparaison?exerciceIds=` (HIS-01/02)
+  - `GET /api/v1/exports/fec?exerciceId=`, `GET /api/v1/exports/compte-de-resultat?exerciceId=&format=csv|pdf` (HIS-05)
+  - `POST /api/v1/exercices/{id}/cloturer`, `POST /api/v1/exercices/{id}/deverrouiller` (HIS-03/04/06, rôle CLOTURE)
+  - Affectation bancaire : `GET /api/v1/flux`, `POST /api/v1/flux/import`, `POST /api/v1/flux/{id}/suggestion`, `POST /api/v1/flux/{id}/affecter`, `POST /api/v1/flux/valider-selection` (+ `lignesParFlux`), `GET /api/v1/flux/memes-tiers?fluxId=` (AFF-09), `POST /api/v1/flux/suggestion-document` (AFF-10/12, UC-RAP-01/02), `GET /api/v1/flux/rapprochement` (BAN-06)
   - `GET/POST /api/v1/regles`, `DELETE /api/v1/regles/{id}`
-  - `GET /api/v1/configuration/cles`, `PUT /api/v1/configuration/cles/{service}`
-  - Pièces justificatives (dépôt manuel, encart « Justificatif(s) ») : `POST /api/v1/pieces?nom=&fluxId=|ecritureId=` (corps binaire brut, ≤ 25 Mo, doublon → 409 `DOUBLON` par empreinte SHA-256), `GET /api/v1/pieces?fluxId=|ecritureId=`, `GET /api/v1/pieces/{id}` (métadonnées + texte extrait), `GET /api/v1/pieces/{id}/fichier`, `POST /api/v1/pieces/{id}/rattacher`, `DELETE /api/v1/pieces/{id}`
-- Cibles non livrées en MVP : `factures` + PPF, `tva/declarations`, `edi/liasse`, webhooks signés (HMAC), upload S3 (stockage local `data/pieces` en MVP).
+  - Pièces justificatives : `POST /api/v1/pieces?nom=&fluxId=|ecritureId=` (binaire ≤ 25 Mo, 409 `DOUBLON`), `GET /api/v1/pieces`, `GET /api/v1/pieces/{id}`, `GET /api/v1/pieces/{id}/fichier`, `POST /api/v1/pieces/{id}/rattacher`, `DELETE /api/v1/pieces/{id}`
+  - OD : `GET/POST /api/v1/od-modeles`, `DELETE /api/v1/od-modeles/{id}`, `POST /api/v1/od-modeles/{id}/generer`, `POST /api/v1/od-modeles/executer`, `GET /api/v1/od/regularisations`, `POST /api/v1/od/regularisation`, `POST /api/v1/od/suggestion` (OD-02/03/05)
+  - Banque : `GET/POST /api/v1/banque/connexions`, `DELETE /api/v1/banque/connexions/{id}`, `POST /api/v1/banque/connexions/{id}/synchroniser` (BAN-10), `POST .../renouveler-sca`, `GET /api/v1/banque/rappels-sca` (BAN-02), `POST /api/v1/banque/import-csv` (BAN-11)
+  - `GET /api/v1/configuration/cles`, `PUT /api/v1/configuration/cles/{service}`, `GET /api/v1/configuration/cles/statut` (DOC-07 : clé IA requise)
+- Cibles non livrées : `factures` + PPF, `tva/declarations`, `edi/liasse`, webhooks signés (HMAC), upload S3, OCR images, 2FA TOTP.
 
 ---
 
 ## 4. Sécurité
 
 - TLS 1.3 (Caddy, Let's Encrypt en cloud, `mkcert` en local), HSTS, `Cache-Control: no-store` sur les données sensibles.
-- Mots de passe : **Argon2id** ; 2FA TOTP obligatoire ; verrouillage après 5 échecs ; sessions JWT HttpOnly/Secure/SameSite=Strict.
-- Clés API : chiffrées au repos (chiffrement applicatif AES-256, clé via variable d'environnement), jamais journalisées, saisies uniquement via l'espace Configuration (SFD CFG-01…07).
-- RGPD : hébergement UE, minimisation, droit d'accès/effacement, registre des traitements, DPO désigné côté éditeur.
-- Piste d'audit immuable (hash chaîné) + conservation **10 ans** (écritures, pièces, accusés EDI).
-- Journaux applicatifs sans données sensibles ; supervision des connexions (SCA 90 jours, rappels).
-- **Écart connu MVP (ECART-CFG, `docs/plan-de-tests.md` §3.2)** : clés API stockées en base64 au lieu d'AES-256, et `JWT_SECRET` par défaut en dur en local — à corriger avant toute production.
+- Mots de passe : **Argon2id** ; 2FA TOTP prévue P2 ; sessions JWT 8 h.
+- Clés API : chiffrées au repos **AES-256-GCM** (`v1:iv:tag:ct`, clé via `CLE_CHIFFREMENT_HEX` ou dérivée de `JWT_SECRET`), jamais journalisées ni renvoyées, saisies uniquement via Configuration (CFG-01…07). `JWT_SECRET` obligatoire en production.
+- RGPD : hébergement UE, minimisation, droit d'accès/effacement.
+- Piste d'audit immuable (hash chaîné) + conservation **10 ans**.
+- Synchronisation PSD2 : consentement SCA tracé, renouvellement 90 jours avec rappels (BAN-02).
 
 ---
 
@@ -91,14 +96,15 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
 
 | Module | Spécificités techniques |
 | --- | --- |
-| Socle comptable | validation des comptes contre le plan de l'exercice (PCG 2023–2026 embarqué, version selon date d'ouverture) ; équilibrage D=C contrôlé en transaction |
-| Banque | **MVP** : import manuel de flux (`POST /flux/import`), règles `libelle_contient`, suggestion IA mock à la demande, validation groupée, sélection « même tiers » (AFF-09), suggestion depuis document déposé avec ventilation par échéance (AFF-10/12, UC-RAP-01/02). **Cible** : agrégateur PSD2 (ex. Powens/Bridge), SCA 90 j, récupération justificatifs + rattachement auto, CSV annualisé (BAN-11) |
-| Pièces justificatives | **MVP livré** : dépôt manuel (`POST /pieces`, un fichier par requête), empreinte SHA-256 anti-doublon (409), stockage local `data/pieces`, indexation texte (txt/csv + PDF textuel via zlib ; images → OCR IA cible), rattachement flux/écriture. **Cible** : Object Storage S3 chiffré, OCR complet (BAN-05) |
-| Assistant IA | appel API IA (clé en Configuration) ; contexte = guide de comptabilité interne de la société + historique ; suggestions jamais auto-appliquées (bouton/puce IA) ; ventilation par échéance (UC-RAP-01, lecture PDF/image d'un ou N justificatifs — MVP : parsing déterministe du texte extrait, appel réel via clé IA en production) |
-| Facturation électronique | couche d'adaptation découplée (PDP/PPF) ; cycle de vie suivi ; contrôles SIREN/TVA/mentions |
-| TVA | paramètre société propagé bout en bout ; CA3/CA12 ; franchise en base (mention art. 293 B CGI) |
-| EDI fiscal | génération liasse depuis exercice clôturé ; contrôles de cohérence ; passerelle EDI (espace pro / partenaire agréé) ; accusés archivés ; mode dégradé export EDI/PDF |
-| États & clôture | balance, grand livre, journaux, brouillard ; SIG ; clôture guidée (inventaire, IS, liasse) ; verrouillage avec dérogation tracée ; comparaison pluriannuelle |
+| Socle comptable | validation des comptes contre le plan de l'exercice (PCG 2026 embarqué) ; équilibrage D=C en transaction ; **numérotation par journal** (ECART-NUM corrigé) ; lettrage bancaire (AFF-04) avec export dans le FEC |
+| Banque | **Livré** : connexions PSD2 déclaratives + SCA 90 j (BAN-01/02), synchro manuelle du compte sélectionné (BAN-10), **import CSV annualisé avec contrôle de doublons** (BAN-11), virements internes détectés à l'import (BAN-07), rapprochement 3 temps avec alertes (BAN-06), dépôt manuel de pièces (BAN-08/12). Appel réel à l'agrégateur via clé API BANQUE (`AGRAGATEUR_API_URL`) ; sinon mode dégradé CSV |
+| Pièces justificatives | dépôt manuel multi-fichiers, empreinte SHA-256 anti-doublon (409), stockage local `data/pieces`, indexation texte (txt/csv + PDF textuel via zlib ; images → OCR IA cible). Cible : S3 chiffré |
+| Assistant IA | suggestions **jamais auto-appliquées** (puce IA à la demande) ; mock déterministe par mots-clés + parsing de documents (UC-RAP-01/02) ; appel réel via clé API IA en Configuration (indicateur `ia` = `mock` ou `api` sur les réponses, statut `cles/statut` — DOC-07) |
+| OD | modèles récurrents (génération brouillard modifiable, exécution des dus), régularisations guidées (486/487/4181/4187/4458), puce IA formulaire OD (OD-02/03/05) |
+| États & clôture | compte de résultat par nature (liasse 2052 simplifiée), bilan, SIG, comparaison N/N-k avec variations (HIS-02), clôture guidée (IS 695/444, soldation 6/7 → 120, verrouillage, report à nouveau → 119, HIS-03/04/06), exports FEC/CSV/PDF (HIS-05) |
+| Facturation électronique | couche d'adaptation découplée (PDP/PPF) — P2 |
+| TVA | paramètre société propagé bout en bout — P2 |
+| EDI fiscal | génération liasse depuis exercice clôturé — P2 |
 
 ---
 
@@ -116,22 +122,22 @@ Voir `docs/hebergement-serveur-accueil.md` : conteneur derrière le proxy `/app/
 
 ### 6.3 CI/CD
 
-- GitHub Actions en place (`.github/workflows/ci.yml`), déclenché sur `main` et chaque PR : `markdownlint` (docs), `api-tests` (Prisma generate + `db push` SQLite + seed + vitest), `web-build` (`ng build --configuration production`). À étendre : déploiement automatique (SSH serveur accueil, ou registry + hébergeur cloud).
-- Branchement : `main` protégée, PR obligatoire avec review + CI verte (convention déjà appliquée sur ce dépôt).
+- GitHub Actions (`.github/workflows/ci.yml`), sur `main` et chaque PR : `markdownlint`, `api-tests` (Prisma generate + `db push` SQLite + seed + vitest), `web-build` (`ng build --configuration production`).
+- Branchement : `main` protégée, PR obligatoire avec review + CI verte (convention appliquée sur ce dépôt).
 
 ---
 
 ## 7. Performance, exploitation
 
 - Temps cible : affectation d'une écriture bancaire < 30 s (SFD AFF-07) ; API p95 < 500 ms.
-- Tâches planifiées : OD récurrentes, rappels SCA (90 j), calendrier fiscal, rafraîchissement bancaire quotidien.
-- Supervision : logs structurés, métriques (requêtes, latence, erreurs), alertes sur échec de sauvegarde/EDI.
+- Tâches planifiées : OD récurrentes (`POST /od-modeles/executer`), rappels SCA (90 j), calendrier fiscal, rafraîchissement bancaire quotidien.
+- Supervision : logs structurés sans données sensibles, métriques, alertes.
 
 ---
 
 ## 8. Conformité et limites
 
-- RGAA v4.1.2 AA (13 thématiques web) : déclaration d'accessibilité publiée, 4 visuels saisonniers conformes (contrastes mesurés), tests clavier/lecteurs d'écran/zoom 200 %.
-- FEC conforme, piste d'audit NF Z 42-020 / NF 20306, conservation 10 ans.
-- Limites : travail préparatoire à valider par l'expert-comptable de l'entité ; taux/formulaires fiscaux à vérifier chaque année (impots.gouv.fr) ; le skill PCG couvre les plans 2023–2026.
-- **Écarts connus du MVP** tracés dans `docs/plan-de-tests.md` §3.2 et codifiés en tests `skip` (`app/api/tests/ecarts-connus.test.ts`) : filtrage multi-sociétés sur plusieurs endpoints (ECART-ISO, TRV-03), format de date et nombre de colonnes de l'export FEC (ECART-FEC), tri chronologique du grand livre (ECART-TRI), OD inverse traçable (ECART-OD-04), contrôle « pas de validation de ses propres écritures » (ECART-SOC-06), chiffrement des clés (ECART-CFG).
+- RGAA v4.1.2 AA : déclaration d'accessibilité publiée, 4 visuels saisonniers conformes, tests clavier/lecteurs d'écran/zoom 200 %.
+- FEC conforme NF Z 42-020 (18 colonnes, AAAAMMJJ, lettrage), piste d'audit NF Z 42-020 / NF 20306, conservation 10 ans.
+- Limites : travail préparatoire à valider par l'expert-comptable de l'entité ; taux/formulaires fiscaux à vérifier chaque année (impots.gouv.fr).
+- Écarts résiduels tracés dans `docs/plan-de-tests.md` §3.2 (ECART-NUM corrigé ; reste : multi-versions du plan PCG DOC-06, clé IA obligatoire DOC-07 — statut exposé, contrôle à renforcer).

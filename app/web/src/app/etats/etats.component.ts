@@ -1,0 +1,158 @@
+import { Component, OnInit } from "@angular/core";
+import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
+import { RouterLink } from "@angular/router";
+import { ApiService } from "../api.service";
+
+@Component({
+  selector: "app-etats",
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+    <header class="topbar">
+      <h1>États, exercices et clôture</h1>
+      <nav aria-label="Navigation principale">
+        <a routerLink="/ecritures">Écritures</a>
+        <a routerLink="/affectation">Affectation bancaire</a>
+        <a routerLink="/od">OD</a>
+        <a routerLink="/balance">Balance</a>
+      </nav>
+    </header>
+
+    <section aria-labelledby="t-exo">
+      <h2 id="t-exo">Exercice</h2>
+      <label for="exo">Exercice</label>
+      <select id="exo" [(ngModel)]="exerciceId" (change)="charger()">
+        <option *ngFor="let e of exercices" [value]="e.id">{{ e.annee }} {{ e.verrouille ? '(clôturé le ' + e.dateCloture + ')' : '(en cours)' }}</option>
+      </select>
+      <p class="muted">Exports :
+        <a [href]="'/api/v1/exports/fec?exerciceId=' + exerciceId">FEC</a> ·
+        <a [href]="'/api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=csv'">Compte de résultat (CSV)</a> ·
+        <a [href]="'/api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=pdf'">Compte de résultat (PDF)</a>
+      </p>
+    </section>
+
+    <section aria-labelledby="t-cr" *ngIf="cr">
+      <h2 id="t-cr">Compte de résultat (par nature)</h2>
+      <table>
+        <caption class="sr-only">Compte de résultat de l'exercice sélectionné</caption>
+        <tr><th scope="col">Compte</th><th scope="col">Libellé</th><th scope="col" class="num">Montant (€)</th></tr>
+        <tr *ngFor="let l of cr.lignes"><td>{{ l.code }}</td><td>{{ l.libelle }}</td><td class="num">{{ l.montant | number: '1.2-2' }}</td></tr>
+        <tr><td colspan="2"><strong>Total produits</strong></td><td class="num"><strong>{{ cr.totalProduits | number: '1.2-2' }}</strong></td></tr>
+        <tr><td colspan="2"><strong>Total charges</strong></td><td class="num"><strong>{{ cr.totalCharges | number: '1.2-2' }}</strong></td></tr>
+        <tr><td colspan="2"><strong>Résultat</strong></td><td class="num"><strong>{{ cr.resultat | number: '1.2-2' }}</strong></td></tr>
+      </table>
+    </section>
+
+    <section aria-labelledby="t-sig" *ngIf="sig.length > 0">
+      <h2 id="t-sig">Soldes intermédiaires de gestion</h2>
+      <table>
+        <caption class="sr-only">SIG de l'exercice sélectionné</caption>
+        <tr><th scope="col">Poste</th><th scope="col" class="num">Montant (€)</th></tr>
+        <tr *ngFor="let x of sig"><td>{{ x.libelle }}</td><td class="num">{{ x.montant | number: '1.2-2' }}</td></tr>
+      </table>
+    </section>
+
+    <section aria-labelledby="t-bilan" *ngIf="bl">
+      <h2 id="t-bilan">Bilan simplifié</h2>
+      <p>Actif total : <strong>{{ bl.actif.total | number: '1.2-2' }} €</strong> — Passif total : <strong>{{ bl.passif.total | number: '1.2-2' }} €</strong></p>
+    </section>
+
+    <section aria-labelledby="t-comp">
+      <h2 id="t-comp">Comparaison d'exercices (HIS-02)</h2>
+      <fieldset>
+        <legend>Exercices à comparer (N en premier)</legend>
+        <label *ngFor="let e of exercices">
+          <input type="checkbox" [checked]="comparaisonIds.includes(e.id)" (change)="toggleComparaison(e.id)" />
+          {{ e.annee }} {{ e.verrouille ? '(clôturé)' : '(en cours)' }}
+        </label>
+      </fieldset>
+      <button class="btn-primary" (click)="comparer()">Comparer</button>
+      <table *ngIf="comparaison">
+        <caption class="sr-only">Comparaison d'exercices avec variations</caption>
+        <tr><th scope="col">Exercice</th><th scope="col" class="num">Résultat (€)</th><th scope="col" class="num">Produits (€)</th><th scope="col" class="num">Charges (€)</th></tr>
+        <tr *ngFor="let e of comparaison.etats">
+          <td>{{ e.annee }} {{ e.cloture ? '(clôturé)' : '' }}</td>
+          <td class="num">{{ e.resultat | number: '1.2-2' }}</td>
+          <td class="num">{{ e.totalProduits | number: '1.2-2' }}</td>
+          <td class="num">{{ e.totalCharges | number: '1.2-2' }}</td>
+        </tr>
+      </table>
+      <ul *ngIf="comparaison">
+        <li *ngFor="let v of comparaison.variations">
+          Variation {{ v.annee }} vs {{ comparaison.exerciceReference }} — résultat :
+          {{ v.resultat.valeur | number: '1.2-2' }} €
+          <span *ngIf="v.resultat.pct !== null">({{ v.resultat.pct | number: '1.1-1' }} %)</span>
+        </li>
+      </ul>
+    </section>
+
+    <section aria-labelledby="t-cloture">
+      <h2 id="t-cloture">Clôture de l'exercice (HIS-03/04/06)</h2>
+      <label for="dateCloture">Date de clôture (JJ/MM/AAAA)</label>
+      <input id="dateCloture" [(ngModel)]="dateCloture" placeholder="31/12/2027" />
+      <button class="btn-primary" (click)="cloturer()">Clôturer l'exercice</button>
+      <label for="motif">Motif de dérogation (déverrouillage traçé)</label>
+      <input id="motif" [(ngModel)]="motif" placeholder="qui, quand, pourquoi" />
+      <button class="btn-small" (click)="deverrouiller()">Déverrouiller (dérogation tracée)</button>
+      <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
+    </section>
+  `,
+})
+export class EtatsComponent implements OnInit {
+  exercices: any[] = [];
+  exerciceId = 0;
+  cr: any = null;
+  sig: any[] = [];
+  bl: any = null;
+  comparaison: any = null;
+  comparaisonIds: number[] = [];
+  dateCloture = "";
+  motif = "";
+  statut = "";
+
+  constructor(private api: ApiService) {}
+
+  ngOnInit(): void {
+    this.api.exercices().subscribe((r: any) => {
+      this.exercices = r.exercices;
+      this.exerciceId = this.exercices[0]?.id ?? 0;
+      this.comparaisonIds = this.exercices.slice(0, 3).map((e: any) => e.id);
+      this.charger();
+    });
+  }
+
+  charger(): void {
+    if (!this.exerciceId) return;
+    this.api.compteDeResultat(this.exerciceId).subscribe((r: any) => (this.cr = r.compteDeResultat));
+    this.api.sig(this.exerciceId).subscribe((r: any) => (this.sig = r.sig));
+    this.api.bilan(this.exerciceId).subscribe((r: any) => (this.bl = r.bilan));
+  }
+
+  toggleComparaison(id: number): void {
+    this.comparaisonIds.includes(id)
+      ? (this.comparaisonIds = this.comparaisonIds.filter((x) => x !== id))
+      : (this.comparaisonIds = [...this.comparaisonIds, id]);
+  }
+
+  comparer(): void {
+    this.api.comparaison(this.comparaisonIds).subscribe((r: any) => (this.comparaison = r));
+  }
+
+  cloturer(): void {
+    this.api.cloturerExercice(this.exerciceId, this.dateCloture).subscribe({
+      next: (r: any) => {
+        this.statut = `Exercice ${r.exercice.annee} clôturé le ${r.exercice.dateCloture}. Résultat : ${r.resultat} €. Report à nouveau : exercice ${r.exerciceSuivant?.annee ?? "—"}. Brouillards restants : ${r.brouillardsRestants}.`;
+        this.ngOnInit();
+      },
+      error: (e) => (this.statut = "Erreur : " + (e?.error?.message ?? e.status)),
+    });
+  }
+
+  deverrouiller(): void {
+    this.api.deverrouillerExercice(this.exerciceId, this.motif).subscribe({
+      next: () => { this.statut = "Dérogation tracée dans la piste d'audit (motif : " + this.motif + ")."; this.ngOnInit(); },
+      error: (e) => (this.statut = "Erreur : " + (e?.error?.message ?? e.status)),
+    });
+  }
+}

@@ -1,0 +1,209 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import request from "supertest";
+import argon2 from "argon2";
+import app from "../src/server";
+import { PrismaClient } from "@prisma/client";
+
+const prisma = new PrismaClient();
+
+// HIS-01…06 : états financiers (compte de résultat, bilan, SIG), comparaison
+// d'exercices, clôture guidée (IS + soldation + verrouillage + report à nouveau),
+// dérogation tracée, exports CSV/PDF.
+
+let token = "";
+let tokenValidateur = "";
+let societeId = 0;
+let exerciceId = 0; // exercice 2027 de la société de test
+let exerciceSuivantId = 0;
+
+beforeAll(async () => {
+  // société dédiée pour ne pas clôturer l'exercice 2026 partagé par les autres suites
+  const s = await prisma.societe.create({
+    data: { denomination: "Société Test Clôture", siren: "555555555", regimeFiscal: "IS", dateOuvertureExercice: "01/01/2027" },
+  });
+  societeId = s.id;
+  const ex = await prisma.exercice.create({
+    data: { societeId, annee: 2027, dateOuverture: "01/01/2027", planVersion: "2026" },
+  });
+  exerciceId = ex.id;
+  // plan de comptes copié depuis l'exercice 2026 + journaux
+  const ex2026 = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const comptes = await prisma.compte.findMany({ where: { exerciceId: ex2026.id } });
+  await prisma.compte.createMany({
+    data: comptes.map((c) => ({ exerciceId, code: c.code, libelle: c.libelle, classe: c.classe, sensUsuel: c.sensUsuel })),
+  });
+  for (const code of ["BQ", "CA", "AC", "VE", "OD"]) {
+    await prisma.journal.upsert({
+      where: { societeId_code: { societeId, code } },
+      update: {},
+      create: { societeId, code, libelle: code },
+    });
+  }
+  const hash = await argon2.hash("cloture1234");
+  await prisma.utilisateur.create({
+    data: { email: "cloture@compta.local", passwordHash: hash, role: "CLOTURE", societeId },
+  });
+  token = (await request(app).post("/api/v1/auth/login").send({ email: "cloture@compta.local", password: "cloture1234" })).body.token;
+
+  const hashV = await argon2.hash("valid1234");
+  await prisma.utilisateur.upsert({
+    where: { email: "validateur-cloture@compta.local" },
+    update: { role: "VALIDATION", societeId },
+    create: { email: "validateur-cloture@compta.local", passwordHash: hashV, role: "VALIDATION", societeId },
+  });
+  tokenValidateur = (await request(app).post("/api/v1/auth/login").send({ email: "validateur-cloture@compta.local", password: "valid1234" })).body.token;
+});
+
+afterAll(async () => {
+  // nettoyage dans l'ordre des dépendances
+  const exs = await prisma.exercice.findMany({ where: { societeId } });
+  for (const ex of exs) {
+    const ecr = await prisma.ecriture.findMany({ where: { exerciceId: ex.id } });
+    for (const e of ecr) await prisma.ligneEcriture.deleteMany({ where: { ecritureId: e.id } });
+    await prisma.ecriture.deleteMany({ where: { exerciceId: ex.id } });
+    await prisma.compte.deleteMany({ where: { exerciceId: ex.id } });
+  }
+  await prisma.exercice.deleteMany({ where: { societeId } });
+  await prisma.journal.deleteMany({ where: { societeId } });
+  await prisma.utilisateur.deleteMany({ where: { societeId } });
+  await prisma.societe.delete({ where: { id: societeId } }).catch(() => undefined);
+  await prisma.$disconnect();
+});
+
+const H = () => ({ Authorization: `Bearer ${token}` });
+const HV = () => ({ Authorization: `Bearer ${tokenValidateur}` });
+
+async function creerValider(libelle: string, lignes: any[], date = "15/06/2027") {
+  const c = await request(app).post("/api/v1/ecritures").set(H()).send({ exerciceId, journalCode: "OD", date, libelle, lignes });
+  expect(c.status).toBe(201);
+  const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set(HV());
+  expect(v.status).toBe(200);
+  return c.body.ecriture.id;
+}
+
+describe("HIS-01 — États financiers", () => {
+  it("crée des écritures validées (vente + achat) sur l'exercice de test", async () => {
+    await creerValider("Vente juin", [
+      { compteCode: "411", auxiliaire: "411CLIENT", libelle: "Client", debit: 1200, credit: 0 },
+      { compteCode: "707", libelle: "Vente de marchandises", debit: 0, credit: 1200 },
+    ]);
+    await creerValider("Achat juin", [
+      { compteCode: "607", libelle: "Achats de marchandises", debit: 500, credit: 0 },
+      { compteCode: "401", auxiliaire: "401FOURN", libelle: "Fournisseur", debit: 0, credit: 500 },
+    ]);
+  });
+
+  it("compte de résultat par nature : produits 1200, charges 500, résultat 700", async () => {
+    const r = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceId}`).set(H());
+    expect(r.status).toBe(200);
+    expect(r.body.compteDeResultat.totalProduits).toBeCloseTo(1200, 2);
+    expect(r.body.compteDeResultat.totalCharges).toBeCloseTo(500, 2);
+    expect(r.body.compteDeResultat.resultat).toBeCloseTo(700, 2);
+    expect(r.body.compteDeResultat.lignes.find((l: any) => l.code === "70")).toBeTruthy();
+    expect(r.body.compteDeResultat.lignes.find((l: any) => l.code === "60")).toBeTruthy();
+  });
+
+  it("SIG : marge commerciale 700, résultat net 700", async () => {
+    const r = await request(app).get(`/api/v1/etats/sig?exerciceId=${exerciceId}`).set(H());
+    expect(r.status).toBe(200);
+    const rn = r.body.sig.find((x: any) => x.code === "RN");
+    const marge = r.body.sig.find((x: any) => x.code === "MARGE");
+    expect(rn.montant).toBeCloseTo(700, 2);
+    expect(marge.montant).toBeCloseTo(700, 2);
+  });
+
+  it("bilan : actif = passif (411 client 1200 au débit ; 401 fourn. 500 + résultat 700 au passif)", async () => {
+    const r = await request(app).get(`/api/v1/etats/bilan?exerciceId=${exerciceId}`).set(H());
+    expect(r.status).toBe(200);
+    expect(r.body.bilan.actif.total).toBeCloseTo(1200, 2);
+    expect(r.body.bilan.passif.total).toBeCloseTo(1200, 2);
+  });
+
+  it("refuse les états d'un exercice d'une autre société (403)", async () => {
+    const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
+    const r = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${login.body.token}`);
+    expect(r.status).toBe(403);
+  });
+});
+
+describe("HIS-05 — Exports par exercice", () => {
+  it("export CSV (tableur) du compte de résultat", async () => {
+    const r = await request(app).get(`/api/v1/exports/compte-de-resultat?exerciceId=${exerciceId}&format=csv`).set(H());
+    expect(r.status).toBe(200);
+    expect(r.headers["content-type"]).toMatch(/text\/csv/);
+    expect(r.text).toContain("RESULTAT;;700,00");
+  });
+
+  it("export PDF du compte de résultat (PDF valide)", async () => {
+    const r = await request(app).get(`/api/v1/exports/compte-de-resultat?exerciceId=${exerciceId}&format=pdf`).set(H());
+    expect(r.status).toBe(200);
+    expect(r.headers["content-type"]).toMatch(/application\/pdf/);
+    expect(r.body.toString("latin1").slice(0, 5)).toBe("%PDF-");
+  });
+});
+
+describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", () => {
+  it("clôture l'exercice : IS 25 % (175 €), soldation 6/7 contre 120, verrouillage, exercice 2028 + report à nouveau", async () => {
+    const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set(H()).send({ dateCloture: "31/12/2027" });
+    expect(r.status).toBe(200);
+    expect(r.body.exercice.verrouille).toBe(true);
+    expect(r.body.resultat).toBeCloseTo(525, 2); // 700 - 175 d'IS
+    expect(r.body.exerciceSuivant).toBeTruthy();
+    exerciceSuivantId = r.body.exerciceSuivant.id;
+
+    // écriture d'IS 695/444 validée
+    const ecritures = await prisma.ecriture.findMany({
+      where: { exerciceId, statut: "VALIDEE", libelle: { contains: "impôt" } },
+      include: { lignes: { include: { compte: true } } },
+    });
+    expect(ecritures.length).toBe(1);
+    expect(ecritures[0].lignes.find((l) => l.compte.code === "695")?.debit).toBeCloseTo(175, 2);
+    expect(ecritures[0].lignes.find((l) => l.compte.code === "444")?.credit).toBeCloseTo(175, 2);
+
+    // report à nouveau sur 2028 : compte 411 au débit 1200, contrepartie 119
+    const ran = await prisma.ecriture.findMany({
+      where: { exerciceId: exerciceSuivantId, libelle: { contains: "Report à nouveau" } },
+      include: { lignes: { include: { compte: true } } },
+    });
+    expect(ran.length).toBe(1);
+    const l411 = ran[0].lignes.find((l) => l.compte.code === "411");
+    const l119 = ran[0].lignes.find((l) => l.compte.code === "119");
+    expect(l411?.debit).toBeCloseTo(1200, 2);
+    expect(l119).toBeTruthy();
+
+    // exercice verrouillé : plus de saisie possible (422)
+    const c = await request(app).post("/api/v1/ecritures").set(H()).send({
+      exerciceId, journalCode: "OD", date: "31/12/2027", libelle: "x",
+      lignes: [{ compteCode: "707", libelle: "x", debit: 1, credit: 0 }, { compteCode: "411", libelle: "y", debit: 0, credit: 1 }],
+    });
+    expect(c.status).toBe(422);
+  });
+
+  it("HIS-02 : comparaison N (2028) / N-1 (2027) avec variations", async () => {
+    const r = await request(app).get(`/api/v1/etats/comparaison?exerciceIds=${exerciceSuivantId},${exerciceId}`).set(H());
+    expect(r.status).toBe(200);
+    expect(r.body.exerciceReference).toBe(2028);
+    expect(r.body.etats.length).toBe(2);
+    expect(r.body.variations.length).toBe(1);
+    expect(r.body.variations[0].annee).toBe(2027);
+    expect(r.body.variations[0].resultat).toHaveProperty("valeur");
+  });
+
+  it("HIS-04 : dérogation tracée au verrouillage (motif requis + audit)", async () => {
+    const r1 = await request(app).post(`/api/v1/exercices/${exerciceId}/deverrouiller`).set(H()).send({ motif: "" });
+    expect(r1.status).toBe(422);
+    const r2 = await request(app).post(`/api/v1/exercices/${exerciceId}/deverrouiller`).set(H()).send({ motif: "Correction de clôture demandée par l'expert-comptable" });
+    expect(r2.status).toBe(200);
+    expect(r2.body.verrouille).toBe(false);
+    const log = await prisma.auditLog.findFirst({ where: { action: "DEVERROUILLAGE_EXERCICE" }, orderBy: { id: "desc" } });
+    expect(log?.entite).toContain("Correction de clôture");
+    // on reverrouille pour l'état final propre
+    await prisma.exercice.update({ where: { id: exerciceId }, data: { verrouille: true } });
+  });
+
+  it("refuse la clôture d'un exercice d'une autre société (403)", async () => {
+    const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
+    const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set("Authorization", `Bearer ${login.body.token}`).send({});
+    expect(r.status).toBe(403);
+  });
+});
