@@ -36,10 +36,12 @@
 
 - Livré : balance, grand livre (tri chrono), FEC 18 colonnes AAAAMMJJ ; **compte de résultat par nature, bilan simplifié, SIG** (HIS-01) ; **comparaison N/N-k avec variations** (HIS-02, N = exercice en cours par défaut) ; clôture guidée (IS 695/444 25 %, soldation 6/7 → 120, verrouillage, **report à nouveau auto** → 119, HIS-03/06) ; **dérogation tracée** (motif + audit, HIS-04) ; exports FEC + **CSV + PDF** (HIS-05).
 
-### Axe 5 — Connexion bancaire et justificatifs (BAN-01…12) → `tests/pieces.test.ts`, `tests/banque.test.ts`
+### Axe 5 — Connexion bancaire et justificatifs (SFD §6.5, BAN-01…12) → `tests/pieces.test.ts`, `tests/import-csv.test.ts` (livrés) + `tests/connexions-banques.test.ts` (skippé, ECART-BAN-QONTO/SHINE)
 
-- Livré : dépôt manuel de pièces (409 DOUBLON par empreinte SHA-256, indexation texte txt/csv/PDF, rattachement flux/écriture) (BAN-08/12) ; **connexions PSD2 déclaratives + SCA 90 j avec rappels** (BAN-01/02) ; **synchro manuelle du compte sélectionné** (BAN-10) ; **import CSV annualisé avec contrôle de doublons** (BAN-11) ; **virements internes** détectés à l'import (BAN-07) ; **rapprochement 3 temps avec alertes** (BAN-06).
-- À préparer : appel réel agrégateur (clé BANQUE), récupération auto des pièces bancaires (BAN-04), bac de classement + OCR images (BAN-05), conservation 10 ans (BAN-09).
+- **Livré (dépôt manuel, mode dégradé BAN-08/12)** : `POST /api/v1/pieces` (corps binaire, un fichier par requête, ≤ 25 Mo), empreinte SHA-256 anti-doublon → **409 `DOUBLON`**, stockage local `data/pieces/<societeId>/<empreinte>`, indexation texte (txt/csv + extraction PDF textuel ; images → OCR IA non livré), rattachement flux (`fluxId`) ou écriture (`ecritureId`), `GET /pieces`, `GET /pieces/{id}` (+`texteExtrait`), `GET /pieces/{id}/fichier`, `POST /pieces/{id}/rattacher`, `DELETE /pieces/{id}` (rôle VALIDATION/CLOTURE), isolation cross-société (404/422), audit `DEPOT_PIECE`/`RATTACHEMENT_PIECE`/`SUPPRESSION_PIECE`. Encart « Justificatif(s) » multi-dépôt sur l'écran d'affectation (front Angular).
+- **Livré (mode dégradé CDC §2.5 / SFD BAN-11)** : `POST /api/v1/flux/import-csv` — import d'un export bancaire annuel CSV (`;` + champs entre guillemets, montants format FR « 1 234,56 », dates JJ/MM/AAAA) : 201 si des lignes sont importées, 200 si tout est doublon, 400 body vide, 422 CSV illisible (colonnes requises manquantes), 401 sans token ; contrôle de doublons par **Transaction ID** et par **empreinte SHA-256** (IBAN|date|montant|libellé) → réimport idempotent ; montant signé (crédit > 0, sinon −débit) ; statut `A_AFFECTER` ; scoping par `societeId`. Tests : `tests/import-csv.test.ts` (13 tests : parseur unitaire, conversion, en-tête invalide, date invalide, 401/400/201/422, idempotence, JSON `{ contenu }`, liste `GET /api/v1/flux`, isolation multi-sociétés). Fixture `tests/fixtures/banque-exemple.csv` **entièrement anonymisé** (IBAN, UUID, fournisseurs, montants fictifs) : seules les données de structure sont commitées, jamais les lignes bancaires réelles.
+- **En attente de livraison (ECART-BAN-QONTO / ECART-BAN-SHINE)** : connexions bancaires réelles **Qonto** et **Shine** (BAN-01/02/03/10) — 15 cas de tests prêts dans `tests/connexions-banques.test.ts`, passés en `it.skip` en attendant la feature (fetch mocké, aucun vrai identifiant) : liste des fournisseurs, identifiants chiffrés AES-256-GCM au repos, test de connexion, synchro multi-comptes 90 j avec anti-doublon, isolation multi-sociétés.
+- **À préparer** : synchro manuelle du compte sélectionné (BAN-10), PSD2/SCA 90 j (BAN-01/02), récupération auto des pièces bancaires (BAN-04), rapprochement à 3 temps avec alerte d'écart (BAN-06), virements internes (BAN-07), conservation 10 ans (BAN-09).
 
 ### Axe 6 — Facturation électronique (FE-01…06) — P2 : non livré (à préparer).
 ### Axe 7 — TVA (TVA-01…06) — P2 : non livré (champ `regimeTva` en base).
@@ -65,10 +67,32 @@
 
 ### 3.2 Code — `tests/ecarts-connus.test.ts`
 
-| ID | État |
-|---|---|
-| ECART-ISO-01…04, ECART-FEC-01/02, ECART-TRI-01, ECART-SOC-06, ECART-OD-04, ECART-CFG | **CORRIGÉS**, tests réactivés. |
-| ECART-NUM | **CORRIGÉ** (séquence par journal), testé dans `banque.test.ts`. |
+### 3.1 Entre le CDC, les SFD et les maquettes
+
+| ID | Incohérence | Détail |
+|---|---|---|
+| DOC-01 | IDs de traçabilité fantômes | Corrigé en SFD v1.1 : AFF-08…12, UC-RAP-01/02, BAN-10…12 et CFG-08/09 y sont désormais définis. |
+| DOC-02 | Contrainte « IA à la demande » | Corrigé en SFD v1.1 (AFF-03) ; respecté par le code (suggestion sur appel explicite uniquement, testé). |
+| DOC-03 | Comparaison N en cours | Corrigé en SFD v1.1 (HIS-02 inclut l'année en cours). |
+| DOC-04 | Formulaire 2044 | CDC §1.4 : SCI à l'IR → déclaration **2044**. Ajouté à l'axe 8 (EDI) ci-dessus ; écarts code à livrer en P2. |
+| DOC-05 | `typeSociete` | Ajouté à la SFD v1.1 (CFG-08) ; présent dans le schéma Prisma. |
+| DOC-06 | Version du plan selon l'exercice | SFD §2.1 : plan PCG selon la date d'ouverture. Le seed ne contient que le **plan 2026** ; aucune gestion multi-versions n'existe. |
+| DOC-07 | Clé IA « obligatoire » | SFD CFG-02 dit clé IA obligatoire ; l'API accepte l'absence de clé sans contrôle. |
+| DOC-09 | STD vs code | `docs/specifications-techniques-detaillees.md` documente `POST /api/v1/auth/totp` (non livré — champ `totpSecret` seul en schéma) et ne documente pas `POST /api/v1/flux/import-csv` ni `GET /api/v1/health` (livrés). |
+| DOC-08 | CSV annualisé | CDC §2.5 prévoit le chargement d'exports CSV annualisés en mode dégradé ; SFD v1.1 BAN-11 le reprend. La maquette 07 couvre les deux. **Livré côté API** (`POST /api/v1/flux/import-csv`, tests `import-csv.test.ts`) ; testé aussi contre un vrai export annualisé (23 lignes) en local, données non commitées. |
+
+### 3.2 Entre les exigences et le code (`main`) — testés dans `tests/ecarts-connus.test.ts`
+
+| ID | Écart | État |
+|---|---|---|
+| ECART-ISO-01…04 | Filtrage multi-sociétés | **CORRIGÉ** (403 cross-société), tests réactivés. |
+| ECART-FEC-01/02 | FEC : date AAAAMMJJ + 18 colonnes NF Z 42-020 | **CORRIGÉ**, tests réactivés. |
+| ECART-TRI-01 | Grand livre trié chronologiquement | **CORRIGÉ**, test réactivé. |
+| ECART-SOC-06 | Anti auto-validation (créateur ≠ validateur) | **CORRIGÉ**, test réactivé. |
+| ECART-OD-04 | Annulation par OD inverse traçable | **CORRIGÉ**, test réactivé. |
+| ECART-CFG | Clés API AES-256-GCM au repos, JWT_SECRET sans fallback | **CORRIGÉ**, test ajouté. |
+| ECART-NUM | Numérotation par exercice global, pas de séquence **par journal** | **OUVERT** — à corriger (prévu PR banque/lettrage). |
+| ECART-BAN-QONTO / ECART-BAN-SHINE | Connexions bancaires réelles Qonto et Shine (BAN-01/02/03/10) non livrées | **OUVERT** — 15 tests prêts et skippés dans `tests/connexions-banques.test.ts`. |
 
 ## 4. Exécution
 
@@ -78,4 +102,6 @@ npx prisma generate && npx prisma db push --skip-generate && npm run prisma:seed
 npm test   # vitest run
 ```
 
-Résultat constaté : **120 tests passés, 0 échec** (12 suites) sur la branche OD/états/clôture + banque ; CI 3 jobs verts.
+Résultat constaté sur `main` (sha 0a3a401) : **68 passed, 0 failed** (7 suites). Branche pièces : **76 passed** (8 suites, +8 tests pièces).
+**Vérification de cohérence du 05/12 sur `main` (sha f4476e9, 11 suites) : 99 passed, 15 skipped, 0 failed** — les 15 skippés = `tests/connexions-banques.test.ts` (ECART-BAN-QONTO/SHINE). PR #23 (AFF-09/10/12, UC-RAP-01/02) : 10 tests `uc-rap.test.ts` OK.
+Commit import CSV (sha 1e6ffed) : **+13 tests** (`tests/import-csv.test.ts`, 13/13 OK en local contre `main` + route). Validation croisée sur export bancaire réel annualisé (fichier local, non commité) : 23 lignes → 23 importées / 0 doublon au 1er passage, puis 0 importée / 23 doublons au 2e passage (idempotence confirmée).
