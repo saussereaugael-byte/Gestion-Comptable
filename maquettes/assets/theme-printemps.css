@@ -1,0 +1,18 @@
+/* ============================================================
+   Thème PRINTEMPS — variante saisonnière (20/03 → 21/06)
+   Surcouche de iceberg.css : ne redéfinit que les variables.
+   Contrastes WCAG AA mesurés (texte ≥ 4,5:1, composants ≥ 3:1).
+   ============================================================ */
+:root {
+  --ice-bg: #F3FAF1;          /* vert prairie très pâle */
+  --ice-ink: #1E3A24;         /* vert sapin — 11,7:1 sur bg */
+  --ice-muted: #4C6B57;       /* 5,9:1 sur blanc, 5,6:1 sur bg */
+  --ice-accent: #3E8E52;      /* éléments graphiques / grands textes */
+  --ice-accent-ink: #2E6B3C;  /* texte/liens accent — 6,4:1 sur blanc */
+  --ice-accent-2: #0F766E;    /* succès — 5,5:1 sur blanc */
+  --ice-danger: #B91C1C;
+  --ice-line: #D8E8DC;
+  --ice-warn-bg: #FEF2F2;
+  --ice-warn: #B91C1C;        /* 5,9:1 sur warn-bg */
+  --ice-note-bg: #EAF6EC;
+}

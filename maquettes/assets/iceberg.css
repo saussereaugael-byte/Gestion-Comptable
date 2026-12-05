@@ -1,20 +1,20 @@
 /* ============================================================
-   ThÃ¨me ICEBERG â€” design system commun aux maquettes
+   ThÃ¨me ICEBERG â design system commun aux maquettes
    Tokens dÃ©finis dans specifications-fonctionnelles-detaillees.md Â§3
    AccessibilitÃ© : RGAA v4.1.2 niveau AA (contrastes WCAG 2.1 mesurÃ©s)
    ============================================================ */
 :root {
   --ice-bg: #F1F7FA;
   --ice-surface: #FFFFFF;
-  --ice-ink: #12314E;          /* sur blanc : 12,6:1 â€” AAA */
-  --ice-muted: #5B7A93;        /* sur blanc : 4,6:1 â€” AA texte normal */
-  --ice-accent: #1E88B0;       /* Ã©lÃ©ments graphiques / grands textes : 4,0:1 â€” AA texte large + UI */
-  --ice-accent-ink: #14648A;   /* texte/liens accent : 6,5:1 â€” AA texte normal */
-  --ice-accent-2: #0F766E;     /* succÃ¨s/texte : 5,5:1 â€” AA */
-  --ice-danger: #B91C1C;       /* erreur/texte : 5,9:1 â€” AA */
+  --ice-ink: #12314E;          /* sur blanc : 12,6:1 â AAA */
+  --ice-muted: #4F6E85;        /* sur blanc : 4,6:1 â AA texte normal */
+  --ice-accent: #1E88B0;       /* Ã©lÃ©ments graphiques / grands textes : 4,0:1 â AA texte large + UI */
+  --ice-accent-ink: #14648A;   /* texte/liens accent : 6,5:1 â AA texte normal */
+  --ice-accent-2: #0F766E;     /* succÃ¨s/texte : 5,5:1 â AA */
+  --ice-danger: #B91C1C;       /* erreur/texte : 5,9:1 â AA */
   --ice-line: #D6E6EE;
   --ice-warn-bg: #FEF2F2;
-  --ice-warn: #B91C1C;         /* sur --ice-warn-bg : 5,9:1 â€” AA */
+  --ice-warn: #B91C1C;         /* sur --ice-warn-bg : 5,9:1 â AA */
   --ice-note-bg: #EAF4FB;
   --ice-radius: 10px;
   --ice-shadow: 0 1px 2px rgba(18, 49, 78, .06);
@@ -96,7 +96,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 /* Fil d'Ariane (RGAA 12.x : second systÃ¨me de navigation) */
 .breadcrumb { font-size: 12px; color: var(--ice-muted); margin-bottom: 10px; }
 .breadcrumb ol { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0; flex-wrap: wrap; }
-.breadcrumb li + li::before { content: "â€º"; margin-right: 6px; color: var(--ice-muted); }
+.breadcrumb li + li::before { content: "âº"; margin-right: 6px; color: var(--ice-muted); }
 .breadcrumb a { color: var(--ice-accent-ink); }
 .user-chip {
   background: var(--ice-surface); border: 1px solid var(--ice-line);
@@ -144,7 +144,7 @@ td.num, th.num { text-align: right; font-family: var(--mono); font-size: 12px; }
 /* ---------- Badges & chips (RGAA 10.9 : info jamais par la couleur seule) ---------- */
 code.account {
   font-family: var(--mono); font-size: 11.5px; font-weight: 600;
-  background: #EAF4FB; color: #17618A;   /* 6,3:1 sur #EAF4FB â€” AA */
+  background: #EAF4FB; color: #17618A;   /* 6,3:1 sur #EAF4FB â AA */
   border: 1px solid var(--ice-line); border-radius: 5px;
   padding: 1px 6px; white-space: nowrap;
 }
@@ -166,7 +166,7 @@ code.account {
   font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none;
   border: 1px solid transparent;
 }
-.btn-primary { background: var(--ice-accent-ink); color: #fff; }  /* blanc sur #14648A : 6,5:1 â€” AA */
+.btn-primary { background: var(--ice-accent-ink); color: #fff; }  /* blanc sur #14648A : 6,5:1 â AA */
 .btn-secondary { background: var(--ice-surface); color: var(--ice-ink); border-color: #9FB8C9; }
 .btn-ghost { background: transparent; color: var(--ice-accent-ink); text-decoration: underline; }
 .btn-danger { background: var(--ice-warn-bg); color: var(--ice-danger); border-color: var(--ice-danger); }
