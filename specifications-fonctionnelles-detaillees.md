@@ -43,7 +43,6 @@ Chaque société peut charger ou paramétrer un **guide de comptabilité interne
 
 Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2) : lors de la saisie d'une écriture, l'assistant analyse le libellé et l'opération et propose une imputation conforme au guide interne de la société, en citant la règle du guide correspondante. Le guide reste un document de travail interne ; l'application affiche systématiquement un avertissement indiquant que les taux et formulaires fiscaux doivent être vérifiés chaque année auprès des sources officielles.
 
-
 ### 2.3 Normes comptables françaises applicables et type de société
 
 - L'application se conforme aux **normes comptables françaises** : PCG (règlement ANC n° 2014-03 modifié), piste d'audit et export FEC (art. L.47 A LPF ; référentiels NF Z 42-020 / NF 20306), conservation 10 ans (art. L.123-22 C. com.), facturation électronique (art. 289 CGI, réforme 2026-2027), TVA (CGI, dont art. 293 B pour la franchise en base).
