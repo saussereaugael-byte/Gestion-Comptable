@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 (alignement sur le MVP livré : stack Node/Express/Prisma, routes API réelles, table flux_bancaires, CI en place, écarts connus tracés) |
 | **Complète** | Les spécifications fonctionnelles détaillées (SFD) et le cahier des charges (CDC) du dépôt |
 | **Périmètre** | Architecture, stack, modèle de données, API, sécurité, déploiement, CI/CD, conformité |
 
@@ -19,7 +19,7 @@ Navigateur / mobile (PWA Angular)
 Reverse proxy (Caddy) ── option hébergement local : portail « accueil » (proxy /app/<id>/ + filtrage VPN)
         │
         ▼
-API ASP.NET Core 9 (.NET)  ── tâches planifiées (OD récurrentes, rappels SCA/fiscaux)
+API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (OD récurrentes, rappels SCA/fiscaux)
         │
         ├── PostgreSQL 16 (données + piste d'audit)
         ├── Object Storage S3-compatible (pièces justificatives, chiffrées au repos)
@@ -29,8 +29,8 @@ API ASP.NET Core 9 (.NET)  ── tâches planifiées (OD récurrentes, rappels 
 ```
 
 - **Front** : Angular 18+ (TypeScript), composants accessibles (Angular CDK a11y), PWA installable, 4 visuels saisonniers (Hiver Iceberg / Printemps / Été / Automne, sélection auto + switch), conforme RGAA 4.1.2 AA.
-- **Back** : ASP.NET Core 9, API REST, authentification JWT + TOTP (2FA), rôles (saisie / validation / clôture).
-- **Base** : PostgreSQL 16 (schéma dédié par société possible), accès concurrent multi-utilisateurs.
+- **Back** : Node.js/TypeScript, API REST (Express 4 + Prisma 5), authentification JWT (hachage Argon2id) ; 2FA TOTP prévue en P2 (non livrée en MVP) ; rôles (saisie / validation / clôture).
+- **Base** : PostgreSQL 16 en production (schéma dédié par société possible) ; **SQLite en local/démo MVP** (même schéma Prisma, provider à switch) ; accès concurrent multi-utilisateurs.
 - **Conteneurisation** : Docker Compose (api, postgres, caddy, optionnellement worker).
 
 ---
@@ -47,28 +47,30 @@ API ASP.NET Core 9 (.NET)  ── tâches planifiées (OD récurrentes, rappels 
 | `ecritures` | Écritures | id, exercice_id, journal_id, numero, date, libelle, origine (manuelle/regle/banque/OD/EDI), statut (brouillard/validee), hash_empreinte |
 | `lignes_ecriture` | Lignes d'écriture | id, ecriture_id, compte_id, auxiliaire, libelle, debit, credit, analytique |
 | `pieces` | Justificatifs | id, ecriture_id, nom, type, stockage (S3), empreinte (anti-doublon), date |
-| `regles_affectation` | Règles auto banque | id, societe_id, critere (libelle/montant/tiers/frequence), compte, actif |
+| `regles_affectation` | Règles auto banque | id, societe_id, nom, critere (libelle/montant/tiers/frequence), valeur, compte, actif |
+| `flux_bancaires` | Flux bancaires importés (MVP : import manuel) | id, societe_id, compte_iban, date, libelle, montant, devise, reference, piece_nom, statut (A_AFFECTER/AFFECTE), ecriture_id, suggestion (JSON), created_at |
 | `cles_api` | Clés chiffrées | id, societe_id, service (ia/banque/facturation/edi), valeur_chiffree, date_expiration |
 | `audit_log` | Piste d'audit | id, date, utilisateur_id, action, entite, empreinte_precedente (chaînage) |
 
 - Écriture validée **non modifiable** : correction par OD inverse uniquement.
 - Piste d'audit : hash chaîné (SHA-256 de l'enregistrement précédent), conforme NF Z 42-020 / NF 20306 ; export FEC par exercice.
+- MVP livré : modèles Prisma en camelCase (`Societe`, `Utilisateur`, `FluxBancaire`, `RegleAffectation`, `CleApi`…) ; la cible production reste PostgreSQL.
 
 ---
 
 ## 3. API REST (conventions)
 
 - Base : `/api/v1/...` ; JSON ; pagination `?page=&pageSize=` ; erreurs `{ code, message, details }` (400/401/403/404/409/422/500).
-- Authentification : `POST /api/v1/auth/login` (email + mot de passe) → JWT courte durée + refresh ; `POST /api/v1/auth/totp` (2FA). En-tête `Authorization: Bearer <jwt>`.
-- Principales ressources :
-  - `GET/POST /api/v1/ecritures`, `POST /api/v1/ecritures/{id}/valider`, `POST /api/v1/ecritures/{id}/annuler` (OD inverse)
-  - `GET /api/v1/flux-bancaires` (à affecter), `POST /api/v1/flux-bancaires/{id}/affecter`, `POST /api/v1/flux-bancaires/suggestion-ia`
-  - `GET /api/v1/etats/balance|grand-livre|journal|brouillard`, `GET /api/v1/exports/fec?exercice=`
-  - `GET/POST /api/v1/regles-affectation`, `GET /api/v1/pieces`, `POST /api/v1/pieces` (upload multi)
-  - `GET/POST /api/v1/factures` (clients + fournisseurs), `POST /api/v1/factures/{id}/envoyer-ppf`
-  - `GET /api/v1/tva/declarations`, `POST /api/v1/edi/liasse/{exercice}` (génération + télétransmission + accusé)
-  - `GET/PUT /api/v1/configuration` (clés API chiffrées, paramètres société — jamais renvoyées en clair)
-- Webhooks entrants (banque, PPF) signés (HMAC) et vérifiés.
+- Authentification : `POST /api/v1/auth/login` (email + mot de passe) → JWT (MVP ; refresh + `POST /api/v1/auth/totp` 2FA prévus en P2). En-tête `Authorization: Bearer <jwt>`.
+- Routes livrées (MVP, `app/api/src/server.ts`) :
+  - `POST /api/v1/auth/login`, `GET /api/v1/moi`
+  - `GET /api/v1/societe`, `GET /api/v1/exercices`, `GET /api/v1/comptes`, `GET /api/v1/journaux`
+  - `GET/POST /api/v1/ecritures`, `POST /api/v1/ecritures/{id}/valider`, `POST /api/v1/ecritures/{id}/annuler`
+  - `GET /api/v1/etats/balance`, `GET /api/v1/etats/grand-livre`, `GET /api/v1/exports/fec?exerciceId=`
+  - Affectation bancaire : `GET /api/v1/flux` (+ `?statut=`), `POST /api/v1/flux/import`, `POST /api/v1/flux/{id}/suggestion`, `POST /api/v1/flux/{id}/affecter`, `POST /api/v1/flux/valider-selection`
+  - `GET/POST /api/v1/regles`, `DELETE /api/v1/regles/{id}`
+  - `GET /api/v1/configuration/cles`, `PUT /api/v1/configuration/cles/{service}`
+- Cibles non livrées en MVP : `pieces` (upload), `factures` + PPF, `tva/declarations`, `edi/liasse`, webhooks signés (HMAC).
 
 ---
 
@@ -80,6 +82,7 @@ API ASP.NET Core 9 (.NET)  ── tâches planifiées (OD récurrentes, rappels 
 - RGPD : hébergement UE, minimisation, droit d'accès/effacement, registre des traitements, DPO désigné côté éditeur.
 - Piste d'audit immuable (hash chaîné) + conservation **10 ans** (écritures, pièces, accusés EDI).
 - Journaux applicatifs sans données sensibles ; supervision des connexions (SCA 90 jours, rappels).
+- **Écart connu MVP (ECART-CFG, `docs/plan-de-tests.md` §3.2)** : clés API stockées en base64 au lieu d'AES-256, et `JWT_SECRET` par défaut en dur en local — à corriger avant toute production.
 
 ---
 
@@ -88,7 +91,7 @@ API ASP.NET Core 9 (.NET)  ── tâches planifiées (OD récurrentes, rappels 
 | Module | Spécificités techniques |
 | --- | --- |
 | Socle comptable | validation des comptes contre le plan de l'exercice (PCG 2023–2026 embarqué, version selon date d'ouverture) ; équilibrage D=C contrôlé en transaction |
-| Banque | agrégateur PSD2 (ex. Powens/Bridge) ; SCA 90 j avec rappels ; récupération justificatifs + rattachement auto (réf/date/montant) ; mode dégradé dépôt manuel (empreinte anti-doublon) |
+| Banque | **MVP** : import manuel de flux (`POST /flux/import`), règles `libelle_contient`, suggestion IA mock à la demande, validation groupée. **Cible** : agrégateur PSD2 (ex. Powens/Bridge), SCA 90 j, récupération justificatifs + rattachement auto, CSV annualisé (BAN-11) |
 | Assistant IA | appel API IA (clé en Configuration) ; contexte = guide de comptabilité interne de la société + historique ; suggestions jamais auto-appliquées (bouton/puce IA) ; ventilation par échéance (UC-RAP-01, lecture PDF/image d'un ou N justificatifs) |
 | Facturation électronique | couche d'adaptation découplée (PDP/PPF) ; cycle de vie suivi ; contrôles SIREN/TVA/mentions |
 | TVA | paramètre société propagé bout en bout ; CA3/CA12 ; franchise en base (mention art. 293 B CGI) |
@@ -111,7 +114,7 @@ Voir `docs/hebergement-serveur-accueil.md` : conteneur derrière le proxy `/app/
 
 ### 6.3 CI/CD
 
-- GitHub Actions (déjà en place : markdownlint) : étendre avec build front (Angular), tests unitaires front/back, tests d'intégration (API + PostgreSQL de test), lint, déploiement automatique (local via SSH sur le serveur accueil, ou cloud via registry + hébergeur).
+- GitHub Actions en place (`.github/workflows/ci.yml`), déclenché sur `main` et chaque PR : `markdownlint` (docs), `api-tests` (Prisma generate + `db push` SQLite + seed + vitest), `web-build` (`ng build --configuration production`). À étendre : déploiement automatique (SSH serveur accueil, ou registry + hébergeur cloud).
 - Branchement : `main` protégée, PR obligatoire avec review + CI verte (convention déjà appliquée sur ce dépôt).
 
 ---
@@ -129,3 +132,4 @@ Voir `docs/hebergement-serveur-accueil.md` : conteneur derrière le proxy `/app/
 - RGAA v4.1.2 AA (13 thématiques web) : déclaration d'accessibilité publiée, 4 visuels saisonniers conformes (contrastes mesurés), tests clavier/lecteurs d'écran/zoom 200 %.
 - FEC conforme, piste d'audit NF Z 42-020 / NF 20306, conservation 10 ans.
 - Limites : travail préparatoire à valider par l'expert-comptable de l'entité ; taux/formulaires fiscaux à vérifier chaque année (impots.gouv.fr) ; le skill PCG couvre les plans 2023–2026.
+- **Écarts connus du MVP** tracés dans `docs/plan-de-tests.md` §3.2 et codifiés en tests `skip` (`app/api/tests/ecarts-connus.test.ts`) : filtrage multi-sociétés sur plusieurs endpoints (ECART-ISO, TRV-03), format de date et nombre de colonnes de l'export FEC (ECART-FEC), tri chronologique du grand livre (ECART-TRI), OD inverse traçable (ECART-OD-04), contrôle « pas de validation de ses propres écritures » (ECART-SOC-06), chiffrement des clés (ECART-CFG).

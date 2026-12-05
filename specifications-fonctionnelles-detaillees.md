@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
-| **Version du document** | 1.0 |
+| **Version du document** | 1.1 |
 | **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
 | **Thème de design** | **Iceberg** (voir §3) |
 
@@ -68,9 +68,9 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | `--ice-bg` | Fond général | `#F1F7FA` (bleu-gris très pâle) |
 | `--ice-surface` | Cartes, panneaux | `#FFFFFF` |
 | `--ice-ink` | Texte principal | `#12314E` (bleu ardoise profond) |
-| `--ice-muted` | Texte secondaire | `#5B7A93` |
+| `--ice-muted` | Texte secondaire | `#4F6E85` |
 | `--ice-accent` | Actions principales, liens | `#1E88B0` (bleu glacier) |
-| `--ice-accent-2` | Second accent (validation) | `#2AA198` (turquoise) |
+| `--ice-accent-2` | Second accent (validation) | `#0F766E` (turquoise) |
 | `--ice-line` | Bordures | `#D6E6EE` |
 | `--ice-warn-bg` / `--ice-warn` | Alertes | `#FEF2F2` / `#DC2626` |
 | `--ice-note-bg` | Encadrés d'information | `#EAF4FB` |
@@ -87,7 +87,7 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 ### 3.4 Accessibilité des contrastes (RGAA 4.1.2 / WCAG 2.1)
 
 - Texte normal : rapport de contraste **≥ 4,5:1** ; texte large et composants d'interface : **≥ 3:1** (critères RGAA 3.1 à 3.3).
-- Palette mesurée : `--ice-ink` #12314E sur blanc = 12,6:1 ; `--ice-muted` #5B7A93 sur blanc = 4,6:1 ; texte/liens accent `--ice-accent-ink` #14648A = 6,5:1 ; bouton primaire blanc sur #14648A = 6,5:1 ; badges erreur #B91C1C sur #FEF2F2 = 5,9:1 ; succès #0F766E sur blanc = 5,5:1.
+- Palette mesurée : `--ice-ink` #12314E sur blanc = 12,6:1 ; `--ice-muted` #4F6E85 sur blanc = 5,4:1 ; texte/liens accent `--ice-accent-ink` #14648A = 6,5:1 ; bouton primaire blanc sur #14648A = 6,5:1 ; badges erreur #B91C1C sur #FEF2F2 = 5,9:1 ; succès #0F766E sur blanc = 5,5:1.
 - L'information n'est **jamais véhiculée par la seule couleur** (RGAA 10.9) : badges « Débit »/« Crédit » avec libellé explicite, liens du contenu soulignés.
 - Focus clavier toujours visible (anneau 3 px, RGAA 10.7) ; zoom 200 % sans perte de contenu (RGAA 10.4/10.11).
 
@@ -253,7 +253,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | CFG-04 | Clés API / identifiants **administration fiscale** : passerelle EDI vers l'espace professionnel des impôts pour la télétransmission de la liasse fiscale et le télépaiement, adaptée au statut de la société (ex. société soumise à l'IS) (§6.9). |
 | CFG-05 | Clés API **agrégation bancaire** (open banking) (§6.5). |
 | CFG-06 | Saisie masquée (type mot de passe), chiffrement au repos, test de validité de la clé, révocation, et journal des connexions (sans jamais journaliser la clé elle-même). |
-| CFG-07 | Paramètres société : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation. |
+| CFG-07 | Paramètres société : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, **type de société (voir CFG-08)**, date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation. |
 | CFG-08 | **Type de société** sélectionnable : « société numérique » ou « SCI » (§2.3). |
 | CFG-09 | Affichage des **normes comptables françaises applicables** selon le type de société choisi (PCG/ANC 2014-03, FEC NF Z 42-020/NF 20306, conservation 10 ans, art. 289 CGI, liasses 2050/2033/2065 ou 2072/2044, CA3/CA12, art. 293 B CGI). |
 
@@ -261,7 +261,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 
 | ID | Exigence fonctionnelle |
 |---|---|
-| EDI-01 | Formulaires transmis : liasse fiscale (2050 à 2059 en réel normal, 2033 en réel simplifié), déclaration de résultats (2065 pour l'IS, 2035, 2042), annexes (2058-A à 2058-G), acomptes et rectificatives, 2072 le cas échéant. |
+| EDI-01 | Formulaires transmis : liasse fiscale (2050 à 2059 en réel normal, 2033 en réel simplifié), déclaration de résultats (2065 pour l'IS, 2035/2042 pour l'IR, **2044 pour une SCI à l'IR**), annexes (2058-A à 2058-G), acomptes et rectificatives (2065-ASR), 2072 le cas échéant (SCI à l'IS). |
 | EDI-02 | Génération automatique depuis la comptabilité de l'exercice clôturé (**aucune ressaisie**). |
 | EDI-03 | Contrôles de cohérence avant émission : total bilan, résultat, réintégrations/déductions, zones obligatoires, formats de valeurs, nomenclature de l'administration. |
 | EDI-04 | Passerelle EDI vers l'administration fiscale (espace professionnel ou partenaire EDI agréé), configurée via l'espace Configuration. |
