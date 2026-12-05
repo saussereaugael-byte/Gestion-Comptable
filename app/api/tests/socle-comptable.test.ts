@@ -197,7 +197,8 @@ describe("SOC-06 — Droits et rôles", () => {
 
 describe("SOC-04 — Piste d'audit", () => {
   it("trace les créations/validations/annulations avec empreintes chaînées", async () => {
-    const logs = await prisma.auditLog.findMany({ orderBy: { id: "asc" } });
+    // on ne filtre que les actions d'écritures : la piste d'audit trace aussi les pièces, etc.
+    const logs = (await prisma.auditLog.findMany({ orderBy: { id: "asc" } })).filter((l) => l.action.endsWith("_ECRITURE"));
     expect(logs.length).toBeGreaterThan(0);
     for (const l of logs) {
       expect(l.action).toMatch(/^(CREATION|VALIDATION|ANNULATION)_ECRITURE$/);

@@ -7,12 +7,15 @@ import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
-import { suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion } from "./services/affectation.service";
-import { importerCsvBancaire } from "./services/csv-bancaire.service";
+import {
+  suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion,
+  normaliserTiers, fluxMemeTiers, suggestionDepuisDocuments,
+} from "./services/affectation.service";
 import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
   metaPiece, cheminAbsolu, ErreurDoublon,
 } from "./services/pieces.service";
+import { importerCsvBancaire } from "./services/csv-bancaire.service";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -193,6 +196,7 @@ app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) =>
         montant: Number(f.montant),
         reference: f.reference ?? null,
         pieceNom: f.pieceNom ?? null,
+        tiers: f.tiers ?? normaliserTiers(String(f.libelle)),
       },
     });
     crees.push(c);
@@ -240,8 +244,35 @@ app.post("/api/v1/flux/:id/affecter", authMiddleware, async (req: AuthRequest, r
 
 app.post("/api/v1/flux/valider-selection", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
   try {
-    const { exerciceId, ids } = req.body ?? {};
-    const r = await validerSelection(req.user!.societeId, Number(exerciceId), ids ?? [], req.user!.id);
+    const { exerciceId, ids, lignesParFlux } = req.body ?? {};
+    const r = await validerSelection(req.user!.societeId, Number(exerciceId), ids ?? [], req.user!.id, lignesParFlux);
+    res.json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// AFF-09 : toutes les lignes du même fournisseur / créancier / client
+app.get("/api/v1/flux/memes-tiers", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const fluxId = Number(req.query.fluxId);
+    const flux = await fluxMemeTiers(req.user!.societeId, fluxId);
+    res.json({ flux });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// AFF-10/12 + UC-RAP-01/02 : « Suggérer l'affectation » depuis un ou N documents déposés
+app.post("/api/v1/flux/suggestion-document", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { fluxIds, pieceIds, comptePrincipal, compteInterets, compteCharge } = req.body ?? {};
+    if (!Array.isArray(fluxIds) || fluxIds.length === 0) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "fluxIds (tableau non vide) requis" });
+    }
+    const r = await suggestionDepuisDocuments(req.user!.societeId, fluxIds.map(Number), pieceIds?.map(Number), {
+      comptePrincipal, compteInterets, compteCharge,
+    });
     res.json(r);
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });

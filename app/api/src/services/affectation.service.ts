@@ -33,6 +33,7 @@ export async function suggestionPourFlux(fluxId: number, societeId: number): Pro
     [/TELECOM|INTERNET/i, "6155", "Fournitures d'entretien (mock IA)"],
     [/HONORAIRE|COMPTABLE|NOTAIRE/i, "6226", "Honoraires (mock IA)"],
     [/VIREMENT RECU|VIR INST/i, "411", "Client (mock IA)"],
+    [/CREDIT|EMPRUNT|ECH\s*EAN/i, "164", "Remboursement d'emprunt (mock IA)"],
   ];
   for (const [re, compte, label] of motsCles) {
     if (re.test(flux.libelle)) {
@@ -82,16 +83,25 @@ export async function affecterFlux(fluxId: number, societeId: number, exerciceId
   return { flux: updated, ecriture };
 }
 
-export async function validerSelection(societeId: number, exerciceId: number, ids: number[], utilisateurId: number) {
+/**
+ * Validation groupée (AFF-10) : applique la suggestion enregistrée à chaque flux
+ * sélectionné, en un seul acte. `lignesParFlux` permet de surcharger la suggestion
+ * d'un flux (ventilation modifiée manuellement mois par mois — AFF-12).
+ */
+export async function validerSelection(
+  societeId: number,
+  exerciceId: number,
+  ids: number[],
+  utilisateurId: number,
+  lignesParFlux?: Record<number, LigneInput[]>
+) {
   const results = [];
   for (const id of ids) {
     const flux = await prisma.fluxBancaire.findUnique({ where: { id } });
     if (!flux || flux.societeId !== societeId || flux.statut === "AFFECTE") continue;
-    const sug = flux.suggestion
-      ? JSON.parse(flux.suggestion)
-      : await suggestionPourFlux(id, societeId);
-    const r = await affecterFlux(id, societeId, exerciceId, sug.lignes, utilisateurId);
-    results.push({ fluxId: id, ecritureId: r.ecriture.id, source: sug.source });
+    const lignes = lignesParFlux?.[id] ?? (flux.suggestion ? JSON.parse(flux.suggestion).lignes : (await suggestionPourFlux(id, societeId)).lignes);
+    const r = await affecterFlux(id, societeId, exerciceId, lignes, utilisateurId);
+    results.push({ fluxId: id, ecritureId: r.ecriture.id, source: flux.suggestion ? JSON.parse(flux.suggestion).source : "IA_MOCK" });
   }
   return { valides: results.length, details: results };
 }
@@ -103,4 +113,191 @@ export async function enregistrerSuggestion(fluxId: number, societeId: number): 
     data: { suggestion: JSON.stringify(sug) },
   });
   return sug;
+}
+
+// ---------- AFF-09 : sélection « même fournisseur, créancier ou client » ----------
+
+const MOTS_BANQUE = /\b(PRLV|PRELEVEMENT|PRÉLÈVEMENT|SEPA|VIR|VIREMENT|VIRINST|INST|CB|CARTE|CHEQUE|CHÈQUE|COMMISSION|FRAIS|AGIOS|COTISATION|ABONNEMENT|TEL|TEL.|TEL:)\b/gi;
+
+const MOIS_FR = /(JANVIER|JANV|F[EÉ]VRIER|F[EÉ]VR|MARS|AVRIL|AVR|MAI|JUIN|JUILLET|JUIL|AO[UÛ]T|SEPTEMBRE|SEPT|OCTOBRE|OCT|NOVEMBRE|NOV|D[EÉ]CEMBRE|D[EÉ]C)/gi;
+
+/** Déduit un « tiers » (fournisseur / créancier / client) du libellé bancaire. */
+export function normaliserTiers(libelle: string): string {
+  return libelle
+    .toUpperCase()
+    .replace(MOTS_BANQUE, " ")
+    .replace(MOIS_FR, " ")
+    .replace(/\d+/g, " ")
+    .replace(/[^A-ZÀ-Ü' -]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Tous les flux de la société appartenant au même tiers que le flux donné (AFF-09). */
+export async function fluxMemeTiers(societeId: number, fluxId: number) {
+  const ref = await prisma.fluxBancaire.findUnique({ where: { id: fluxId } });
+  if (!ref || ref.societeId !== societeId) throw new Error("Flux introuvable");
+  const tiers = ref.tiers ?? normaliserTiers(ref.libelle);
+  const tous = await prisma.fluxBancaire.findMany({
+    where: { societeId },
+    orderBy: [{ date: "asc" }, { id: "asc" }],
+  });
+  // backfill du tiers pour les flux existants
+  for (const f of tous) {
+    if (!f.tiers) {
+      const t = normaliserTiers(f.libelle);
+      if (t !== f.tiers) await prisma.fluxBancaire.update({ where: { id: f.id }, data: { tiers: t } });
+    }
+  }
+  return tous.filter((f) => (f.tiers ?? normaliserTiers(f.libelle)) === tiers);
+}
+
+// ---------- AFF-10/12 + UC-RAP-01/02 : suggestion depuis un document déposé ----------
+
+export interface Ventilation {
+  mois: string;
+  principal: number;
+  interets: number;
+  montant: number;
+}
+
+const MOIS = /JANV?\.?|F[EÉ]VR?\.?|MARS|AVR\.?|MAI|JUIN|JUIL\.?|AO[UÛ]T|SEPT?\.?|OCT\.?|NOV\.?|D[EÉ]C\.?|JANUARY|FEBRUARY|MARCH|APRIL|JUNE|JULY|AUGUST|SEPTEMBER|OCTOBER|NOVEMBER|DECEMBER/i;
+
+function parseNombre(s: string): number {
+  return Number(s.replace(/\s/g, "").replace(",", "."));
+}
+
+/**
+ * Parse un tableau d'amortissement / échéancier extrait d'un document (texte, CSV).
+ * Formats reconnus par ligne : « Janvier 800,00 200,00 » (principal, intérêts),
+ * « 01/2026;1000,00;800,00;200,00 » (montant, principal, intérêts),
+ * « Février principal 810,00 intérêts 190,00 », ou « Mars 990,00 » (montant seul).
+ */
+export function parserTableauAmortissement(texte: string): Ventilation[] {
+  const out: Ventilation[] = [];
+  for (const ligne of texte.split(/\r?\n/)) {
+    const t = ligne.trim();
+    if (!t) continue;
+    const dateMatch = t.match(/\b\d{2}\/\d{2}\/\d{4}\b/);
+    const moisMatch = t.match(MOIS);
+    if (!moisMatch && !dateMatch) continue;
+    const mois = moisMatch?.[0] ?? dateMatch?.[0] ?? "";
+    const nombres = [...t.matchAll(/\d[\d\s]*[.,]\d{2}/g)].map((m) => parseNombre(m[0]));
+    if (nombres.length === 0) continue;
+    const hasPrincipal = /PRINCIPAL/i.test(t);
+    const hasInterets = /INT[EÉ]R[EÊ]T/i.test(t);
+    let principal = 0;
+    let interets = 0;
+    let montant = 0;
+    if (hasPrincipal && hasInterets && nombres.length >= 2) {
+      principal = nombres[0];
+      interets = nombres[1];
+      montant = principal + interets;
+    } else if (nombres.length >= 3) {
+      montant = nombres[0];
+      principal = nombres[1];
+      interets = nombres[2];
+    } else if (nombres.length === 2) {
+      principal = nombres[0];
+      interets = nombres[1];
+      montant = principal + interets;
+    } else {
+      montant = nombres[0];
+    }
+    out.push({ mois, principal, interets, montant });
+  }
+  return out;
+}
+
+export interface SuggestionDocumentOpts {
+  comptePrincipal?: string; // défaut 164 (Emprunts)
+  compteInterets?: string; // défaut 6611 (Intérêts des emprunts)
+  compteCharge?: string; // défaut 616 (Primes d'assurance) pour les échéanciers simples
+}
+
+/**
+ * AFF-10 + AFF-12 + UC-RAP-01/02 : à partir d'un ou N documents déposés (pièces),
+ * lit le tableau d'amortissement / l'échéancier et propose pour CHAQUE flux
+ * sélectionné sa ventilation propre (une ligne = un mois = une paire principal/intérêts).
+ * La suggestion est enregistrée sur chaque flux ; rien n'est appliqué sans validation (AFF-03).
+ */
+export async function suggestionDepuisDocuments(
+  societeId: number,
+  fluxIds: number[],
+  pieceIds: number[] | undefined,
+  opts: SuggestionDocumentOpts = {}
+) {
+  const comptePrincipal = opts.comptePrincipal ?? "164";
+  const compteInterets = opts.compteInterets ?? "6611";
+  const compteCharge = opts.compteCharge ?? "616";
+
+  const flux = await prisma.fluxBancaire.findMany({
+    where: { id: { in: fluxIds }, societeId },
+    orderBy: [{ date: "asc" }, { id: "asc" }],
+  });
+  if (flux.length === 0) throw new Error("Aucun flux trouvé pour cette société");
+  const idsValides = flux.map((f) => f.id);
+
+  // pièces explicites, ou pièces rattachées aux flux sélectionnés (AFF-11)
+  const pieces = pieceIds?.length
+    ? await prisma.piece.findMany({ where: { id: { in: pieceIds }, societeId } })
+    : await prisma.piece.findMany({ where: { societeId, fluxId: { in: idsValides } } });
+  if (pieces.length === 0) throw new Error("Aucun justificatif déposé à lire (déposez le tableau d'amortissement ou l'échéancier via l'encart « Justificatif(s) »)");
+
+  const texte = pieces.map((p) => p.texteExtrait ?? "").join("\n");
+  const ventilations = parserTableauAmortissement(texte);
+  if (ventilations.length === 0) throw new Error("Aucune ligne d'échéance reconnue dans le(s) document(s) — attendu : une ligne par mois avec principal et/ou intérêts");
+
+  const avertissements: string[] = [];
+  if (ventilations.length !== idsValides.length) {
+    avertissements.push(`Le document contient ${ventilations.length} échéance(s) pour ${idsValides.length} ligne(s) bancaire(s) sélectionnée(s) : appairage par ordre chronologique.`);
+  }
+
+  const suggestions = [];
+  for (let i = 0; i < idsValides.length; i++) {
+    const f = flux[i];
+    const vent = ventilations[Math.min(i, ventilations.length - 1)];
+    const attendu = Math.abs(f.montant);
+    if (Math.abs(vent.montant - attendu) > Math.max(0.01, attendu * 0.001)) {
+      avertissements.push(`Flux ${f.reference ?? f.id} (${f.date}) : montant bancaire ${attendu.toFixed(2)} € ≠ échéance du document ${vent.montant.toFixed(2)} € (${vent.mois}).`);
+    }
+    let lignes: LigneInput[];
+    if (vent.interets > 0) {
+      // UC-RAP-01 : ventilation propre à l'échéance — D 164 principal / D 6611 intérêts / C 512 banque
+      lignes =
+        f.montant < 0
+          ? [
+              { compteCode: comptePrincipal, libelle: `${f.libelle} — principal ${vent.mois}`, debit: vent.principal, credit: 0 },
+              { compteCode: compteInterets, libelle: `${f.libelle} — intérêts ${vent.mois}`, debit: vent.interets, credit: 0 },
+              { compteCode: "512", libelle: "Banque", debit: 0, credit: vent.principal + vent.interets },
+            ]
+          : [
+              { compteCode: "512", libelle: "Banque", debit: vent.principal + vent.interets, credit: 0 },
+              { compteCode: comptePrincipal, libelle: `${f.libelle} — principal ${vent.mois}`, debit: 0, credit: vent.principal },
+              { compteCode: compteInterets, libelle: `${f.libelle} — intérêts ${vent.mois}`, debit: 0, credit: vent.interets },
+            ];
+    } else {
+      // UC-RAP-02 : échéancier simple (ex. primes d'assurance) — une charge, contrepartie banque
+      lignes =
+        f.montant < 0
+          ? [
+              { compteCode: compteCharge, libelle: `${f.libelle} — ${vent.mois}`, debit: vent.montant, credit: 0 },
+              { compteCode: "512", libelle: "Banque", debit: 0, credit: vent.montant },
+            ]
+          : [
+              { compteCode: "512", libelle: "Banque", debit: vent.montant, credit: 0 },
+              { compteCode: compteCharge, libelle: `${f.libelle} — ${vent.mois}`, debit: 0, credit: vent.montant },
+            ];
+    }
+    const suggestion = {
+      source: "IA_DOCUMENT",
+      rule: `Lecture de ${pieces.map((p) => p.nom).join(", ")} — échéance ${vent.mois}`,
+      pieceId: pieces[0].id,
+      ventilation: vent,
+      lignes,
+    };
+    await prisma.fluxBancaire.update({ where: { id: f.id }, data: { suggestion: JSON.stringify(suggestion) } });
+    suggestions.push({ fluxId: f.id, suggestion });
+  }
+  return { suggestions, avertissements, ventilations };
 }

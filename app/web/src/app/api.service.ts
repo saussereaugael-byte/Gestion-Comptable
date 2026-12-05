@@ -46,7 +46,9 @@ export class ApiService {
   setCle(service: string, valeur: string) { return this.http.put(`${this.base}/configuration/cles/${service}`, { valeur }, { headers: this.headers() }); }
   flux(statut?: string) { return this.http.get(`${this.base}/flux${statut ? `?statut=${statut}` : ""}`, { headers: this.headers() }); }
   suggestionFlux(id: number) { return this.http.post(`${this.base}/flux/${id}/suggestion`, {}, { headers: this.headers() }); }
-  validerSelection(exerciceId: number, ids: number[]) { return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids }, { headers: this.headers() }); }
+  validerSelection(exerciceId: number, ids: number[], lignesParFlux?: Record<number, any[]>) {
+    return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids, ...(lignesParFlux ? { lignesParFlux } : {}) }, { headers: this.headers() });
+  }
   uploadPiece(file: File, fluxId?: number, ecritureId?: number) {
     const q = new URLSearchParams({ nom: file.name });
     if (fluxId) q.set("fluxId", String(fluxId));
@@ -64,5 +66,9 @@ export class ApiService {
   supprimerPiece(id: number) { return this.http.delete(`${this.base}/pieces/${id}`, { headers: this.headers() }); }
   telechargerPiece(id: number) {
     return this.http.get(`${this.base}/pieces/${id}/fichier`, { headers: this.headers(), responseType: "blob" });
+  }
+  memesTiers(fluxId: number) { return this.http.get(`${this.base}/flux/memes-tiers?fluxId=${fluxId}`, { headers: this.headers() }); }
+  suggestionDocument(fluxIds: number[], pieceIds?: number[], opts?: any) {
+    return this.http.post(`${this.base}/flux/suggestion-document`, { fluxIds, pieceIds, ...(opts ?? {}) }, { headers: this.headers() });
   }
 }
