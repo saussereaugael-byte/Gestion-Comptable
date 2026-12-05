@@ -97,7 +97,7 @@
 | ECART-SOC-06 | SFD SOC-06 : un utilisateur ne peut pas valider **ses propres** écritures ; l'API ne fait pas ce contrôle (seul le rôle est vérifié). | — |
 | ECART-OD-04 | OD-04/SOC-05 : l'annulation doit générer une **OD inverse traçable** ; le MVP se contente de passer le statut à ANNULEE. | — |
 | ECART-NUM | Numérotation par exercice global (préfixe journal), pas de séquence **par journal**. | — |
-| ECART-CFG | CDC/SFD exigent un **chiffrement au repos** des clés API ; le MVP stocke en base64 (documenté, à remplacer par AES-256 en prod). JWT_SECRET par défaut en dur dans `auth.ts`. | — |
+| ECART-CFG | ~~Base64 + JWT_SECRET en dur~~ **CORRIGÉ** : clés API chiffrées AES-256-GCM (`v1:iv:tag:ct`, clé via `CLE_CHIFFREMENT_HEX` ou dérivée de `JWT_SECRET`) ; `JWT_SECRET` obligatoire en production, éphémère en dev. Test ajouté. | — |
 
 ## 4. Exécution
 
