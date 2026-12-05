@@ -6,6 +6,7 @@ import { PrismaClient } from "@prisma/client";
 import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
+import { suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion } from "./services/affectation.service";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -130,6 +131,84 @@ app.put("/api/v1/configuration/cles/:service", authMiddleware, requireRole("CLOT
     ? await prisma.cleApi.update({ where: { id: existing.id }, data: { valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } })
     : await prisma.cleApi.create({ data: { societeId: req.user!.societeId, service, valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } });
   res.json({ cle: { id: cle.id, service: cle.service, dateExpiration: cle.dateExpiration } });
+});
+
+// ---------- Affectation bancaire (AFF) ----------
+app.get("/api/v1/flux", authMiddleware, async (req: AuthRequest, res) => {
+  const flux = await prisma.fluxBancaire.findMany({
+    where: { societeId: req.user!.societeId, ...(req.query.statut ? { statut: String(req.query.statut) } : {}) },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+  });
+  res.json({ flux });
+});
+
+app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) => {
+  // MVP : import manuel (simule le flux PSD2)
+  const lignes = Array.isArray(req.body) ? req.body : req.body?.flux ?? [];
+  const crees = [];
+  for (const f of lignes) {
+    const c = await prisma.fluxBancaire.create({
+      data: {
+        societeId: req.user!.societeId,
+        date: f.date,
+        libelle: f.libelle,
+        montant: Number(f.montant),
+        reference: f.reference ?? null,
+        pieceNom: f.pieceNom ?? null,
+      },
+    });
+    crees.push(c);
+  }
+  res.status(201).json({ importes: crees.length });
+});
+
+app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const sug = await enregistrerSuggestion(Number(req.params.id), req.user!.societeId);
+    res.json({ suggestion: sug });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/flux/:id/affecter", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId, lignes } = req.body ?? {};
+    const r = await affecterFlux(Number(req.params.id), req.user!.societeId, Number(exerciceId), lignes, req.user!.id);
+    res.json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/flux/valider-selection", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId, ids } = req.body ?? {};
+    const r = await validerSelection(req.user!.societeId, Number(exerciceId), ids ?? [], req.user!.id);
+    res.json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// Règles d'affectation
+app.get("/api/v1/regles", authMiddleware, async (req: AuthRequest, res) => {
+  const regles = await prisma.regleAffectation.findMany({ where: { societeId: req.user!.societeId } });
+  res.json({ regles });
+});
+
+app.post("/api/v1/regles", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  const { nom, critere, valeur, compteCode } = req.body ?? {};
+  if (!nom || !critere || !valeur || !compteCode) return res.status(400).json({ code: "BAD_REQUEST", message: "nom, critere, valeur, compteCode requis" });
+  const r = await prisma.regleAffectation.create({
+    data: { societeId: req.user!.societeId, nom, critere, valeur, compteCode },
+  });
+  res.status(201).json({ regle: r });
+});
+
+app.delete("/api/v1/regles/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  await prisma.regleAffectation.delete({ where: { id: Number(req.params.id) } });
+  res.json({ ok: true });
 });
 
 // ---------- Santé ----------

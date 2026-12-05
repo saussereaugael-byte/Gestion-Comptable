@@ -86,7 +86,7 @@ export async function creerEcriture(exerciceId: number, input: EcritureInput, ut
         ),
       },
     },
-    include: { lignes: { include: { compte: true } } },
+    include: { lignes: { include: { compte: true } }, journal: true },
   });
   await audit(utilisateurId, "CREATION_ECRITURE", `ecriture:${ecriture.id}`);
   return ecriture;

@@ -44,4 +44,7 @@ export class ApiService {
   grandLivre(exerciceId: number) { return this.http.get(`${this.base}/etats/grand-livre?exerciceId=${exerciceId}`, { headers: this.headers() }); }
   cles() { return this.http.get(`${this.base}/configuration/cles`, { headers: this.headers() }); }
   setCle(service: string, valeur: string) { return this.http.put(`${this.base}/configuration/cles/${service}`, { valeur }, { headers: this.headers() }); }
+  flux(statut?: string) { return this.http.get(`${this.base}/flux${statut ? `?statut=${statut}` : ""}`, { headers: this.headers() }); }
+  suggestionFlux(id: number) { return this.http.post(`${this.base}/flux/${id}/suggestion`, {}, { headers: this.headers() }); }
+  validerSelection(exerciceId: number, ids: number[]) { return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids }, { headers: this.headers() }); }
 }
