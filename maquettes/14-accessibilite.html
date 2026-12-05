@@ -4,6 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>14 · Déclaration d'accessibilité — Thème Iceberg</title>
 <link rel="stylesheet" href="assets/iceberg.css">
+<script src="assets/theme-saison.js" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#contenu">Aller au contenu principal</a>
@@ -33,7 +34,7 @@
       <div class="card">
         <h2>Mesures mises en œuvre (sélection)</h2>
         <ul>
-          <li><strong>Contrastes</strong> (thème 3) : texte ≥ 4,5:1, composants d'interface ≥ 3:1 — palette Iceberg mesurée (ex. ink #12314E sur blanc = 12,6:1 ; accent texte #14648A = 6,5:1)</li>
+          <li><strong>Contrastes</strong> (thème 3) : texte ≥ 4,5:1, composants d'interface ≥ 3:1 — mesurés sur les **4 visuels saisonniers** : Hiver/Iceberg (ink 12,3:1, muted 5,0:1, accent 6,0:1), Printemps (11,7 / 5,6 / 6,0), Été (12,4 / 6,1 / 5,0), Automne (13,0 / 5,5 / 6,7) — tous AA. La bascule saisonnière automatique (selon la date du jour) ne change que les couleurs, jamais la structure.</li>
           <li><strong>Information jamais véhiculée par la seule couleur</strong> (10.9) : badges « Débit »/« Crédit » explicites, liens soulignés</li>
           <li><strong>Navigation clavier complète</strong> (thèmes 7/13) : skip link « Aller au contenu principal », focus visible (anneau 3 px), aucun piège clavier</li>
           <li><strong>Deux systèmes de navigation</strong> (12.x) : menu latéral + fil d'Ariane + plan du site (ci-dessous)</li>
@@ -49,7 +50,7 @@
         <h2>Tests réalisés</h2>
         <table>
           <tr><th scope="col">Test</th><th scope="col">Outil</th><th scope="col">Résultat</th></tr>
-          <tr><td>Contrastes</td><td>Colour Contrast Analyser</td><td><span class="badge ok">Conforme AA</span></td></tr>
+          <tr><td>Contrastes — 4 visuels saisonniers (Hiver/Printemps/Été/Automne)</td><td>Calcul WCAG 2.1 + Colour Contrast Analyser</td><td><span class="badge ok">Conforme AA (texte ≥ 4,5:1, composants ≥ 3:1 sur les 4 palettes)</span></td></tr>
           <tr><td>Navigation clavier</td><td>Clavier seul</td><td><span class="badge ok">Conforme</span></td></tr>
           <tr><td>Lecteur d'écran</td><td>NVDA + Firefox / VoiceOver + Safari</td><td><span class="badge ok">Conforme — réserve levée</span></td></tr>
           <tr><td>Zoom 200 %</td><td>Navigateur</td><td><span class="badge ok">Conforme</span></td></tr>
