@@ -117,12 +117,17 @@ model LigneEcriture {
 
 model Piece {
   id          Int      @id @default(autoincrement())
-  ecritureId  Int
-  ecriture    Ecriture @relation(fields: [ecritureId], references: [id])
+  ecritureId  Int?
+  ecriture    Ecriture? @relation(fields: [ecritureId], references: [id])
+  fluxId      Int?
+  flux        FluxBancaire? @relation(fields: [fluxId], references: [id])
+  societeId   Int
   nom         String
   type        String
-  empreinte   String   // anti-doublon
-  stockage    String   @default("LOCAL")
+  empreinte   String   // anti-doublon (SHA-256 du contenu)
+  stockage    String   @default("LOCAL") // LOCAL | S3
+  chemin      String?  // chemin relatif de stockage (MVP local)
+  texteExtrait String? // indexation : texte extrait du document (BAN-05)
   createdAt   DateTime @default(now())
 }
 
@@ -142,7 +147,7 @@ model CleApi {
   societeId    Int
   societe      Societe  @relation(fields: [societeId], references: [id])
   service      String   // IA | BANQUE | FACTURATION | EDI
-  valeurChiffree String // chiffrée au repos (MVP : base64 ; prod : AES-256 via env)
+  valeurChiffree String // chiffrée au repos (AES-256-GCM)
   dateExpiration String?
   createdAt    DateTime @default(now())
 }
@@ -171,4 +176,5 @@ model FluxBancaire {
   ecritureId    Int?
   suggestion    String?  // JSON de la suggestion IA (mock MVP)
   createdAt     DateTime @default(now())
+  pieces        Piece[]
 }
