@@ -1,0 +1,260 @@
+# Spécifications Fonctionnelles Détaillées — Application Comptable TPE/PME
+
+| | |
+|---|---|
+| **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
+| **Version du document** | 1.0 |
+| **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
+| **Thème de design** | **Iceberg** (voir §3) |
+
+> **Règles de rédaction** : ce document est volontairement générique. Il ne contient aucune adresse locale, aucune donnée personnelle, aucune clé d'API. Toutes les informations sensibles (clés, identifiants, connexions) sont saisies par l'utilisateur dans l'espace **Configuration** de l'application (§6.8).
+
+---
+
+## 1. Contexte et objectifs
+
+### 1.1 Objet
+
+Développer une application comptable SaaS destinée aux TPE/PME françaises, conçue selon une **vision expert-comptable** : l'utilisateur maîtrise la technique comptable (affectation des comptes, opérations diverses, états financiers) et pilote la conformité fiscale de bout en bout.
+
+### 1.2 Utilisateurs cibles
+
+- **Utilisateur principal** : dirigeant ou comptable interne de TPE/PME ayant des compétences comptables.
+- **Utilisateur secondaire** : expert-comptable externe collaborant sur les dossiers.
+- **Autres profils** : collaborateurs avec droits restreints (saisie seule, ou lecture seule).
+
+### 1.3 Périmètre général
+
+Tenue comptable complète selon le PCG, connexions bancaires avec récupération automatique des justificatifs, facturation électronique via la plateforme publique, télétransmission EDI des formulaires fiscaux annuels, gestion TVA activable/désactivable par société, et **guidage intelligent de la saisie** fondé sur un guide de comptabilité interne propre à chaque société.
+
+---
+
+## 2. Référentiels métier
+
+### 2.1 Plan comptable
+
+- Plan comptable PCG français intégré et **modifiable** par société (comptes auxiliaires clients/fournisseurs, comptes personnalisés au-delà de 5 chiffres rattachés à un préfixe existant du plan).
+- La version du plan utilisée dépend de la **date d'ouverture de l'exercice** (ex. : plan en vigueur pour un exercice ouvert en 2026 ; plan 2025 pour un exercice ouvert en 2025 ; plans antérieurs pour les exercices ouverts avant le 01/01/2025).
+- Toute imputation proposée ou saisie est **validée contre le plan de l'exercice concerné** ; un code inconnu est signalé avec ses comptes voisins.
+
+### 2.2 Guide de comptabilité interne (référentiel de guidage)
+
+Chaque société peut charger ou paramétrer un **guide de comptabilité interne** (document structuré décrivant les écritures types de l'entité : achats, ventes, dividendes de participations, frais bancaires, assurances, honoraires, abonnements logiciels, seuils d'immobilisation, règles de TVA, clôture, points fiscaux propres au statut — ex. société à l'IS détenant des titres de sociétés civiles immobilières).
+
+Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2) : lors de la saisie d'une écriture, l'assistant analyse le libellé et l'opération et propose une imputation conforme au guide interne de la société, en citant la règle du guide correspondante. Le guide reste un document de travail interne ; l'application affiche systématiquement un avertissement indiquant que les taux et formulaires fiscaux doivent être vérifiés chaque année auprès des sources officielles.
+
+---
+
+## 3. Thème de design « Iceberg »
+
+### 3.1 Principes directeurs
+
+- Esthétique **froide et cristalline** : tons bleu glacier, blanc neige, transparences légères évoquant la glace et l'eau calme.
+- Interface épurée, cartes aux coins légèrement arrondis, ombres portées très discrètes, grands espaces blancs.
+- Hiérarchie visuelle nette : titres sombres (bleu ardoise profond), accents turquoise/glacier pour les actions principales.
+
+### 3.2 Palette (tokens de design)
+
+| Token | Rôle | Valeur indicative |
+|---|---|---|
+| `--ice-bg` | Fond général | `#F1F7FA` (bleu-gris très pâle) |
+| `--ice-surface` | Cartes, panneaux | `#FFFFFF` |
+| `--ice-ink` | Texte principal | `#12314E` (bleu ardoise profond) |
+| `--ice-muted` | Texte secondaire | `#5B7A93` |
+| `--ice-accent` | Actions principales, liens | `#1E88B0` (bleu glacier) |
+| `--ice-accent-2` | Second accent (validation) | `#2AA198` (turquoise) |
+| `--ice-line` | Bordures | `#D6E6EE` |
+| `--ice-warn-bg` / `--ice-warn` | Alertes | `#FEF2F2` / `#DC2626` |
+| `--ice-note-bg` | Encadrés d'information | `#EAF4FB` |
+
+### 3.3 Composants
+
+- **Barre latérale de navigation** fixe, fond blanc, icônes fines, onglet actif souligné d'un liseré bleu glacier.
+- **Cartes** : fond blanc, bordure `1px solid var(--ice-line)`, ombre `0 1px 2px rgba(18,49,78,.06)`.
+- **Badges de débit/crédit** : pastilles arrondies, fond ambré pour le débit, fond vert d'eau pour le crédit ; les codes comptables s'affichent en police monospace dans une puce bleu pâle.
+- **Encadrés** : avertissement à liseré rouge, note à liseré bleu glacier (comme dans les guides internes).
+- **Typographie** : police sans-serif système (Segoe UI / Helvetica Neue / Arial), corps 10 pt, titres hiérarchisés.
+- **États vides et assistants** : illustrations minimalistes aux mêmes teintes froides ; l'assistant de saisie (IA) est présenté comme un panneau latéral translucide.
+
+---
+
+## 4. Architecture fonctionnelle (vue d'ensemble)
+
+```text
+├── 6.1  Socle comptable (PCG, journaux, états, piste d'audit, rôles)
+├── 6.2  Affectation des écritures bancaires + aide à la saisie (IA + guide interne)
+├── 6.3  Opérations diverses (OD)
+├── 6.4  Historique et clôture des exercices
+├── 6.5  Connexion bancaire et justificatifs
+├── 6.6  Facturation électronique (plateforme publique)
+├── 6.7  TVA activable / désactivable + déclarations
+├── 6.8  Configuration (clés API et paramètres société)
+├── 6.9  Télétransmission EDI des formulaires fiscaux annuels
+└── 6.10 Modules transverses (facturation clients, multi-sociétés, tableaux de bord)
+```
+
+---
+
+## 5. Parcours utilisateur de référence
+
+1. **Onboarding** : création de la société (dénomination, SIREN, forme juridique, régime fiscal — IS ou IR, régime de TVA), choix de l'exercice, import ou paramétrage du plan de comptes et du guide de comptabilité interne.
+2. **Connexion bancaire** : liaison du compte professionnel via un agrégateur open banking (PSD2) ; les clés et consentements sont gérés dans Configuration.
+3. **Saisie quotidienne** : les flux bancaires importés sont proposés à l'affectation ; l'assistant IA suggère compte, auxiliaire et ventilation TVA conformément au guide interne ; l'utilisateur valide en quelques secondes, avec rattachement automatique de la pièce justificative.
+4. **OD** : modèles récurrents (abonnements, salaires, amortissements) générés périodiquement, modifiables avant validation.
+5. **Clôture** : écritures d'inventaire guidées, constatation de l'IS, états financiers, verrouillage de l'exercice.
+6. **Conformité** : factures électroniques émises/suivies, déclarations TVA, liasse fiscale annuelle télétransmise par EDI avec accusé de réception archivé.
+
+---
+
+## 6. Spécifications fonctionnelles détaillées par module
+
+### 6.1 Socle comptable
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| SOC-01 | Plan comptable PCG modifiable par société, avec comptes auxiliaires clients (41x) et fournisseurs (40x). Validation de tout code saisi contre le plan de l'exercice. |
+| SOC-02 | Journaux : banque, caisse, achats, ventes, opérations diverses (OD). Chaque écriture appartient à un journal, est multi-lignes, et doit être équilibrée (total débit = total crédit) avant validation. |
+| SOC-03 | États comptables consultables et exportables : balance générale, balance auxiliaire, grand livre, livre-journal, brouillard. |
+| SOC-04 | **Piste d'audit** : origine de chaque écriture tracée (saisie manuelle, règle automatique, flux bancaire, OD, EDI), horodatage, empreinte (hash) chaînée. |
+| SOC-05 | Écriture validée **non modifiable** ; seule correction possible : OD inverse (traçabilité complète). |
+| SOC-06 | Droits et rôles : **saisie** / **validation** / **clôture** ; un utilisateur « saisie » ne peut pas valider ses propres écritures. |
+| SOC-07 | Affectation analytique éventuelle par ligne d'écriture. |
+
+### 6.2 Affectation des écritures bancaires et aide à la saisie (Priorité 1)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| AFF-01 | Vue « saisie expert » : liste des flux bancaires importés, affectation compte par compte, choix de l'auxiliaire tiers, ventilation TVA ligne à ligne. |
+| AFF-02 | Règles d'affectation automatique (par libellé, montant, tiers, fréquence) avec **validation manuelle systématique** possible avant génération de l'écriture. |
+| AFF-03 | **Aide à la saisie par IA** : analyse sémantique du libellé de l'opération ; proposition de compte PCG, d'auxiliaire et de ventilation TVA, **appuyée sur le guide de comptabilité interne de la société** (l'assistant cite la règle du guide utilisée). L'historique des affectations similaires de la société est aussi proposé. |
+| AFF-04 | Zone brouillard / « en attente » avant validation ; filtres (date, montant, tiers, statut) ; lettrage bancaire. |
+| AFF-05 | Saisie rapide : favoris de comptes, comptes fréquents, raccourcis clavier, contrepartie automatique sur le compte banque (512). |
+| AFF-06 | Rattachement d'une pièce justificative directement sur la ligne bancaire (voir §6.5). |
+| AFF-07 | Temps cible : affecter une écriture bancaire avec sa pièce rattachée en **moins de 30 secondes**. |
+
+### 6.3 Opérations diverses (OD) (Priorité 1)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| OD-01 | Saisie d'OD libre : journal OD dédié, multi-lignes, équilibrage débit/crédit contrôlé en temps réel. |
+| OD-02 | OD récurrentes : modèles (abonnements, salaires, amortissements, dotations) générés périodiquement, **modifiables avant validation**. |
+| OD-03 | OD de régularisation guidées : charges/produits constatés d'avance (486/487), factures non parvenues / à établir (4181/4187, 4481/4487), régularisation TVA (4458). |
+| OD-04 | Annulation d'une écriture validée uniquement par OD inverse. |
+
+### 6.4 Historique et clôture des exercices (Priorité 1)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| HIS-01 | Archivage des exercices clôturés : bilan, compte de résultat, balance, grand livre consultables à tout moment. |
+| HIS-02 | Comparaison pluriannuelle N / N-1 / N-2 des postes du bilan, du compte de résultat et des **soldes intermédiaires de gestion (SIG)**. |
+| HIS-03 | Report à nouveau et à-nouveaux automatiques à la clôture. |
+| HIS-04 | Verrouillage d'exercice avec dérogation tracée (qui, quand, pourquoi). |
+| HIS-05 | Export par exercice : FEC conforme, PDF, tableur. |
+| HIS-06 | Assistant de clôture guidé : rapprochement bancaire final, inventaire, écritures d'inventaire, constatation de l'impôt sur les sociétés (ex. D 695 / C 444), états financiers, affectation du résultat. |
+
+### 6.5 Connexion bancaire et récupération des justificatifs (Priorité 1)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| BAN-01 | Agrégation bancaire sécurisée via open banking (PSD2), banques françaises et européennes, multi-comptes et multi-banques par société, rafraîchissement quotidien. |
+| BAN-02 | Authentification forte (SCA) : consentement, renouvellement tous les 90 jours, rappels avant expiration, reconnexion simplifiée. |
+| BAN-03 | Historique à l'import : jusqu'à 90 jours (PSD2), plus profond selon les banques ; gestion des doublons et des mises à jour de statut. |
+| BAN-04 | **Récupération automatique des pièces justificatives** déposées sur l'espace client de la banque (avis d'opération, ordres de virement, avis de prélèvement, talons de chèques, RIB, contrats de crédit) avec rattachement automatique à l'écriture bancaire correspondante (référence, date, montant). |
+| BAN-05 | Bac de classement des pièces entrantes, rattachement manuel assisté, indexation OCR (montant, tiers, date). |
+| BAN-06 | Rapprochement à trois temps : flux bancaire + pièce justificative + écriture comptable, avec alerte en cas d'écart. |
+| BAN-07 | Virements internes : rattachement automatique entre comptes de la même société. |
+| BAN-08 | Mode dégradé : dépôt manuel (glisser-déposer, photo mobile) avec détection de doublon par empreinte. |
+| BAN-09 | Conservation des pièces avec l'exercice clôturé (**10 ans**), origine tracée. |
+
+### 6.6 Facturation électronique — plateforme publique (Priorité 2)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| FE-01 | Connexion à la plateforme publique de facturation, **architecture découplée** (couche d'adaptation) pour suivre l'évolution du calendrier et des formats de la réforme. |
+| FE-02 | Émission : génération des factures au format attendu, dépôt, suivi du cycle de vie (déposée, rejetée, lue, acceptée). |
+| FE-03 | Réception : import des factures fournisseurs électroniques directement dans le flux d'affectation. |
+| FE-04 | Tableau de conformité : statut d'envoi par facture, relances sur rejets. |
+| FE-05 | Contrôles avant émission : SIREN/SIRET, TVA, mentions obligatoires. |
+| FE-06 | Cohérence automatique avec le régime de TVA de la société (voir §6.7). |
+
+### 6.7 TVA activable / désactivable + déclarations (Priorité 2)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| TVA-01 | Paramètre société : assujetti / non assujetti / franchise en base. |
+| TVA-02 | Mode TVA désactivé : aucune ventilation TVA demandée à la saisie ; factures émises sans TVA avec la mention appropriée (ex. « TVA non applicable, art. 293 B du CGI » pour la franchise en base) ; aucune déclaration TVA générée. |
+| TVA-03 | Réactivation possible avec prise d'effet à la date choisie (franchise dépassée, option pour le réel). |
+| TVA-04 | Déclarations : CA3 / CA12 selon régime (réel normal / réel simplifié), générées depuis la comptabilité. |
+| TVA-05 | Cas particuliers gérés : TVA partiellement déductible, autoliquidation, acomptes. |
+| TVA-06 | **Propagation de bout en bout** : le paramétrage TVA s'applique sans ressaisie à la saisie, aux factures, aux déclarations et à l'EDI. |
+
+### 6.8 Configuration (espace transverse)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| CFG-01 | Espace **Configuration** dédié, accessible selon les droits, permettant de saisir et de mettre à jour les **clés API et identifiants** nécessaires aux services externes, **sans qu'aucune clé ne soit codée en dur dans l'application ni dans la documentation**. |
+| CFG-02 | Clé API **IA** (obligatoire) : utilisée par l'assistant d'aide à la saisie (§6.2). |
+| CFG-03 | Clés API **facturation électronique** : connexion à la plateforme publique / partenaire de dématérialisation (§6.6). |
+| CFG-04 | Clés API / identifiants **administration fiscale** : passerelle EDI vers l'espace professionnel des impôts pour la télétransmission de la liasse fiscale et le télépaiement, adaptée au statut de la société (ex. société soumise à l'IS) (§6.9). |
+| CFG-05 | Clés API **agrégation bancaire** (open banking) (§6.5). |
+| CFG-06 | Saisie masquée (type mot de passe), chiffrement au repos, test de validité de la clé, révocation, et journal des connexions (sans jamais journaliser la clé elle-même). |
+| CFG-07 | Paramètres société : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation. |
+
+### 6.9 Télétransmission EDI des formulaires fiscaux annuels (Priorité 2)
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| EDI-01 | Formulaires transmis : liasse fiscale (2050 à 2059 en réel normal, 2033 en réel simplifié), déclaration de résultats (2065 pour l'IS, 2035, 2042), annexes (2058-A à 2058-G), acomptes et rectificatives, 2072 le cas échéant. |
+| EDI-02 | Génération automatique depuis la comptabilité de l'exercice clôturé (**aucune ressaisie**). |
+| EDI-03 | Contrôles de cohérence avant émission : total bilan, résultat, réintégrations/déductions, zones obligatoires, formats de valeurs, nomenclature de l'administration. |
+| EDI-04 | Passerelle EDI vers l'administration fiscale (espace professionnel ou partenaire EDI agréé), configurée via l'espace Configuration. |
+| EDI-05 | Télédéclaration + télépaiement : datation, accusé de réception, suivi du statut (déposée, acceptée, rejetée), archivage des accusés. |
+| EDI-06 | Mode dégradé : export EDI standard et/ou PDF téléversable manuellement. |
+| EDI-07 | Calendrier fiscal avec rappels automatiques (déclaration de résultats dans les 3 mois de la clôture, échéances TVA selon régime). |
+| EDI-08 | Circuit de validation (expert-comptable) de la liasse avant envoi. |
+| EDI-09 | Cohérence avec le mode TVA désactivé : aucun formulaire TVA généré. |
+
+### 6.10 Modules transverses
+
+| ID | Exigence fonctionnelle |
+|---|---|
+| TRV-01 | Facturation clients : devis, factures, avoirs, relances ; factures fournisseurs avec OCR. |
+| TRV-02 | Espace expert-comptable : collaboration, partage de pièces, validation à distance. |
+| TRV-03 | Multi-sociétés, multi-exercices. |
+| TRV-04 | Notes de frais. |
+| TRV-05 | Tableaux de bord : trésorerie, créances en retard, dettes, chiffre d'affaires. |
+
+---
+
+## 7. Exigences non fonctionnelles
+
+| Exigence | Détail |
+|---|---|
+| Conformité FEC | Export FEC conforme, piste d'audit fiable (référentiels NF Z 42-020 / NF 20306). |
+| Conservation | Pièces et écritures conservées 10 ans. |
+| Sécurité | Chiffrement (au repos et en transit), hébergement UE, authentification forte, clés API jamais stockées en clair ni journalisées. |
+| RGPD | Conformité complète, gestion des consentements. |
+| Disponibilité | SaaS web + mobile, sauvegarde automatique. |
+| Traçabilité | Toute écriture validée non modifiable ; correction par OD inverse. |
+| Dégradé | Mode manuel prévu partout où une API externe peut manquer (banque, facturation, EDI). |
+
+---
+
+## 8. Priorisation
+
+| Priorité | Modules | Justification |
+|---|---|---|
+| **P1 — MVP** | Socle comptable (§6.1), affectation bancaire + aide IA (§6.2), OD (§6.3), historique exercices (§6.4), connexion bancaire + justificatifs (§6.5), Configuration de base avec clé API IA (§6.8) | Cœur du métier, usage quotidien. |
+| **P2** | Facturation électronique (§6.6), TVA activable/désactivable (§6.7), EDI fiscal annuel (§6.9), clés API associées en Configuration | Conformité réglementaire, différenciation forte. |
+| **P3** | Notes de frais, tableaux de bord avancés, espace collaboratif étendu | Montée en gamme. |
+
+---
+
+## 9. Points d'attention et risques
+
+- **Disponibilité des API bancaires** : toutes les banques ne proposent pas la récupération des justificatifs → mode dégradé systématique (dépôt manuel avec détection de doublon).
+- **Calendrier de la facturation électronique** : la plateforme publique évolue → couche d'adaptation découplée.
+- **Renouvellement SCA (90 jours)** : rappels et reconnexion simplifiée pour ne pas rompre le flux bancaire.
+- **Cohérence TVA** : le paramétrage société doit se propager de bout en bout (saisie, factures, déclarations, EDI) sans ressaisie.
+- **Guide interne** : le guide de comptabilité interne propre à chaque société est un document de travail ; l'application doit rappeler que taux et formulaires fiscaux sont à vérifier chaque année auprès des sources officielles, et que la validation finale relève de l'expert-comptable de l'entité.
+- **Clés API** : aucune clé n'est embarquée dans le code ni la documentation ; toute clé est saisie par l'utilisateur dans l'espace Configuration et reste confidentielle.
