@@ -15,7 +15,12 @@ import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
   metaPiece, cheminAbsolu, ErreurDoublon,
 } from "./services/pieces.service";
-import { importerCsvBancaire } from "./services/csv-bancaire.service";
+import {
+  creerModele, listerModeles, supprimerModele, genererDepuisModele, executerModelesDus,
+  odRegularisation, suggestionOD, REGULARISATIONS,
+} from "./services/od.service";
+import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
+import { genererPdf } from "./services/pdf.service";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -204,25 +209,6 @@ app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) =>
   res.status(201).json({ importes: crees.length });
 });
 
-// Mode dégradé (CDC §2.5 / SFD BAN) : import d'un export bancaire annuel CSV
-app.post(
-  "/api/v1/flux/import-csv",
-  authMiddleware,
-  express.text({ type: ["text/csv", "text/plain", "application/octet-stream"], limit: "10mb" }),
-  async (req: AuthRequest, res) => {
-    const contenu = typeof req.body === "string" ? req.body : req.body?.contenu;
-    if (!contenu || typeof contenu !== "string") {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "contenu CSV requis (texte brut ou JSON { contenu })" });
-    }
-    try {
-      const resultat = await importerCsvBancaire(req.user!.societeId, contenu);
-      res.status(resultat.importes > 0 ? 201 : 200).json(resultat);
-    } catch (err) {
-      res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-    }
-  }
-);
-
 app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const sug = await enregistrerSuggestion(Number(req.params.id), req.user!.societeId);
@@ -301,8 +287,6 @@ app.delete("/api/v1/regles/:id", authMiddleware, requireRole("VALIDATION", "CLOT
 });
 
 // ---------- Pièces justificatives (AFF-06/08/11, BAN-08/12) ----------
-// Dépôt manuel d'un ou plusieurs documents (encart « Justificatif(s) ») :
-// un fichier par requête (corps binaire brut), nom en query param.
 app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25mb" }), async (req: AuthRequest, res) => {
   try {
     const nom = String(req.query.nom ?? "document");
@@ -377,6 +361,178 @@ app.delete("/api/v1/pieces/:id", authMiddleware, requireRole("VALIDATION", "CLOT
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
+});
+
+// ---------- États financiers, comparaison et clôture (HIS-01…06) ----------
+app.get("/api/v1/etats/compte-de-resultat", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  res.json({ compteDeResultat: await compteDeResultat(exerciceId) });
+});
+
+app.get("/api/v1/etats/bilan", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  res.json({ bilan: await bilan(exerciceId) });
+});
+
+app.get("/api/v1/etats/sig", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  res.json({ sig: await sig(exerciceId) });
+});
+
+// HIS-02 : comparaison d'exercices (N par défaut = exercice en cours, puis N-1, N-2…)
+app.get("/api/v1/etats/comparaison", authMiddleware, async (req: AuthRequest, res) => {
+  const ids = req.query.exerciceIds ? String(req.query.exerciceIds).split(",").map(Number) : undefined;
+  res.json(await comparaison(req.user!.societeId, ids));
+});
+
+// HIS-05 : exports par exercice — FEC (déjà), compte de résultat en CSV (tableur) ou PDF
+app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  const format = String(req.query.format ?? "csv");
+  const cr = await compteDeResultat(exerciceId);
+  const s = await sig(exerciceId);
+  if (format === "pdf") {
+    const lignes = [
+      `Compte de résultat — exercice ${exerciceId}`,
+      "",
+      ...cr.lignes.map((l) => `${l.code} ${l.libelle} : ${l.montant.toFixed(2).replace(".", ",")} EUR`),
+      "",
+      `Total produits : ${cr.totalProduits.toFixed(2).replace(".", ",")} EUR`,
+      `Total charges : ${cr.totalCharges.toFixed(2).replace(".", ",")} EUR`,
+      `RÉSULTAT : ${cr.resultat.toFixed(2).replace(".", ",")} EUR`,
+      "",
+      "Soldes intermédiaires de gestion :",
+      ...s.map((x) => `${x.libelle} : ${x.montant.toFixed(2).replace(".", ",")} EUR`),
+    ];
+    const pdf = genererPdf(`Compte de résultat — exercice ${exerciceId}`, lignes);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}.pdf"`);
+    return res.send(pdf);
+  }
+  const rows = [
+    "code;libelle;montant_EUR",
+    ...cr.lignes.map((l) => `${l.code};"${l.libelle.replace(/"/g, '""')}";${l.montant.toFixed(2).replace(".", ",")}`),
+    `TOTAL_PRODUITS;;${cr.totalProduits.toFixed(2).replace(".", ",")}`,
+    `TOTAL_CHARGES;;${cr.totalCharges.toFixed(2).replace(".", ",")}`,
+    `RESULTAT;;${cr.resultat.toFixed(2).replace(".", ",")}`,
+    "",
+    "SIG;libelle;montant_EUR",
+    ...s.map((x) => `${x.code};"${x.libelle}";${x.montant.toFixed(2).replace(".", ",")}`),
+  ];
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}.csv"`);
+  res.send(rows.join("\r\n") + "\r\n");
+});
+
+// HIS-06 + HIS-03 + HIS-04 : clôture guidée, report à nouveau, dérogation tracée
+app.post("/api/v1/exercices/:id/cloturer", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const ex = await prisma.exercice.findUnique({ where: { id: Number(req.params.id) } });
+    if (!ex || ex.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+    }
+    const dateCloture = String(req.body?.dateCloture ?? `31/12/${ex.annee}`);
+    const r = await cloturerExercice(Number(req.params.id), req.user!.societeId, req.user!.id, dateCloture);
+    res.json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/exercices/:id/deverrouiller", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const { motif } = req.body ?? {};
+    const r = await deverrouillerExercice(Number(req.params.id), req.user!.societeId, req.user!.id, String(motif ?? ""));
+    res.json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ---------- OD récurrentes et régularisation (OD-02/03/05) ----------
+app.get("/api/v1/od-modeles", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ modeles: await listerModeles(req.user!.societeId) });
+});
+
+app.post("/api/v1/od-modeles", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const m = await creerModele(req.user!.societeId, req.body ?? {});
+    res.status(201).json({ modele: m });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.delete("/api/v1/od-modeles/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    await supprimerModele(Number(req.params.id), req.user!.societeId, req.user!.id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+async function exigeExerciceDeLaSociete(exerciceId: number, societeId: number, res: any): Promise<boolean> {
+  if (!(await exerciceDeLaSociete(exerciceId, societeId))) {
+    res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+    return false;
+  }
+  return true;
+}
+
+app.post("/api/v1/od-modeles/:id/generer", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId, date } = req.body ?? {};
+    if (!(await exigeExerciceDeLaSociete(Number(exerciceId), req.user!.societeId, res))) return;
+    const r = await genererDepuisModele(Number(req.params.id), req.user!.societeId, Number(exerciceId), req.user!.id, date);
+    res.status(201).json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/od-modeles/executer", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId } = req.body ?? {};
+    if (!(await exigeExerciceDeLaSociete(Number(exerciceId), req.user!.societeId, res))) return;
+    res.json(await executerModelesDus(req.user!.societeId, Number(exerciceId), req.user!.id));
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/od/regularisations", authMiddleware, (_req: AuthRequest, res) => {
+  res.json({ regularisations: REGULARISATIONS });
+});
+
+app.post("/api/v1/od/regularisation", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId, type, lignes, date } = req.body ?? {};
+    if (!(await exigeExerciceDeLaSociete(Number(exerciceId), req.user!.societeId, res))) return;
+    const e = await odRegularisation(req.user!.societeId, Number(exerciceId), String(type), lignes, req.user!.id, date);
+    res.status(201).json({ ecriture: e });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// OD-05 : puce IA à la demande sur le formulaire OD (jamais automatique)
+app.post("/api/v1/od/suggestion", authMiddleware, async (req: AuthRequest, res) => {
+  const { libelle, montant } = req.body ?? {};
+  if (!libelle) return res.status(400).json({ code: "BAD_REQUEST", message: "libelle requis" });
+  res.json({ suggestion: suggestionOD(String(libelle), montant ? Number(montant) : undefined) });
 });
 
 // ---------- Santé ----------
