@@ -18,7 +18,7 @@ Tenue comptable complète, connexions bancaires avec récupération automatique 
 
 ### 1.4 Normes applicables et type de société
 
-L'application se conforme aux **normes comptables françaises** : PCG (règlement ANC n° 2014-03 modifié), piste d'audit et export FEC (art. L.47 A LPF ; NF Z 42-020 / NF 20306), conservation 10 ans (art. L.123-22 C. com.), facturation électronique (art. 289 CGI, réforme 2026-2027), TVA (CGI, dont art. 293 B pour la franchise en base).
+L'application se conforme aux **normes comptables françaises** : PCG (règlement ANC n° 2014-03 modifié), piste d'audit et export FEC (art. L.47 A LPF ; NF Z 42-020 / NF 20306), conservation 10 ans (art. L.123-22 C. com.), facturation électronique (art. 289 CGI, réforme 2026-2027), TVA (CGI, dont art. 293 B pour la franchise en base), et au **RGAA v4.1.2 niveau AA** pour l'accessibilité numérique (déclaration d'accessibilité publiée, contrastes, navigation clavier, compatibilité lecteurs d'écran).
 
 Un paramètre **type de société** est sélectionnable par société :
 
@@ -164,6 +164,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 | Conservation | Pièces et écritures conservées 10 ans |
 | Sécurité | Chiffrement, hébergement UE, authentification forte |
 | RGPD | Conformité complète, gestion des consentements |
+| Accessibilité | Conformité **RGAA v4.1.2 niveau AA** : contrastes ≥ 4,5:1 (texte) / ≥ 3:1 (composants), navigation clavier complète avec focus visible, deux systèmes de navigation, formulaires étiquetés, déclaration d'accessibilité publiée et maintenue à jour |
 | Facturation électronique | Anticipation du calendrier de la réforme (bascule PDP/PPF) |
 | Disponibilité | SaaS web + mobile, sauvegarde automatique |
 | Traçabilité | Toute écriture validée non modifiable, correction par OD inverse |
