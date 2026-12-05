@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
 <div class="app">
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Conformité</div>
       <a href="09-tva.html" class="active">TVA</a>
@@ -16,38 +17,41 @@
     </div>
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
   </nav>
-  <main class="main">
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
       <div><h1>Paramètre TVA de la société</h1><div class="subtitle">Propagation de bout en bout : saisie, factures, déclarations, EDI (TVA-06)</div></div>
     </div>
 
     <div class="card">
       <h2>Régime de TVA (TVA-01)</h2>
-      <div class="grid cols-3">
-        <div class="card" style="border-color: var(--ice-accent); box-shadow: inset 0 0 0 1px var(--ice-accent);">
-          <h3>Assujetti — réel normal</h3>
-          <p class="small muted">CA3 mensuelle. Ventilation TVA demandée à la saisie.</p>
-          <span class="badge ok">Régime actuel</span>
+      <fieldset>
+        <legend>Choisir le régime de TVA de la société</legend>
+        <div class="grid cols-3">
+          <div class="card">
+            <label for="tva-normal"><input type="radio" id="tva-normal" name="regime-tva" checked> <strong>Assujetti — réel normal</strong></label>
+            <p class="small muted">CA3 mensuelle. Ventilation TVA demandée à la saisie. <span class="badge ok">Régime actuel</span></p>
+          </div>
+          <div class="card">
+            <label for="tva-simplifie"><input type="radio" id="tva-simplifie" name="regime-tva"> <strong>Assujetti — réel simplifié</strong></label>
+            <p class="small muted">CA12 annuelle, acomptes.</p>
+          </div>
+          <div class="card">
+            <label for="tva-franchise"><input type="radio" id="tva-franchise" name="regime-tva"> <strong>Franchise en base (TVA désactivée)</strong></label>
+            <p class="small muted">Factures avec mention « TVA non applicable, art. 293 B du CGI », aucune déclaration générée.</p>
+          </div>
         </div>
-        <div class="card">
-          <h3>Assujetti — réel simplifié</h3>
-          <p class="small muted">CA12 annuelle, acomptes.</p>
-          <a class="btn btn-secondary small" href="#">Basculer</a>
-        </div>
-        <div class="card">
-          <h3>Franchise en base</h3>
-          <p class="small muted">TVA désactivée : factures avec mention « TVA non applicable, art. 293 B du CGI », aucune déclaration générée.</p>
-          <a class="btn btn-secondary small" href="#">Désactiver la TVA</a>
-        </div>
-      </div>
-      <p class="small muted">Réactivation possible avec prise d'effet à la date choisie (franchise dépassée, option pour le réel) — TVA-03.</p>
+        <label for="tva-effet">Prise d'effet au</label>
+        <input type="text" id="tva-effet" value="01/01/2027" style="max-width:200px" aria-describedby="tva-effet-note">
+        <div class="field-note" id="tva-effet-note">Réactivation possible avec prise d'effet à la date choisie (franchise dépassée, option pour le réel) — TVA-03.</div>
+      </fieldset>
     </div>
 
     <div class="grid cols-2">
       <div class="card">
         <h2>Déclarations générées depuis la comptabilité (TVA-04)</h2>
         <table>
-          <tr><th>Période</th><th>Formulaire</th><th>CA</th><th>TVA nette</th><th>Statut</th></tr>
+          <tr><th scope="col">Période</th><th scope="col">Formulaire</th><th scope="col">CA</th><th scope="col">TVA nette</th><th scope="col">Statut</th></tr>
           <tr><td>Nov. 2026</td><td>CA3</td><td class="num">36 800,00</td><td class="num">1 210,00</td><td><span class="badge ok">Télétransmise</span></td></tr>
           <tr><td>Oct. 2026</td><td>CA3</td><td class="num">35 200,00</td><td class="num">980,50</td><td><span class="badge ok">Télétransmise</span></td></tr>
           <tr><td>Déc. 2026</td><td>CA3</td><td class="num">40 500,00</td><td class="num">1 340,00</td><td><span class="badge warn">À établir — échéance 24/01/2027</span></td></tr>
