@@ -71,4 +71,30 @@ export class ApiService {
   suggestionDocument(fluxIds: number[], pieceIds?: number[], opts?: any) {
     return this.http.post(`${this.base}/flux/suggestion-document`, { fluxIds, pieceIds, ...(opts ?? {}) }, { headers: this.headers() });
   }
+  odModeles() { return this.http.get(`${this.base}/od-modeles`, { headers: this.headers() }); }
+  creerModele(body: any) { return this.http.post(`${this.base}/od-modeles`, body, { headers: this.headers() }); }
+  supprimerModele(id: number) { return this.http.delete(`${this.base}/od-modeles/${id}`, { headers: this.headers() }); }
+  genererModele(id: number, exerciceId: number, date?: string) {
+    return this.http.post(`${this.base}/od-modeles/${id}/generer`, { exerciceId, ...(date ? { date } : {}) }, { headers: this.headers() });
+  }
+  executerModeles(exerciceId: number) { return this.http.post(`${this.base}/od-modeles/executer`, { exerciceId }, { headers: this.headers() }); }
+  odRegularisations() { return this.http.get(`${this.base}/od/regularisations`, { headers: this.headers() }); }
+  odRegularisation(exerciceId: number, type: string, lignes: any[]) {
+    return this.http.post(`${this.base}/od/regularisation`, { exerciceId, type, lignes }, { headers: this.headers() });
+  }
+  odSuggestion(libelle: string, montant?: number) {
+    return this.http.post(`${this.base}/od/suggestion`, { libelle, ...(montant ? { montant } : {}) }, { headers: this.headers() });
+  }
+  compteDeResultat(exerciceId: number) { return this.http.get(`${this.base}/etats/compte-de-resultat?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  bilan(exerciceId: number) { return this.http.get(`${this.base}/etats/bilan?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  sig(exerciceId: number) { return this.http.get(`${this.base}/etats/sig?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  comparaison(exerciceIds: number[]) {
+    return this.http.get(`${this.base}/etats/comparaison?exerciceIds=${exerciceIds.join(",")}`, { headers: this.headers() });
+  }
+  cloturerExercice(id: number, dateCloture: string) {
+    return this.http.post(`${this.base}/exercices/${id}/cloturer`, { dateCloture }, { headers: this.headers() });
+  }
+  deverrouillerExercice(id: number, motif: string) {
+    return this.http.post(`${this.base}/exercices/${id}/deverrouiller`, { motif }, { headers: this.headers() });
+  }
 }
