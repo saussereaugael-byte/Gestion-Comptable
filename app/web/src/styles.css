@@ -1,0 +1,45 @@
+/* Thème Hiver « Iceberg » (MVP) — les 3 autres visuels saisonniers suivront */
+:root {
+  --ice-bg: #F1F7FA;
+  --ice-surface: #FFFFFF;
+  --ice-ink: #12314E;
+  --ice-muted: #4F6E85;
+  --ice-accent-ink: #14648A;
+  --ice-accent-2: #0F766E;
+  --ice-line: #D6E6EE;
+  --ice-danger: #B91C1C;
+  --ice-note-bg: #EAF4FB;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; font-family: "Segoe UI", system-ui, sans-serif; font-size: 14px;
+  background: var(--ice-bg); color: var(--ice-ink); line-height: 1.55;
+}
+h1 { font-size: 20px; margin: 0 0 12px; }
+.topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 20px 0 16px; }
+.topbar nav { display: flex; gap: 10px; align-items: center; }
+.topbar a { color: var(--ice-accent-ink); }
+.muted { color: var(--ice-muted); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--ice-surface); border-radius: 10px; overflow: hidden; margin: 10px 0 20px; }
+th { background: var(--ice-ink); color: #fff; text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; padding: 8px 10px; }
+td { border: 1px solid var(--ice-line); border-top: none; padding: 8px 10px; }
+tr:nth-child(even) td { background: #F8FBFD; }
+td.num, th.num { text-align: right; font-family: Consolas, monospace; }
+code { font-family: Consolas, monospace; background: var(--ice-note-bg); color: #17618A; border-radius: 4px; padding: 1px 6px; }
+.badge { border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 600; background: var(--ice-note-bg); border: 1px solid var(--ice-line); }
+.badge.ok { color: #065F46; background: #D1FAE5; border-color: #047857; }
+.badge.warn { color: #8A4A08; background: #FEF3C7; border-color: #B45309; }
+.badge.ko { color: var(--ice-danger); background: #FEF2F2; border-color: var(--ice-danger); }
+.btn-primary { background: var(--ice-accent-ink); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
+.btn-small { background: var(--ice-surface); border: 1px solid var(--ice-line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.btn-small.danger { color: var(--ice-danger); border-color: var(--ice-danger); }
+label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; }
+input, select { width: 100%; padding: 8px 10px; border: 1px solid #9FB8C9; border-radius: 8px; font: inherit; background: #fff; color: var(--ice-ink); }
+input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #0B5FFF; outline-offset: 2px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.login-card { max-width: 360px; margin: 10vh auto; background: var(--ice-surface); border: 1px solid var(--ice-line); border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(18,49,78,.06); }
+.login-card h1 { margin-bottom: 4px; }
+.login-card .btn-primary { width: 100%; margin-top: 14px; }
+.error { color: var(--ice-danger); font-size: 12px; font-weight: 600; margin-top: 8px; }
+main, form { display: block; padding: 0 24px 40px; max-width: 1100px; }
