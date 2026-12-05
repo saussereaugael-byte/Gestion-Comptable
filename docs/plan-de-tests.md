@@ -23,9 +23,10 @@
 - **Limites/erreurs** : écriture déséquilibrée → 422 ; compte inconnu du plan → 422 ; journal inconnu → 422 ; exercice inexistant → 422 ; **exercice verrouillé → 422** (HIS-04) ; ligne négative → 422 ; ligne débit+crédit positifs → 422 ; double validation → 422 ; annulation d'un brouillard → 422 ; **écriture validée non modifiable** (PUT/PATCH → 404, libellé inchangé).
 - **Rôles (SOC-06)** : utilisateur SAISIE → 403 sur valider/annuler, mais peut saisir.
 
-### Axe 2 — Affectation bancaire (SFD §6.2, AFF-01…07)
+### Axe 2 — Affectation bancaire (SFD §6.2, AFF-01…12, UC-RAP-01/02) → `tests/affectation.test.ts`
 
-- MVP : pas d'endpoint de flux bancaire sur `main`. Testable dès livraison : import de flux, affectation compte/auxiliaire/TVA ligne à ligne, règles automatiques avec validation manuelle, zone brouillard, lettrage, pièce jointe sur la ligne (AFF-06), puce IA **à la demande uniquement** (jamais de déclenchement automatique — CDC §2.2).
+- **Livré** : import de flux, liste filtrée par statut (zone « en attente » AFF-04), règles automatiques avec **validation manuelle systématique** (AFF-02), puce IA **à la demande uniquement** (AFF-03), contrepartie auto 512 (AFF-05), affectation ligne à ligne modifiable avant validation (AFF-08), sélection multi-lignes + validation groupée en un seul acte, rattachement de pièces justificatives sur la ligne (AFF-06/11, voir axe 5).
+- **À préparer** : sélection par critère « même fournisseur/créancier/client » (AFF-09), « Suggérer l'affectation » depuis un document déposé (AFF-10), ventilation propre par échéance mensuelle lue dans un tableau d'amortissement (AFF-12, UC-RAP-01/02), lettrage bancaire (AFF-04).
 - **À tracer** : AFF-07 (affectation + pièce en < 30 s) = test de performance manuel.
 
 ### Axe 3 — Opérations diverses (SFD §6.3, OD-01…04)
@@ -34,13 +35,14 @@
 
 ### Axe 4 — États, historique et FEC (SFD §6.3/§6.4, SOC-03, HIS-01…06) → `tests/etats-fec.test.ts`
 
-- **Nominaux** : balance et grand livre **uniquement sur écritures VALIDEE**, solde = débit − crédit, grand livre avec solde cumulé et filtre par compte ; export FEC téléchargeable (`FEC_<exercice>.txt`), en-tête 12 colonnes, montants en format français (`250,00`), séparateur CRLF, brouillard exclu.
+- **Nominaux** : balance et grand livre **uniquement sur écritures VALIDEE**, solde = débit − crédit, grand livre avec solde cumulé et filtre par compte ; export FEC téléchargeable (`FEC_<exercice>.txt`), en-tête 18 colonnes NF Z 42-020, date AAAAMMJJ, montants en format français (`250,00`), séparateur CRLF, brouillard exclu.
 - **Limites** : compte absent de la balance si seule écriture brouillard ; FEC d'un exercice sans écriture validée = en-tête seul.
-- **Non livré** : comparaison N/N-1/N-2 avec SIG (HIS-02), verrouillage avec dérogation tracée (HIS-04), exports PDF/tableur (HIS-05) → ECART-TRI-01 et ECART-FEC-01/02 pour le FEC (voir §3).
+- **Non livré** : comparaison N/N-1/N-2 avec SIG (HIS-02), verrouillage avec dérogation tracée (HIS-04), exports PDF/tableur (HIS-05).
 
-### Axe 5 — Connexion bancaire et justificatifs (SFD §6.5, BAN-01…09)
+### Axe 5 — Connexion bancaire et justificatifs (SFD §6.5, BAN-01…12) → `tests/pieces.test.ts` (livré) + à préparer
 
-- Non livré sur `main` (modèles `FluxBancaire`/`Piece` présents, pas d'endpoints). Cas à préparer : synchro manuelle du compte sélectionné, fallback CSV annualisé avec contrôle de doublons, détection de doublon par empreinte, rattachement automatique pièce↔écriture, rapprochement à 3 temps avec alerte d'écart, renouvellement SCA 90 jours.
+- **Livré (dépôt manuel, mode dégradé BAN-08/12)** : `POST /api/v1/pieces` (corps binaire, un fichier par requête, ≤ 25 Mo), empreinte SHA-256 anti-doublon → **409 `DOUBLON`**, stockage local `data/pieces/<societeId>/<empreinte>`, indexation texte (txt/csv + extraction PDF textuel ; images → OCR IA non livré), rattachement flux (`fluxId`) ou écriture (`ecritureId`), `GET /pieces`, `GET /pieces/{id}` (+`texteExtrait`), `GET /pieces/{id}/fichier`, `POST /pieces/{id}/rattacher`, `DELETE /pieces/{id}` (rôle VALIDATION/CLOTURE), isolation cross-société (404/422), audit `DEPOT_PIECE`/`RATTACHEMENT_PIECE`/`SUPPRESSION_PIECE`. Encart « Justificatif(s) » multi-dépôt sur l'écran d'affectation (front Angular).
+- **À préparer** : synchro manuelle du compte sélectionné (BAN-10), fallback CSV annualisé avec contrôle de doublons (BAN-11), PSD2/SCA 90 j (BAN-01/02), récupération auto des pièces bancaires (BAN-04), rapprochement à 3 temps avec alerte d'écart (BAN-06), virements internes (BAN-07), conservation 10 ans (BAN-09).
 
 ### Axe 6 — Facturation électronique (SFD §6.6, FE-01…06) — P2
 
@@ -77,16 +79,16 @@
 
 | ID | Incohérence | Détail |
 |---|---|---|
-| DOC-01 | IDs de traçabilité fantômes | `maquettes/README.md` et la maquette 02 citent **AFF-08…12, UC-RAP-01/02** ; la maquette 11 cite **CFG-08/09** ; la maquette 07 cite **BAN-01…12**. Les SFD ne définissent que AFF-01…07, BAN-01…09, CFG-01…07 et aucun UC-RAP. Les maquettes décrivent des fonctions (rapprochement multi-lignes, validation groupée, « Suggérer l'affectation » depuis un document) **absentes du CDC et des SFD**. |
-| DOC-02 | Contrainte « IA à la demande » | CDC §2.2 : puce « IA » à la demande, **jamais automatiquement**. SFD AFF-03 ne reprend pas cette contrainte ; les maquettes la respectent. Risque de divergence lors du développement du module IA. |
-| DOC-03 | Comparaison N en cours | CDC §2.4 : comparaison affichant **par défaut l'année en cours (N)** ; SFD HIS-02 ne parle que d'exercices clôturés N/N-1/N-2. Comparer l'exercice en cours (non archivé) n'est pas spécifié. |
-| DOC-04 | Formulaire 2044 | CDC §1.4 : SCI à l'IR → déclaration **2044** des revenus fonciers. SFD EDI-01 liste 2050–2059/2033/2065/2035/2042/2072 mais **pas 2044**. |
-| DOC-05 | `typeSociete` | Présent dans le CDC §1.4, la maquette 11 (CFG-08) et le schéma Prisma, mais **absent de SFD CFG-07** (liste des paramètres société). |
+| DOC-01 | IDs de traçabilité fantômes | `maquettes/README.md` et la maquette 02 citent **AFF-08…12, UC-RAP-01/02** ; la maquette 11 cite **CFG-08/09** ; la maquette 07 cite **BAN-01…12**. Corrigé en SFD v1.1 : AFF-08…12, UC-RAP-01/02, BAN-10…12 et CFG-08/09 y sont désormais définis. |
+| DOC-02 | Contrainte « IA à la demande » | CDC §2.2 : puce « IA » à la demande, **jamais automatiquement**. Corrigé en SFD v1.1 (AFF-03) ; respecté par le code (suggestion sur appel explicite uniquement). |
+| DOC-03 | Comparaison N en cours | CDC §2.4 : comparaison affichant **par défaut l'année en cours (N)**. Corrigé en SFD v1.1 (HIS-02 inclut l'année en cours). |
+| DOC-04 | Formulaire 2044 | CDC §1.4 : SCI à l'IR → déclaration **2044**. Non listé dans SFD EDI-01 (2050–2059/2033/2065/2035/2042/2072). Écart documentaire restant (P2). |
+| DOC-05 | `typeSociete` | Présent dans le CDC §1.4, la maquette 11 (CFG-08) et le schéma Prisma ; ajouté à la SFD v1.1 (CFG-08). |
 | DOC-06 | Version du plan selon l'exercice | SFD §2.1 : plan PCG selon la date d'ouverture (plans antérieurs au 01/01/2025). Le seed ne contient que le **plan 2026** ; aucune gestion multi-versions n'existe. |
 | DOC-07 | Clé IA « obligatoire » | SFD CFG-02 dit clé IA obligatoire ; l'API accepte l'absence de clé sans contrôle. |
-| DOC-08 | CSV annualisé | CDC §2.5 prévoit le chargement d'exports CSV annualisés en mode dégradé ; SFD BAN-08 ne mentionne que le dépôt manuel de documents. La maquette 07 couvre les deux. |
+| DOC-08 | CSV annualisé | CDC §2.5 prévoit le chargement d'exports CSV annualisés en mode dégradé ; SFD v1.1 BAN-11 le reprend. La maquette 07 couvre les deux. |
 
-### 3.2 Entre les exigences et le code MVP (`main`) — testés en `skip` dans `tests/ecarts-connus.test.ts`
+### 3.2 Entre les exigences et le code MVP (`main`) — testés dans `tests/ecarts-connus.test.ts`
 
 | ID | Écart | Preuve constatée en local |
 |---|---|---|
@@ -104,7 +106,7 @@
 ```bash
 cd app/api
 npx prisma generate && npx prisma db push --skip-generate && npm run prisma:seed
-npm test   # vitest run — 60 tests (52 actifs, 8 écarts connus skippés)
+npm test   # vitest run
 ```
 
-Résultat constaté sur `main` (sha 93b640f) : **52 passed, 8 skipped, 0 failed**.
+Résultat constaté sur `main` (sha 0a3a401) : **68 passed, 0 failed** (7 suites). Branche pièces : **76 passed** (8 suites, +8 tests pièces).
