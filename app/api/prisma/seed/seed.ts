@@ -100,7 +100,30 @@ async function main() {
     n++;
   }
 
-  console.log(`Seed OK : société #${societe.id}, exercice ${exercice.annee}, ${n} comptes PCG 2026, journaux ${journaux.length}, user demo@compta.local / demo1234`);
+  // 6. Flux bancaires de démo + une règle d'affectation
+  const fluxDemo = [
+    { date: "05/12/2026", libelle: "PRLV SEPA FOURNISSEUR ALPHA", montant: -1240.0, reference: "8841", pieceNom: "avis-prelevement.pdf" },
+    { date: "05/12/2026", libelle: "ABONNEMENT LOGICIEL COMPTABILITE", montant: -14.4, reference: "9912" },
+    { date: "04/12/2026", libelle: "VIR INST RECU CLIENT BETA", montant: 3600.0, reference: "V118", pieceNom: "avis-virement.pdf" },
+    { date: "03/12/2026", libelle: "FRAIS BANCAIRES MENSUELS", montant: -18.5, reference: "9001" },
+    { date: "02/12/2026", libelle: "PRIME ASSURANCE MULTIRISQUE", montant: -320.0, reference: "A55" },
+  ];
+  for (const f of fluxDemo) {
+    await prisma.fluxBancaire.create({ data: { societeId: societe.id, ...f } });
+  }
+  await prisma.regleAffectation.upsert({
+    where: { id: 1 },
+    update: {},
+    create: {
+      societeId: societe.id,
+      nom: "Fournisseur ALPHA → honoraires/fournitures",
+      critere: "libelle_contient",
+      valeur: "FOURNISSEUR ALPHA",
+      compteCode: "6226",
+    },
+  });
+
+  console.log(`Seed OK : société #${societe.id}, exercice ${exercice.annee}, ${n} comptes PCG 2026, journaux ${journaux.length}, ${fluxDemo.length} flux bancaires, user demo@compta.local / demo1234`);
 }
 
 main().finally(() => prisma.$disconnect());

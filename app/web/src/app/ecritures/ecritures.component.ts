@@ -11,7 +11,8 @@ import { ApiService } from "../api.service";
     <header class="topbar">
       <h1>Écritures</h1>
       <nav>
-        <a routerLink="/ecritures" class="active">Brouillard / écritures</a>
+        <a routerLink="/affectation">Affectation bancaire</a>
+        <a routerLink="/ecritures" class="active">Écritures</a>
         <a routerLink="/balance">Balance</a>
         <a routerLink="/ecritures/nouvelle" class="btn-primary">+ Nouvelle écriture</a>
       </nav>
