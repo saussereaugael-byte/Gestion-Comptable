@@ -25,7 +25,8 @@ jobs:
     name: Tests API (Node/Prisma)
     runs-on: ubuntu-latest
     defaults:
-      working-directory: app/api
+      run:
+        working-directory: app/api
     steps:
       - name: Checkout du dépôt
         uses: actions/checkout@v4
@@ -49,7 +50,8 @@ jobs:
     name: Build front Angular
     runs-on: ubuntu-latest
     defaults:
-      working-directory: app/web
+      run:
+        working-directory: app/web
     steps:
       - name: Checkout du dépôt
         uses: actions/checkout@v4
