@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · Banque & justificatifs — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Conformité</div>
+      <a href="07-connexion-bancaire.html" class="active">Banque &amp; justificatifs</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Connexion bancaire &amp; justificatifs</h1><div class="subtitle">Agrégation PSD2 · multi-comptes · rafraîchissement quotidien (BAN-01/03)</div></div>
+      <a class="btn btn-primary small" href="#">+ Connecter un compte</a>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Comptes connectés</h2>
+        <table>
+          <tr><th>Banque</th><th>Compte</th><th>Solde</th><th>Consentement SCA</th><th></th></tr>
+          <tr><td>Banque Exemple — compte courant</td><td>FR76 •••• 4521</td><td class="num">48 320,00 €</td><td><span class="badge warn">Expire dans 12 j</span></td><td><a class="btn btn-secondary small" href="#">Reconnecter</a></td></tr>
+          <tr><td>Banque Exemple — épargne</td><td>FR76 •••• 9034</td><td class="num">120 000,00 €</td><td><span class="badge ok">Valide 78 j</span></td><td><a class="btn btn-ghost small" href="#">Gérer</a></td></tr>
+        </table>
+        <p class="small muted">Authentification forte (SCA) renouvelée tous les 90 jours avec rappels avant expiration (BAN-02). Historique importé : 90 jours (PSD2).</p>
+      </div>
+      <div class="card">
+        <h2>Bac de classement des pièces entrantes</h2>
+        <table>
+          <tr><th>Pièce (OCR)</th><th>Détectée</th><th>Rattachement</th></tr>
+          <tr><td>Avis de prélèvement — 1 240,00 € — FOURNISSEUR ALPHA</td><td>05/12 06:01</td><td><span class="badge ok">Auto : BNQ-1187</span></td></tr>
+          <tr><td>SWIFT virement international — 3 600,00 €</td><td>04/12 14:22</td><td><span class="badge ok">Auto : BNQ-1175</span></td></tr>
+          <tr><td>Talon de chèque n° 1042 — 890,00 €</td><td>03/12 09:10</td><td><span class="badge warn">Manuel assisté requis</span></td></tr>
+          <tr><td>RIB — 05/12 08:00</td><td>05/12 08:00</td><td><span class="badge neutral">Classé sans écriture</span></td></tr>
+        </table>
+        <div class="callout note"><span class="t">Mode dégradé</span>Si la banque n'expose pas l'API de justificatifs : dépôt manuel (glisser-déposer / photo mobile) avec détection de doublon par empreinte (BAN-08).</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Rapprochement à trois temps</h2>
+      <table>
+        <tr><th>Flux bancaire</th><th>Pièce justificative</th><th>Écriture comptable</th><th>Statut</th></tr>
+        <tr><td>BNQ-1187 · -1 240,00 €</td><td>Avis de prélèvement joint</td><td>OD/BNQ générée, en attente de validation</td><td><span class="badge ok">Complet</span></td></tr>
+        <tr><td>BNQ-1190 · -89,99 €</td><td><span class="badge err">Manquante</span></td><td>Non générée</td><td><span class="badge err">Écart — alerte</span></td></tr>
+      </table>
+    </div>
+  </main>
+</div>
+</body>
+</html>

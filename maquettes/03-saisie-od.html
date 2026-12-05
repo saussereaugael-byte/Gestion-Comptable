@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · Saisie OD — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Saisie</div>
+      <a href="02-affectation-bancaire.html">Affectation bancaire</a>
+      <a href="03-saisie-od.html" class="active">Opérations diverses</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div>
+      <a href="index.html">Galerie</a>
+    </div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Opérations diverses — nouvelle écriture</h1><div class="subtitle">Journal OD · brouillard avant validation</div></div>
+      <div><a class="btn btn-secondary small" href="#">Modèles récurrents</a><a class="btn btn-primary small" href="#">Valider l'écriture</a></div>
+    </div>
+
+    <div class="card">
+      <h2>Écriture OD — modèle « Abonnement logiciel » (généré auto le 01/12/2026)</h2>
+      <div class="grid cols-3">
+        <div><label>Journal</label><select><option>OD — Opérations diverses</option></select></div>
+        <div><label>Date</label><input type="text" value="01/12/2026"></div>
+        <div><label>Libellé</label><input type="text" value="Abonnement logiciel — décembre 2026"></div>
+      </div>
+      <table style="margin-top:12px">
+        <tr><th>Compte</th><th>Libellé de ligne</th><th>Analytique</th><th class="num">Débit</th><th class="num">Crédit</th></tr>
+        <tr><td><code class="account">6511</code></td><td>Redevance informatique SaaS</td><td><span class="tag">SIège</span></td><td class="num">12,00</td><td class="num"></td></tr>
+        <tr><td><code class="account">44566</code></td><td>TVA sur autres biens et services (20 %)</td><td>—</td><td class="num">2,40</td><td class="num"></td></tr>
+        <tr><td><code class="account">401</code> <code class="account">401SAAS</code></td><td>Fournisseur logiciel</td><td>—</td><td class="num"></td><td class="num">14,40</td></tr>
+        <tr><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>14,40</strong></td><td class="num"><strong>14,40</strong></td></tr>
+      </table>
+      <p><span class="badge ok">Équilibrée</span> <span class="badge info">Brouillard — modifiable avant validation</span></p>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Modèles d'OD récurrentes</h2>
+        <table>
+          <tr><th>Modèle</th><th>Fréquence</th><th>Prochaine génération</th><th></th></tr>
+          <tr><td>Abonnement logiciel</td><td>Mensuelle</td><td>01/01/2027</td><td><a class="btn btn-ghost small" href="#">Modifier</a></td></tr>
+          <tr><td>Salaires — écriture de paie</td><td>Mensuelle</td><td>31/12/2026</td><td><a class="btn btn-ghost small" href="#">Modifier</a></td></tr>
+          <tr><td>Amortissement informatique (linéaire 3 ans)</td><td>Annuelle</td><td>31/12/2026</td><td><a class="btn btn-ghost small" href="#">Modifier</a></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h2>OD de régularisation guidées</h2>
+        <ul>
+          <li>Charges constatées d'avance <code class="account">486</code> / Produits constatés d'avance <code class="account">487</code></li>
+          <li>Factures non parvenues <code class="account">4486</code> / à établir <code class="account">4186</code></li>
+          <li>Régularisation TVA <code class="account">4458</code></li>
+        </ul>
+        <div class="callout note"><span class="t">Règle</span>Une écriture validée n'est jamais modifiée : elle s'annule uniquement par OD inverse (traçabilité SOC-05).</div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

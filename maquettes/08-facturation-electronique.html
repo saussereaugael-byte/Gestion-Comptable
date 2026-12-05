@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 · Facturation électronique — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Conformité</div>
+      <a href="08-facturation-electronique.html" class="active">Facturation électronique</a>
+      <a href="09-tva.html">TVA</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Facturation électronique — plateforme publique</h1><div class="subtitle">Émission &amp; réception · couche d'adaptation découplée (FE-01) · clé API saisie en Configuration</div></div>
+      <a class="btn btn-primary small" href="#">+ Émettre une facture</a>
+    </div>
+
+    <div class="card">
+      <h2>Cycle de vie des factures émises (FE-02)</h2>
+      <table>
+        <tr><th>Facture</th><th>Client (SIREN)</th><th class="num">Montant TTC</th><th>Émise le</th><th>Statut</th><th></th></tr>
+        <tr><td>F-2026-118</td><td>Client BETA ( SIREN vérifié )</td><td class="num">3 600,00 €</td><td>02/12/2026</td><td><span class="badge ok">Acceptée</span></td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
+        <tr><td>F-2026-119</td><td>Client GAMMA</td><td class="num">1 180,00 €</td><td>04/12/2026</td><td><span class="badge info">Lue</span></td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
+        <tr><td>F-2026-120</td><td>Client DELTA</td><td class="num">2 400,00 €</td><td>04/12/2026</td><td><span class="badge warn">Déposée</span></td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
+        <tr><td>F-2026-121</td><td>Client EPSILON</td><td class="num">950,00 €</td><td>05/12/2026</td><td><span class="badge err">Rejetée — SIREN invalide</span></td><td><a class="btn btn-danger small" href="#">Relancer / corriger</a></td></tr>
+      </table>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Factures fournisseurs reçues (FE-03)</h2>
+        <table>
+          <tr><th>Facture</th><th>Fournisseur</th><th class="num">HT</th><th>Statut</th></tr>
+          <tr><td>e-F-8841</td><td>Fournisseur ALPHA</td><td class="num">1 033,33 €</td><td><span class="badge info">Dans le flux d'affectation</span></td></tr>
+          <tr><td>e-F-2210</td><td>Opérateur telecom</td><td class="num">74,99 €</td><td><span class="badge ok">Affectée auto (règle)</span></td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Contrôles avant émission (FE-05)</h2>
+        <ul>
+          <li><span class="badge ok">OK</span> SIREN/SIRET du client vérifiés</li>
+          <li><span class="badge ok">OK</span> Mentions obligatoires présentes</li>
+          <li><span class="badge ok">OK</span> Cohérence avec le régime TVA de la société (réel normal)</li>
+          <li><span class="badge warn">Attention</span> 1 rejet ce mois-ci — voir tableau de conformité</li>
+        </ul>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

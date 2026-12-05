@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 · Tableau de bord — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Général</div>
+      <a href="index.html">Galerie</a>
+      <a href="01-tableau-de-bord.html" class="active">Tableau de bord</a>
+      <a href="04-etats-comptables.html">États comptables</a>
+      <a href="06-historique-exercices.html">Historique exercices</a>
+    </div>
+    <div class="nav-section"><div class="label">Saisie</div>
+      <a href="02-affectation-bancaire.html">Affectation bancaire</a>
+      <a href="03-saisie-od.html">Opérations diverses</a>
+      <a href="12-facturation-clients.html">Facturation clients</a>
+    </div>
+    <div class="nav-section"><div class="label">Conformité</div>
+      <a href="07-connexion-bancaire.html">Banque &amp; justificatifs</a>
+      <a href="08-facturation-electronique.html">Facturation électronique</a>
+      <a href="09-tva.html">TVA</a>
+      <a href="10-edi-fiscal.html">EDI fiscal</a>
+      <a href="05-cloture-exercice.html">Clôture</a>
+    </div>
+    <div class="nav-section"><div class="label">Divers</div>
+      <a href="11-configuration.html">Configuration</a>
+    </div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Tableau de bord</h1><div class="subtitle">Exercice 2026 · Société — régime IS · TVA : réel normal</div></div>
+      <span class="user-chip">Dirigeant · droits : saisie + validation + clôture</span>
+    </div>
+
+    <div class="grid cols-4">
+      <div class="card kpi"><div class="label">Trésorerie (compte 512)</div><div class="value">48 320,00 €</div><div class="delta up">▲ +3,2 % vs mois dernier</div></div>
+      <div class="card kpi"><div class="label">Créances en retard</div><div class="value">6 150,00 €</div><div class="delta down">▼ 2 clients &gt; 30 j</div></div>
+      <div class="card kpi"><div class="label">Dettes fournisseurs</div><div class="value">9 840,00 €</div><div class="delta down">▼ -12 % vs mois dernier</div></div>
+      <div class="card kpi"><div class="label">Chiffre d'affaires YTD</div><div class="value">112 500,00 €</div><div class="delta up">▲ +8,7 % vs N-1</div></div>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Flux bancaires en attente d'affectation</h2>
+        <table>
+          <tr><th>Date</th><th>Libellé</th><th class="num">Montant</th><th>Statut</th></tr>
+          <tr><td>05/12/2026</td><td>PRLV SEPA — FOURNISSEUR ALPHA</td><td class="num">-1 240,00</td><td><span class="badge warn">À affecter</span></td></tr>
+          <tr><td>04/12/2026</td><td>VIR RECU — CLIENT BETA</td><td class="num">+3 600,00</td><td><span class="badge warn">À affecter</span></td></tr>
+          <tr><td>03/12/2026</td><td>COMMISSION BANCAIRE</td><td class="num">-18,50</td><td><span class="badge ok">Affectée</span></td></tr>
+        </table>
+        <p class="small muted">3 écritures en attente · <a href="02-affectation-bancaire.html">Ouvrir la vue saisie expert →</a></p>
+      </div>
+      <div class="card">
+        <h2>Prochaines échéances fiscales</h2>
+        <ul class="timeline">
+          <li class="done">Déclaration TVA CA3 — novembre 2026 (déposée le 24/11)</li>
+          <li>Déclaration TVA CA3 — décembre 2026 · échéance 24/01/2027</li>
+          <li>Clôture exercice 31/12/2026 · liasse 2065 à télédéclarer dans les 3 mois</li>
+        </ul>
+        <div class="callout note"><span class="t">Rappel</span>Renouvellement du consentement bancaire (SCA) dans 12 jours — reconnexion simplifiée proposée.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Trésorerie — 6 derniers mois</h2>
+      <table>
+        <tr><th>Mois</th><th class="num">Encaissements</th><th class="num">Décaissements</th><th class="num">Solde 512</th></tr>
+        <tr><td>Juil. 2026</td><td class="num">18 200,00</td><td class="num">-14 900,00</td><td class="num">41 050,00</td></tr>
+        <tr><td>Août 2026</td><td class="num">16 800,00</td><td class="num">-15 400,00</td><td class="num">42 450,00</td></tr>
+        <tr><td>Sept. 2026</td><td class="num">21 300,00</td><td class="num">-17 100,00</td><td class="num">46 650,00</td></tr>
+        <tr><td>Oct. 2026</td><td class="num">19 500,00</td><td class="num">-18 200,00</td><td class="num">47 950,00</td></tr>
+        <tr><td>Nov. 2026</td><td class="num">17 900,00</td><td class="num">-19 300,00</td><td class="num">46 550,00</td></tr>
+        <tr><td>Déc. 2026 (en cours)</td><td class="num">15 870,00</td><td class="num">-14 100,00</td><td class="num">48 320,00</td></tr>
+      </table>
+    </div>
+  </main>
+</div>
+</body>
+</html>

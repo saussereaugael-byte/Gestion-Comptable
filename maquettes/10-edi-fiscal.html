@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 · EDI fiscal annuel — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Conformité</div>
+      <a href="10-edi-fiscal.html" class="active">EDI fiscal</a>
+      <a href="05-cloture-exercice.html">Clôture</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Télétransmission EDI — formulaires fiscaux annuels</h1><div class="subtitle">Génération depuis l'exercice clôturé, aucune ressaisie (EDI-02) · passerelle configurée via l'espace Configuration</div></div>
+      <a class="btn btn-primary small" href="#">Générer la liasse 2026</a>
+    </div>
+
+    <div class="card">
+      <h2>Liasse fiscale — exercice 2025 (clôturé)</h2>
+      <table>
+        <tr><th>Formulaire</th><th>Contenu</th><th>Statut EDI</th><th>Accusé de réception</th></tr>
+        <tr><td>2065</td><td>Déclaration de résultats — IS</td><td><span class="badge ok">Acceptée</span></td><td><span class="badge ok">Archivé — 12/05/2026</span></td></tr>
+        <tr><td>2050-SD / 2052</td><td>Bilan + compte de résultat</td><td><span class="badge ok">Acceptée</span></td><td><span class="badge ok">Archivé — 12/05/2026</span></td></tr>
+        <tr><td>2058-A…G</td><td>Annexes fiscales</td><td><span class="badge ok">Acceptée</span></td><td><span class="badge ok">Archivé — 12/05/2026</span></td></tr>
+        <tr><td>2065-ASR</td><td>Acompte / rectificative</td><td><span class="badge neutral">Disponible si besoin</span></td><td>—</td></tr>
+      </table>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Contrôles avant émission (EDI-03)</h2>
+        <ul>
+          <li><span class="badge ok">OK</span> Total actif = total passif (bilan 2026)</li>
+          <li><span class="badge ok">OK</span> Résultat liasse = résultat comptable ± réintégrations/déductions</li>
+          <li><span class="badge ok">OK</span> Zones obligatoires, formats de valeurs, nomenclature DGFiP</li>
+          <li><span class="badge warn">À faire</span> Validation expert-comptable avant envoi (EDI-08)</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Calendrier fiscal &amp; statuts (EDI-05/07)</h2>
+        <ul class="timeline">
+          <li class="done">Clôture 31/12/2026</li>
+          <li>Déclaration de résultats 2065 dans les 3 mois de la clôture</li>
+          <li>Télépaiement du solde d'IS à la même échéance</li>
+          <li>Suivi des statuts : déposée → acceptée / rejetée (accusés archivés 10 ans)</li>
+        </ul>
+        <p class="small muted">Mode dégradé : export EDI standard et/ou PDF téléversable manuellement (EDI-06). Aucune génération de formulaires TVA si TVA désactivée (EDI-09).</p>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
