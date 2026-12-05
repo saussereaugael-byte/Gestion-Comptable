@@ -93,9 +93,9 @@
 | ECART-ISO-01/02/03 (+04) | ~~Les endpoints `comptes`, `etats/balance`, `etats/grand-livre`, `exports/fec` ne filtrent pas par `societeId`~~ **CORRIGÉ** : 403 si l'exercice n'appartient pas à la société du token (lecture + création/validation/annulation d'écriture). Tests réactivés. | `GET /etats/balance?exerciceId=<société A>` avec un token société B → 403. |
 | ECART-FEC-01 | ~~`EcritureDate` en JJ/MM/AAAA~~ **CORRIGÉ** : colonne 4 désormais en AAAAMMJJ. Tests réactivés. | Colonne 4 = `20261205`. |
 | ECART-FEC-02 | ~~12 colonnes produites~~ **CORRIGÉ** : en-tête 18 colonnes NF Z 42-020 (EcritureSens, DateLettrage, Lettrage, DateValidation, Montantdevise, Idevise, PieceRef). Tests réactivés. | En-tête = 18 colonnes. |
-| ECART-TRI-01 | Dates stockées en JJ/MM/AAAA triées comme du texte : le grand livre n'est **pas chronologique**. | `15/12/2025` trié après `06/12/2026`. |
-| ECART-SOC-06 | SFD SOC-06 : un utilisateur ne peut pas valider **ses propres** écritures ; l'API ne fait pas ce contrôle (seul le rôle est vérifié). | — |
-| ECART-OD-04 | OD-04/SOC-05 : l'annulation doit générer une **OD inverse traçable** ; le MVP se contente de passer le statut à ANNULEE. | — |
+| ECART-TRI-01 | ~~Tri textuel des dates JJ/MM/AAAA~~ **CORRIGÉ** : tri chronologique réel (année/mois/jour parsés) dans le grand livre. Test réactivé. | `15/12/2025` avant `06/12/2026`. |
+| ECART-SOC-06 | ~~Pas de contrôle anti auto-validation~~ **CORRIGÉ** : champ `createdBy` + refus 422 si validateur == créateur (SOC-06). Test réactivé ; tests existants utilisent un second validateur. | — |
+| ECART-OD-04 | ~~Statut ANNULEE seul~~ **CORRIGÉ** : annulation génère une OD inverse traçable (journal OD, lignes inversées, libellé « Annulation OD inverse de <numéro> »). Test réactivé. | — |
 | ECART-NUM | Numérotation par exercice global (préfixe journal), pas de séquence **par journal**. | — |
 | ECART-CFG | CDC/SFD exigent un **chiffrement au repos** des clés API ; le MVP stocke en base64 (documenté, à remplacer par AES-256 en prod). JWT_SECRET par défaut en dur dans `auth.ts`. | — |
 

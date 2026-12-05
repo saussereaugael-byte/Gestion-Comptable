@@ -2,12 +2,14 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import argon2 from "argon2";
 
 const prisma = new PrismaClient();
 
 // Axes SOC-03 (états comptables) et HIS-05 (export FEC) — SFD §6.1 / §6.4.
 
 let token = "";
+let tokenValidateur = "";
 let exerciceId = 0;
 
 async function creerEtValider(libelle: string, lignes: unknown[]): Promise<number> {
@@ -16,7 +18,7 @@ async function creerEtValider(libelle: string, lignes: unknown[]): Promise<numbe
     .set("Authorization", `Bearer ${token}`)
     .send({ exerciceId, journalCode: "OD", date: "06/12/2026", libelle, lignes });
   expect(c.status).toBe(201);
-  const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${token}`);
+  const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
   expect(v.status).toBe(200);
   return c.body.ecriture.id;
 }
@@ -26,6 +28,15 @@ beforeAll(async () => {
   token = login.body.token;
   const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
   exerciceId = ex.id;
+  // Second utilisateur VALIDATION : SOC-06 interdit l'auto-validation
+  const hashV = await argon2.hash("valid1234");
+  await prisma.utilisateur.upsert({
+    where: { email: "validateur@compta.local" },
+    update: { role: "VALIDATION" },
+    create: { email: "validateur@compta.local", passwordHash: hashV, role: "VALIDATION", societeId: ex.societeId },
+  });
+  const loginV = await request(app).post("/api/v1/auth/login").send({ email: "validateur@compta.local", password: "valid1234" });
+  tokenValidateur = loginV.body.token;
   // écriture validée de référence pour les états
   await creerEtValider("État de test validée", [
     { compteCode: "6811", libelle: "Fournitures état", debit: 250, credit: 0 },

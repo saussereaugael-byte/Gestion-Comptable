@@ -67,6 +67,7 @@ export async function creerEcriture(exerciceId: number, input: EcritureInput, ut
       libelle: input.libelle,
       origine: input.origine ?? "MANUELLE",
       statut: "BROUILLARD",
+      createdBy: utilisateurId ?? null,
       lignes: {
         create: await Promise.all(
           input.lignes.map(async (l) => {
@@ -97,6 +98,7 @@ export async function validerEcriture(id: number, utilisateurId?: number) {
   if (!e) throw new Error("Écriture introuvable");
   if (e.statut === "VALIDEE") throw new Error("Écriture déjà validée");
   if (e.statut === "ANNULEE") throw new Error("Écriture annulée");
+  if (utilisateurId && e.createdBy === utilisateurId) throw new Error("Un utilisateur ne peut pas valider sa propre écriture (SOC-06)");
   const totalDebit = e.lignes.reduce((s, l) => s + l.debit, 0);
   const totalCredit = e.lignes.reduce((s, l) => s + l.credit, 0);
   if (Math.abs(totalDebit - totalCredit) > 0.005) throw new Error("Écriture déséquilibrée : validation refusée");
@@ -116,9 +118,28 @@ export async function validerEcriture(id: number, utilisateurId?: number) {
 }
 
 export async function annulerEcriture(id: number, utilisateurId?: number) {
-  const e = await prisma.ecriture.findUnique({ where: { id } });
+  const e = await prisma.ecriture.findUnique({ where: { id }, include: { lignes: { include: { compte: true } } } });
   if (!e) throw new Error("Écriture introuvable");
   if (e.statut !== "VALIDEE") throw new Error("Seule une écriture validée s'annule (par OD inverse)");
+  // OD-04 : OD inverse traçable (journal OD, lignes inversées, référence au numéro d'origine)
+  await creerEcriture(
+    e.exerciceId,
+    {
+      journalCode: "OD",
+      date: e.date,
+      libelle: `Annulation OD inverse de ${e.numero}`,
+      origine: "OD",
+      lignes: e.lignes.map((l) => ({
+        compteCode: l.compte.code,
+        auxiliaire: l.auxiliaire ?? undefined,
+        libelle: l.libelle,
+        debit: l.credit,
+        credit: l.debit,
+        analytique: l.analytique ?? undefined,
+      })),
+    },
+    utilisateurId
+  );
   const updated = await prisma.ecriture.update({ where: { id }, data: { statut: "ANNULEE" } });
   await audit(utilisateurId, "ANNULATION_ECRITURE", `ecriture:${id}`);
   return updated;
@@ -157,8 +178,14 @@ export async function grandLivre(exerciceId: number, compteCode?: string) {
         : {}),
     },
     include: { compte: true, ecriture: { include: { journal: true } } },
-    orderBy: [{ ecriture: { date: "asc" } }, { id: "asc" }],
+    orderBy: [{ id: "asc" }],
   });
+  // TRI-01 : tri chronologique réel (les dates JJ/MM/AAAA ne se trient pas comme du texte)
+  const parseDate = (d: string) => {
+    const [j, m, a] = d.split("/").map(Number);
+    return (a || 0) * 10000 + (m || 0) * 100 + (j || 0);
+  };
+  lignes.sort((a, b) => parseDate(a.ecriture.date) - parseDate(b.ecriture.date) || a.ecriture.numero.localeCompare(b.ecriture.numero) || a.id - b.id);
   let solde = 0;
   return lignes.map((l) => {
     solde += l.debit - l.credit;

@@ -14,6 +14,7 @@ const prisma = new PrismaClient();
 
 let token = "";
 let tokenAutreSociete = "";
+let tokenValidateur = "";
 let exerciceId = 0;
 let exerciceAutreSocieteId = 0;
 let autreSocieteId = 0;
@@ -39,10 +40,22 @@ beforeAll(async () => {
   });
   const loginB = await request(app).post("/api/v1/auth/login").send({ email: "autre@compta.local", password: "autre1234" });
   tokenAutreSociete = loginB.body.token;
+
+  // Second utilisateur (rôle VALIDATION, même société) : SOC-06 interdit l'auto-validation
+  const hashV = await argon2.hash("valid1234");
+  await prisma.utilisateur.upsert({
+    where: { email: "validateur@compta.local" },
+    update: { role: "VALIDATION" },
+    create: { email: "validateur@compta.local", passwordHash: hashV, role: "VALIDATION", societeId: ex.societeId },
+  });
+  const loginV = await request(app).post("/api/v1/auth/login").send({ email: "validateur@compta.local", password: "valid1234" });
+  tokenValidateur = loginV.body.token;
 });
 
 afterAll(async () => {
   await prisma.auditLog.deleteMany({ where: { utilisateur: { societeId: autreSocieteId } } }).catch(() => undefined);
+  await prisma.auditLog.deleteMany({ where: { utilisateur: { email: "validateur@compta.local" } } }).catch(() => undefined);
+  await prisma.utilisateur.deleteMany({ where: { email: "validateur@compta.local" } }).catch(() => undefined);
   await prisma.utilisateur.deleteMany({ where: { societeId: autreSocieteId } }).catch(() => undefined);
   await prisma.ecriture.deleteMany({ where: { exerciceId: exerciceAutreSocieteId } }).catch(() => undefined);
   await prisma.exercice.deleteMany({ where: { societeId: autreSocieteId } }).catch(() => undefined);
@@ -102,7 +115,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
     expect(header.split("|").length).toBeGreaterThanOrEqual(18);
   });
 
-  it.skip("ECART-TRI-01 — Grand livre trié chronologiquement (dates stockées JJ/MM/AAAA triées comme du texte)", async () => {
+  it("ECART-TRI-01 — Grand livre trié chronologiquement (dates stockées JJ/MM/AAAA triées comme du texte)", async () => {
     // crée deux écritures validées à des dates que le tri textuel inverse
     for (const [date, montant] of [["15/12/2025", 10], ["05/01/2026", 20]] as const) {
       const c = await request(app)
@@ -119,7 +132,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
           ],
         });
       expect(c.status).toBe(201);
-      await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${token}`);
+      await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     }
     const r = await request(app).get(`/api/v1/etats/grand-livre?exerciceId=${exerciceId}&compte=6811`).set("Authorization", `Bearer ${token}`);
     const dates = r.body.grandLivre.map((l: any) => l.date);
@@ -131,7 +144,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
     expect(dates).toEqual(chrono);
   });
 
-  it.skip("ECART-SOC-06 — Un utilisateur ayant le droit de validation ne peut pas valider sa propre écriture (SFD §6.1 SOC-06)", async () => {
+  it("ECART-SOC-06 — Un utilisateur ayant le droit de validation ne peut pas valider sa propre écriture (SFD §6.1 SOC-06)", async () => {
     // exigé : 403/422 si créateur == validateur ; le MVP ne fait pas ce contrôle
     const c = await request(app)
       .post("/api/v1/ecritures")
@@ -151,7 +164,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
     expect([403, 422]).toContain(v.status); // le demo@compta.local a créé et validé lui-même
   });
 
-  it.skip("ECART-OD-04 — L'annulation d'une écriture validée doit générer une OD inverse traçable (SFD OD-04 / SOC-05)", async () => {
+  it("ECART-OD-04 — L'annulation d'une écriture validée doit générer une OD inverse traçable (SFD OD-04 / SOC-05)", async () => {
     const c = await request(app)
       .post("/api/v1/ecritures")
       .set("Authorization", `Bearer ${token}`)
@@ -166,7 +179,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
         ],
       });
     const id = c.body.ecriture.id;
-    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${token}`);
+    await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     await request(app).post(`/api/v1/ecritures/${id}/annuler`).set("Authorization", `Bearer ${token}`);
     // exigé : une écriture d'annulation (OD inverse) existe et référence l'originale
     const ecritures = await prisma.ecriture.findMany({ where: { exerciceId, libelle: { contains: "annul" } } });

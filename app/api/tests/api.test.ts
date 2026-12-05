@@ -2,9 +2,11 @@ import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import argon2 from "argon2";
 
 const prisma = new PrismaClient();
 let token = "";
+let tokenValidateur = "";
 let exerciceId = 0;
 
 beforeAll(async () => {
@@ -12,6 +14,15 @@ beforeAll(async () => {
   token = login.body.token;
   const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
   exerciceId = ex.id;
+  // Second utilisateur VALIDATION : SOC-06 interdit l'auto-validation
+  const hashV = await argon2.hash("valid1234");
+  await prisma.utilisateur.upsert({
+    where: { email: "validateur@compta.local" },
+    update: { role: "VALIDATION" },
+    create: { email: "validateur@compta.local", passwordHash: hashV, role: "VALIDATION", societeId: ex.societeId },
+  });
+  const loginV = await request(app).post("/api/v1/auth/login").send({ email: "validateur@compta.local", password: "valid1234" });
+  tokenValidateur = loginV.body.token;
 });
 
 describe("API compta MVP", () => {
@@ -52,7 +63,7 @@ describe("API compta MVP", () => {
 
     const val = await request(app)
       .post(`/api/v1/ecritures/${id}/valider`)
-      .set("Authorization", `Bearer ${token}`);
+      .set("Authorization", `Bearer ${tokenValidateur}`);
     expect(val.status).toBe(200);
     expect(val.body.ecriture.statut).toBe("VALIDEE");
     expect(val.body.ecriture.empreinte).toMatch(/^[0-9a-f]{64}$/);
