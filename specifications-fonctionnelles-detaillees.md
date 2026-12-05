@@ -104,6 +104,8 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 
 **Les 4 visuels sont conformes à la déclaration d'accessibilité** (RGAA v4.1.2 AA) : chaque palette a des contrastes texte ≥ 4,5:1 et composants ≥ 3:1 mesurés, et la bascule de thème ne change que les couleurs (structure, focus, lecteurs d'écran inchangés).
 
+**Switch de thème (TH-01)** : un sélecteur (« switch ») est présent **en haut à droite de chaque page** ; il propose « Auto (saison du jour) » (défaut), Hiver, Printemps, Été, Automne. Le choix de l'utilisateur est **persisté** (stockage local) et appliqué à toutes les pages ; en « Auto », le visuel suit la date du jour. Le sélecteur est un champ natif étiqueté (accessible clavier et lecteurs d'écran).
+
 ---
 
 ## 4. Architecture fonctionnelle (vue d'ensemble)

@@ -72,17 +72,10 @@
       <strong>Hiver = Iceberg</strong> (21/12 → 20/03, thème de base) · <strong>Printemps</strong> (20/03 → 21/06) · <strong>Été</strong> (21/06 → 23/09) · <strong>Automne</strong> (23/09 → 21/12).
       Les 4 palettes ont des contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) — voir la déclaration d'accessibilité (écran 14).
       Saison appliquée : <strong id="saison-courante">hiver</strong>.
-      Forcer un visuel :
-      <a href="index.html" data-theme-saison="hiver">Hiver</a> ·
-      <a href="index.html" data-theme-saison="printemps">Printemps</a> ·
-      <a href="index.html" data-theme-saison="ete">Été</a> ·
-      <a href="index.html" data-theme-saison="automne">Automne</a>
+      L'utilisateur peut changer de visuel à tout moment grâce au <strong>switch en haut à droite de chaque page</strong> (choix persisté) :
+      « Auto (saison du jour) », Hiver, Printemps, Été, Automne.
       <script>
         (function () {
-          var force = document.documentElement.getAttribute('data-theme-saison');
-          if (force) { try { sessionStorage.setItem('theme-saison', force); } catch (e) {} location.reload(); }
-          var stocke = null; try { stocke = sessionStorage.getItem('theme-saison'); } catch (e) {}
-          if (stocke) { document.documentElement.setAttribute('data-theme-saison', stocke); location.reload(); return; }
           var el = document.getElementById('saison-courante');
           if (el) el.textContent = document.body.getAttribute('data-saison') || 'hiver';
         })();
