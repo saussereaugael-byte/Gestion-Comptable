@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 · Comparaison d'exercices — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+</head>
+<body>
+<div class="app">
+  <nav class="sidebar">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Général</div>
+      <a href="13-comparaison-exercices.html" class="active">Comparaison exercices</a>
+      <a href="06-historique-exercices.html">Historique exercices</a>
+      <a href="04-etats-comptables.html">États comptables</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
+  </nav>
+  <main class="main">
+    <div class="topbar">
+      <div><h1>Comparaison d'exercices — Bilan &amp; Compte de résultat</h1><div class="subtitle">Par défaut : année en cours (2026) · comparaison avec un ou N exercices passés (HIS-02)</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Exercices à comparer</h2>
+      <p class="small">
+        <strong>Référence (par défaut) :</strong> <span class="badge info">2026 — exercice en cours</span>
+        &nbsp;Comparer aussi avec :
+        <label style="display:inline;font-weight:400;margin:0 8px 0 12px"><input type="checkbox" checked style="width:auto"> 2025</label>
+        <label style="display:inline;font-weight:400;margin:0 8px"><input type="checkbox" checked style="width:auto"> 2024</label>
+        <label style="display:inline;font-weight:400;margin:0 8px"><input type="checkbox" style="width:auto"> 2023</label>
+        <label style="display:inline;font-weight:400;margin:0 8px"><input type="checkbox" style="width:auto"> 2022</label>
+      </p>
+      <p class="small muted">Jusqu'à N exercices passés sélectionnables ; l'année en cours reste toujours affichée comme référence. Variations calculées vs exercice de référence.</p>
+    </div>
+
+    <div class="card">
+      <h2>Bilan — postes clés (en €)</h2>
+      <table>
+        <tr><th>Poste</th><th class="num">2026 (en cours)</th><th class="num">2025</th><th class="num">2024</th><th>Δ 2026/2025</th><th>Δ 2025/2024</th></tr>
+        <tr><td><code class="account">261</code> Titres de participation</td><td class="num">105 000</td><td class="num">95 000</td><td class="num">60 000</td><td><span class="badge info">+10,5 %</span></td><td><span class="badge info">+58,3 %</span></td></tr>
+        <tr><td><code class="account">512</code> Banque</td><td class="num">48 320</td><td class="num">41 200</td><td class="num">33 750</td><td><span class="badge info">+17,3 %</span></td><td><span class="badge info">+22,1 %</span></td></tr>
+        <tr><td><code class="account">101/106/120</code> Capitaux propres + résultat</td><td class="num">121 662</td><td class="num">102 400</td><td class="num">88 100</td><td><span class="badge info">+18,8 %</span></td><td><span class="badge info">+16,2 %</span></td></tr>
+        <tr><td><code class="account">401/421/444</code> Dettes</td><td class="num">31 700</td><td class="num">33 800</td><td class="num">5 650</td><td><span class="badge ok">-6,2 %</span></td><td><span class="badge warn">+496,5 %</span></td></tr>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Compte de résultat — comparatif (en €)</h2>
+      <table>
+        <tr><th>Poste</th><th class="num">2026 (en cours)</th><th class="num">2025</th><th class="num">2024</th><th>Δ 2026/2025</th></tr>
+        <tr><td>Produits de participations <code class="account">761</code></td><td class="num">8 400</td><td class="num">7 950</td><td class="num">5 200</td><td><span class="badge info">+5,7 %</span></td></tr>
+        <tr><td>Charges externes <code class="account">6xx</code></td><td class="num">-14 200</td><td class="num">-13 800</td><td class="num">-9 400</td><td><span class="badge warn">+2,9 %</span></td></tr>
+        <tr><td><strong>Résultat net</strong></td><td class="num"><strong>17 662</strong></td><td class="num"><strong>15 300</strong></td><td class="num"><strong>11 850</strong></td><td><span class="badge info">+15,5 %</span></td></tr>
+      </table>
+      <p class="small muted">Export de la comparaison : <span class="tag">PDF</span> <span class="tag">XLSX</span> (HIS-05). Soldes intermédiaires de gestion (SIG) comparables en vue étendue.</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

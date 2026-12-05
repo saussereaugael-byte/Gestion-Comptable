@@ -16,6 +16,17 @@ Développer une application comptable SaaS destinée aux TPE/PME françaises, co
 
 Tenue comptable complète, connexions bancaires avec récupération automatique des justificatifs, facturation électronique (plateforme de l'État), télétransmission EDI des formulaires fiscaux annuels, gestion TVA activable/désactivable par société.
 
+### 1.4 Normes applicables et type de société
+
+L'application se conforme aux **normes comptables françaises** : PCG (règlement ANC n° 2014-03 modifié), piste d'audit et export FEC (art. L.47 A LPF ; NF Z 42-020 / NF 20306), conservation 10 ans (art. L.123-22 C. com.), facturation électronique (art. 289 CGI, réforme 2026-2027), TVA (CGI, dont art. 293 B pour la franchise en base).
+
+Un paramètre **type de société** est sélectionnable par société :
+
+- **Société numérique** (commerciale / prestations de services) : liasse 2050-2059 (réel normal IS) ou 2033 (simplifié), déclaration 2065 (IS) ou 2035/2042 (IR), TVA CA3/CA12, compte de résultat par nature avec SIG.
+- **SCI** : à l'IS, liasse 2072 (+ 2050-SD) ; à l'IR (transparence), déclaration 2044 des revenus fonciers ; TVA selon le type de location (nue : non assujettie ; meublée : assujettie) ; comptes spécifiques 26/27 (titres de SCI), 61/70 (loyers), inventaire des biens détenus.
+
+Le type de société pilote les formulaires EDI proposés, les états et les contrôles de cohérence.
+
 ---
 
 ## 2. Exigences fonctionnelles
@@ -34,7 +45,8 @@ Tenue comptable complète, connexions bancaires avec récupération automatique 
 
 - Vue saisie expert : liste des flux bancaires importés, affectation compte par compte, auxiliaire tiers, ventilation TVA
 - Règles d'affectation automatique : par libellé, montant, tiers, fréquence, avec validation manuelle possible
-- Aide à la saisie : analyse sémantique (IA) du libellé, historique des affectations similaires
+- Aide à la saisie : analyse sémantique (IA) du libellé, historique des affectations similaires — **déclenchée uniquement par une puce « IA » à la demande, jamais automatiquement** (pré-remplissage non bloquant)
+- Latitude utilisateur : sur chaque écriture, corriger, modifier ou créer l'affectation (compte, auxiliaire, ventilation TVA) et déposer une pièce jointe quand celle-ci n'est pas déjà présente
 - Zone brouillon / en attente avant validation, filtres, lettrage banque
 - Saisie rapide : favoris de comptes, comptes fréquents, raccourcis clavier, contrepartie automatique (512)
 - Rattachement d'une pièce justificative directement sur la ligne bancaire
@@ -54,7 +66,7 @@ Tenue comptable complète, connexions bancaires avec récupération automatique 
 **Priorité 1**
 
 - Archivage des exercices clôturés : bilan, compte de résultat, balance, grand livre consultables à tout moment
-- Comparaison pluriannuelle : N / N-1 / N-2, évolution des postes et des soldes intermédiaires de gestion (SIG)
+- Comparaison pluriannuelle : page de comparaison dédiée affichant par défaut l'année en cours (N) et permettant de comparer avec un ou N exercices passés sélectionnés (N-1, N-2…), postes du bilan, du compte de résultat et SIG, avec variations calculées
 - Report à nouveau et à-nouveaux automatiques à la clôture
 - Verrouillage d'exercice avec dérogation tracée
 - Export par exercice : FEC, PDF, tableur
@@ -70,6 +82,12 @@ Tenue comptable complète, connexions bancaires avec récupération automatique 
 - Multi-comptes et multi-banques par société, rafraîchissement automatique quotidien
 - Historique à l'import : jusqu'à 90 jours (PSD2), plus profond via flux PFP selon la banque
 - Gestion des doublons et mises à jour de statut
+
+#### Synchronisation du compte bancaire
+
+- Écran dédié : l'utilisateur **sélectionne le compte bancaire à synchroniser** et déclenche la synchronisation manuellement (en complément du rafraîchissement automatique quotidien)
+- Mode dégradé : à défaut de connexion PSD2, chargement des **exports comptables annualisés au format CSV** (date, libellé, débit, crédit, référence) avec contrôle de doublons
+- **Encart glisser-déposer de documents** sur l'écran bancaire : dépôt manuel de justificatifs (PDF, images, photo mobile), détection de doublon par empreinte, indexation OCR
 
 #### Récupération automatique des pièces justificatives
 
@@ -142,6 +160,7 @@ Tenue comptable complète, connexions bancaires avec récupération automatique 
 | Exigence | Détail |
 | --- | --- |
 | Conformité FEC | Export FEC conforme, piste d'audit fiable (NF Z 42-020 / NF 20306) |
+| Normes comptables FR | PCG (règlement ANC n° 2014-03 modifié), conservation 10 ans (art. L.123-22 C. com.), facturation électronique (art. 289 CGI), TVA (CGI) selon le type de société (société numérique / SCI) |
 | Conservation | Pièces et écritures conservées 10 ans |
 | Sécurité | Chiffrement, hébergement UE, authentification forte |
 | RGPD | Conformité complète, gestion des consentements |

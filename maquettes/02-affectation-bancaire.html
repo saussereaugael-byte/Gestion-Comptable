@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>02 · Affectation bancaire + IA — Thème Iceberg</title>
+<title>02 · Affectation bancaire + puce IA — Thème Iceberg</title>
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
@@ -29,13 +29,18 @@
       </div>
     </div>
 
+    <div class="callout note">
+      <span class="t">Puce IA (AFF-03/AFF-08)</span>
+      L'IA <strong>ne pré-remplit jamais automatiquement</strong> : elle est déclenchée ligne par ligne via la puce <span class="ai-chip">IA</span> « Pré-remplir avec l'IA ». L'utilisateur garde toute latitude pour corriger, modifier ou créer l'affectation, et peut déposer une pièce jointe sur chaque écriture quand elle n'est pas déjà présente.
+    </div>
+
     <div class="two-col">
       <!-- Colonne gauche : lignes bancaires -->
       <div>
         <div class="card">
           <h2>Flux importés — 05/12/2026</h2>
           <table>
-            <tr><th></th><th>Libellé bancaire</th><th class="num">Montant</th><th>Compte</th><th>Tiers</th><th>Pièce</th></tr>
+            <tr><th></th><th>Libellé bancaire</th><th class="num">Montant</th><th>Compte</th><th>Tiers</th><th>Pièce</th><th>IA</th><th></th></tr>
             <tr>
               <td><input type="checkbox" checked></td>
               <td>PRLV SEPA FOURNISSEUR ALPHA — REF 8841</td>
@@ -43,6 +48,8 @@
               <td><code class="account">6226</code> + <code class="account">44566</code></td>
               <td><code class="account">401ALP</code></td>
               <td><span class="badge ok">Avis de prélèvement joint</span></td>
+              <td><span class="ai-chip applied">IA</span></td>
+              <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
             </tr>
             <tr>
               <td><input type="checkbox" checked></td>
@@ -51,6 +58,8 @@
               <td><code class="account">411</code> → <code class="account">512</code></td>
               <td><code class="account">411BET</code></td>
               <td><span class="badge ok">Rattaché auto (montant/date)</span></td>
+              <td><span class="ai-chip applied">IA</span></td>
+              <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
             </tr>
             <tr>
               <td><input type="checkbox" checked></td>
@@ -59,6 +68,8 @@
               <td><code class="account">6511</code> + <code class="account">44566</code></td>
               <td>—</td>
               <td><span class="badge info">Règle auto « SaaS récurrent »</span></td>
+              <td><span class="ai-chip">IA</span></td>
+              <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
             </tr>
             <tr>
               <td><input type="checkbox"></td>
@@ -66,7 +77,9 @@
               <td class="num">-5 000,00</td>
               <td><code class="account">58</code> virement interne</td>
               <td>—</td>
-              <td><span class="badge neutral">Auto-r rapproché</span></td>
+              <td><span class="badge neutral">Auto-rapproché</span></td>
+              <td><span class="ai-chip">IA</span></td>
+              <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
             </tr>
             <tr>
               <td><input type="checkbox"></td>
@@ -74,9 +87,12 @@
               <td class="num">-89,99</td>
               <td><em>à affecter…</em></td>
               <td>—</td>
-              <td><span class="badge warn">Aucune pièce</span></td>
+              <td><span class="badge warn">Aucune pièce</span> <a class="btn btn-secondary small" href="#">+ Joindre une pièce</a></td>
+              <td><span class="ai-chip">IA</span></td>
+              <td><a class="btn btn-ghost small" href="#">Créer</a></td>
             </tr>
           </table>
+          <p class="small muted">Chaque ligne reste éditable : compte, auxiliaire, ventilation TVA, pièce jointe (dépôt possible quand aucune pièce n'est rattachée) — AFF-08.</p>
         </div>
 
         <div class="card">
@@ -85,9 +101,9 @@
         </div>
       </div>
 
-      <!-- Colonne droite : assistant IA -->
+      <!-- Colonne droite : panneau IA déclenché par la puce -->
       <div class="ai-panel">
-        <div class="ai-head"><span class="dot"></span> Assistant de saisie — IA + guide interne</div>
+        <div class="ai-head"><span class="dot"></span> Pré-remplissage IA — déclenché par la puce</div>
         <p class="small">Analyse du libellé : <em>« PRLV SEPA — OPERATEUR TELECOM »</em></p>
         <div class="suggestion">
           <strong>Proposition 1</strong> — <code class="account">6155</code> Fournitures d'entretien<br>
@@ -96,10 +112,10 @@
         </div>
         <div class="suggestion">
           <strong>Proposition 2</strong> — <code class="account">6511</code> Redevances informatiques
-          <div class="rule">Alternative fréquente : 78 % des telecoms de la société sont imputées en 6511 (historique).</div>
+          <div class="rule">Alternative fréquente : 78 % des telecoms de la société sont imputés en 6511 (historique).</div>
         </div>
-        <p class="small muted">L'assistant s'appuie sur le <strong>guide de comptabilité interne de la société</strong> et l'historique des affectations. Validation manuelle requise (AFF-02/AFF-03).</p>
-        <a class="btn btn-primary small" href="#">Appliquer la proposition 1</a>
+        <p class="ai-note">L'IA propose, n'impose pas : aucune écriture n'est générée sans action de l'utilisateur (AFF-02/AFF-03).</p>
+        <a class="btn btn-primary small" href="#">Appliquer la proposition 1</a> <a class="btn btn-ghost small" href="#">Ignorer</a>
       </div>
     </div>
 
