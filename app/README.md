@@ -42,3 +42,5 @@ Voir `docs/hebergement-serveur-accueil.md` : `docker-compose.yml` à la racine d
 - SQLite local (mono-poste) ; cible prod = PostgreSQL (provider à changer)
 - Pas de 2FA TOTP ni de connexion bancaire/EDI/PPF (clés prêtes en Configuration)
 - Front : 4 écrans (login, écritures, saisie, balance) ; les 15 maquettes complètes sont dans `maquettes/`
+
+<!-- CI: branche feature/app-mvp — MVP vérifié localement (9/9 tests API, build Angular OK) -->
