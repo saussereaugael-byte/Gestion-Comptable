@@ -162,6 +162,18 @@ model AuditLog {
   empreintePrecedente String?
 }
 
+model ModeleOD {
+  id           Int      @id @default(autoincrement())
+  societeId    Int
+  nom          String
+  frequence    String   @default("MENSUELLE") // MENSUELLE | TRIMESTRIELLE | SEMESTRIELLE | ANNUELLE
+  prochaineDate String  // JJ/MM/AAAA de la prochaine génération
+  journalCode  String   @default("OD")
+  lignes       String   // JSON de LigneInput[] (modèle modifiable avant validation — OD-02)
+  actif        Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
 model FluxBancaire {
   id            Int      @id @default(autoincrement())
   societeId     Int
