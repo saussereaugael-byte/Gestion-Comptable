@@ -1,0 +1,17 @@
+# Déploiement local derrière le portail « accueil » (voir docs/hebergement-serveur-accueil.md)
+# Tout est exposé en 127.0.0.1 uniquement ; l'accès passe par le proxy /app/<id>/ du portail (filtré VPN).
+services:
+  api:
+    build: ./api
+    restart: unless-stopped
+    env_file: ./api/.env
+    environment:
+      DATABASE_URL: "file:/data/dev.db"
+      PORT: "5060"
+    volumes:
+      - compta_data:/data
+    ports:
+      - "127.0.0.1:5060:5060"
+
+volumes:
+  compta_data:

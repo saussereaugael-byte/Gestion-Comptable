@@ -1,0 +1,15 @@
+import { Routes } from "@angular/router";
+import { authGuard } from "./auth.guard";
+import { LoginComponent } from "./login/login.component";
+import { EcrituresComponent } from "./ecritures/ecritures.component";
+import { EcritureFormComponent } from "./ecriture-form/ecriture-form.component";
+import { BalanceComponent } from "./balance/balance.component";
+
+export const routes: Routes = [
+  { path: "login", component: LoginComponent },
+  { path: "ecritures", component: EcrituresComponent, canActivate: [authGuard] },
+  { path: "ecritures/nouvelle", component: EcritureFormComponent, canActivate: [authGuard] },
+  { path: "balance", component: BalanceComponent, canActivate: [authGuard] },
+  { path: "", redirectTo: "/ecritures", pathMatch: "full" },
+  { path: "**", redirectTo: "/ecritures" },
+];

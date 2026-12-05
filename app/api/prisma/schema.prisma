@@ -1,0 +1,155 @@
+// Schéma Prisma — cible production : PostgreSQL (provider à switching dans datasource).
+// MVP local : sqlite pour la démo.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Societe {
+  id                   Int       @id @default(autoincrement())
+  denomination         String
+  siren                String
+  formeJuridique       String    @default("SCI")
+  regimeFiscal         String    @default("IS") // IS | IR
+  regimeTva            String    @default("REEL_NORMAL") // REEL_NORMAL | REEL_SIMPLIFIE | FRANCHISE | NON_ASSUJETTI
+  typeSociete          String    @default("NUMERIQUE") // NUMERIQUE | SCI
+  seuilImmobilisation  Float     @default(500)
+  dateOuvertureExercice String   // JJ/MM/AAAA de l'exercice en cours
+  guideInterne         String?   // guide de comptabilité interne (markdown)
+  utilisateurs         Utilisateur[]
+  exercices            Exercice[]
+  journaux             Journal[]
+  regles               RegleAffectation[]
+  clesApi              CleApi[]
+  createdAt            DateTime  @default(now())
+}
+
+model Utilisateur {
+  id            Int      @id @default(autoincrement())
+  email         String   @unique
+  passwordHash  String   // Argon2id
+  totpSecret    String?  // 2FA TOTP (optionnel au MVP)
+  role          String   @default("SAISIE") // SAISIE | VALIDATION | CLOTURE
+  societeId     Int
+  societe       Societe  @relation(fields: [societeId], references: [id])
+  auditLogs     AuditLog[]
+  createdAt     DateTime @default(now())
+}
+
+model Exercice {
+  id            Int      @id @default(autoincrement())
+  societeId     Int
+  societe       Societe  @relation(fields: [societeId], references: [id])
+  annee         Int
+  dateOuverture String
+  dateCloture   String?
+  verrouille    Boolean  @default(false)
+  planVersion   String   @default("2026") // version du PCG selon date d'ouverture
+  comptes       Compte[]
+  ecritures     Ecriture[]
+  createdAt     DateTime @default(now())
+
+  @@unique([societeId, annee])
+}
+
+model Compte {
+  id          Int      @id @default(autoincrement())
+  exerciceId  Int
+  exercice    Exercice @relation(fields: [exerciceId], references: [id])
+  code        String
+  libelle     String
+  classe      Int
+  sensUsuel   String   @default("mixte") // debit | credit | mixte
+  lignes      LigneEcriture[]
+
+  @@unique([exerciceId, code])
+}
+
+model Journal {
+  id        Int      @id @default(autoincrement())
+  societeId Int
+  societe   Societe  @relation(fields: [societeId], references: [id])
+  code      String   // BQ, CA, AC, VE, OD
+  libelle   String
+  ecritures Ecriture[]
+
+  @@unique([societeId, code])
+}
+
+model Ecriture {
+  id         Int      @id @default(autoincrement())
+  exerciceId Int
+  exercice   Exercice @relation(fields: [exerciceId], references: [id])
+  journalId  Int
+  journal    Journal  @relation(fields: [journalId], references: [id])
+  numero     String
+  date       String   // JJ/MM/AAAA
+  libelle    String
+  origine    String   @default("MANUELLE") // MANUELLE | REGLE | BANQUE | OD | EDI
+  statut     String   @default("BROUILLARD") // BROUILLARD | VALIDEE | ANNULEE
+  empreinte  String?  // hash chaîné (piste d'audit)
+  lignes     LigneEcriture[]
+  pieces     Piece[]
+  createdAt  DateTime @default(now())
+
+  @@unique([exerciceId, numero])
+}
+
+model LigneEcriture {
+  id          Int      @id @default(autoincrement())
+  ecritureId  Int
+  ecriture    Ecriture @relation(fields: [ecritureId], references: [id])
+  compteId    Int
+  compte      Compte   @relation(fields: [compteId], references: [id])
+  auxiliaire   String?
+  libelle     String
+  debit       Float    @default(0)
+  credit      Float    @default(0)
+  analytique  String?
+}
+
+model Piece {
+  id          Int      @id @default(autoincrement())
+  ecritureId  Int
+  ecriture    Ecriture @relation(fields: [ecritureId], references: [id])
+  nom         String
+  type        String
+  empreinte   String   // anti-doublon
+  stockage    String   @default("LOCAL")
+  createdAt   DateTime @default(now())
+}
+
+model RegleAffectation {
+  id         Int     @id @default(autoincrement())
+  societeId  Int
+  societe    Societe @relation(fields: [societeId], references: [id])
+  nom        String
+  critere    String  // libelle_contient | montant | tiers | frequence
+  valeur     String
+  compteCode String
+  actif      Boolean @default(true)
+}
+
+model CleApi {
+  id           Int      @id @default(autoincrement())
+  societeId    Int
+  societe      Societe  @relation(fields: [societeId], references: [id])
+  service      String   // IA | BANQUE | FACTURATION | EDI
+  valeurChiffree String // chiffrée au repos (MVP : base64 ; prod : AES-256 via env)
+  dateExpiration String?
+  createdAt    DateTime @default(now())
+}
+
+model AuditLog {
+  id                 Int      @id @default(autoincrement())
+  date               DateTime @default(now())
+  utilisateurId      Int?
+  utilisateur        Utilisateur? @relation(fields: [utilisateurId], references: [id])
+  action             String
+  entite             String
+  empreintePrecedente String?
+}

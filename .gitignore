@@ -1,0 +1,7 @@
+node_modules/
+dist/
+app/api/prisma/dev.db
+app/api/prisma/dev.db-journal
+app/api/.env
+app/web/.angular/
+*.log

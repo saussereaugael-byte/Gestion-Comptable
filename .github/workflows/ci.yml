@@ -19,3 +19,47 @@ jobs:
           globs: |
             **/*.md
             !.git/**/*
+            !**/node_modules/**/*
+
+  api-tests:
+    name: Tests API (Node/Prisma)
+    runs-on: ubuntu-latest
+    defaults:
+      working-directory: app/api
+    steps:
+      - name: Checkout du dépôt
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/api/package-lock.json
+      - name: Install dépendances
+        run: npm ci --no-audit --no-fund
+      - name: Prisma generate + base + seed
+        run: |
+          npx prisma generate
+          npx prisma db push --skip-generate
+          npm run prisma:seed
+      - name: Tests (vitest)
+        run: npm test
+
+  web-build:
+    name: Build front Angular
+    runs-on: ubuntu-latest
+    defaults:
+      working-directory: app/web
+    steps:
+      - name: Checkout du dépôt
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/web/package-lock.json
+      - name: Install dépendances
+        run: npm ci --no-audit --no-fund
+      - name: Build production
+        run: npx ng build --configuration production

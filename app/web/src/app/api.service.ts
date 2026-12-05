@@ -1,0 +1,47 @@
+import { Injectable } from "@angular/core";
+import { HttpClient, HttpHeaders } from "@angular/common/http";
+import { Observable, tap } from "rxjs";
+
+@Injectable({ providedIn: "root" })
+export class ApiService {
+  private base = "/api/v1";
+  private token: string | null = localStorage.getItem("compta_token");
+
+  constructor(private http: HttpClient) {}
+
+  get isLoggedIn(): boolean {
+    return !!this.token;
+  }
+
+  private headers(): HttpHeaders {
+    return new HttpHeaders({ Authorization: `Bearer ${this.token}` });
+  }
+
+  login(email: string, password: string): Observable<any> {
+    return this.http
+      .post(`${this.base}/auth/login`, { email, password })
+      .pipe(tap((r: any) => {
+        this.token = r.token;
+        localStorage.setItem("compta_token", r.token);
+      }));
+  }
+
+  logout(): void {
+    this.token = null;
+    localStorage.removeItem("compta_token");
+  }
+
+  moi() { return this.http.get(`${this.base}/moi`, { headers: this.headers() }); }
+  exercices() { return this.http.get(`${this.base}/exercices`, { headers: this.headers() }); }
+  journaux() { return this.http.get(`${this.base}/journaux`, { headers: this.headers() }); }
+  comptes(exerciceId: number) { return this.http.get(`${this.base}/comptes?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  ecritures(exerciceId: number, statut?: string) {
+    return this.http.get(`${this.base}/ecritures?exerciceId=${exerciceId}${statut ? `&statut=${statut}` : ""}`, { headers: this.headers() });
+  }
+  creerEcriture(body: any) { return this.http.post(`${this.base}/ecritures`, body, { headers: this.headers() }); }
+  validerEcriture(id: number) { return this.http.post(`${this.base}/ecritures/${id}/valider`, {}, { headers: this.headers() }); }
+  balance(exerciceId: number) { return this.http.get(`${this.base}/etats/balance?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  grandLivre(exerciceId: number) { return this.http.get(`${this.base}/etats/grand-livre?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  cles() { return this.http.get(`${this.base}/configuration/cles`, { headers: this.headers() }); }
+  setCle(service: string, valeur: string) { return this.http.put(`${this.base}/configuration/cles/${service}`, { valeur }, { headers: this.headers() }); }
+}
