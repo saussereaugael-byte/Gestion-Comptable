@@ -8,6 +8,7 @@ import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, E
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
 import { suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion } from "./services/affectation.service";
+import { importerCsvBancaire } from "./services/csv-bancaire.service";
 import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
   metaPiece, cheminAbsolu, ErreurDoublon,
@@ -198,6 +199,25 @@ app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) =>
   }
   res.status(201).json({ importes: crees.length });
 });
+
+// Mode dégradé (CDC §2.5 / SFD BAN) : import d'un export bancaire annuel CSV
+app.post(
+  "/api/v1/flux/import-csv",
+  authMiddleware,
+  express.text({ type: ["text/csv", "text/plain", "application/octet-stream"], limit: "10mb" }),
+  async (req: AuthRequest, res) => {
+    const contenu = typeof req.body === "string" ? req.body : req.body?.contenu;
+    if (!contenu || typeof contenu !== "string") {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "contenu CSV requis (texte brut ou JSON { contenu })" });
+    }
+    try {
+      const resultat = await importerCsvBancaire(req.user!.societeId, contenu);
+      res.status(resultat.importes > 0 ? 201 : 200).json(resultat);
+    } catch (err) {
+      res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+    }
+  }
+);
 
 app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   try {
