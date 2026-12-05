@@ -27,8 +27,7 @@
       <div>
         <a class="btn btn-secondary small" href="#">Filtres</a>
         <a class="btn btn-secondary small" href="#">Lettrage</a>
-        <span class="ai-chip">IA · lignes du même crédit</span>
-        <span class="ai-chip">IA · lignes du même fournisseur</span>
+        <button type="button" class="ai-chip" aria-label="Afficher les lignes du même fournisseur, créancier ou client">IA — Même fournisseur, créancier ou client</button>
         <a class="btn btn-primary small" href="#">Suggérer l'affectation (4)</a>
         <a class="btn btn-primary small" href="#">Valider la sélection (4)</a>
       </div>
@@ -36,18 +35,18 @@
 
     <div class="callout note">
       <span class="t">Puce IA (AFF-03/AFF-08/AFF-09)</span>
-      L'IA <strong>ne pré-remplit jamais automatiquement</strong> : elle est déclenchée ligne par ligne via la puce <button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button>, ou sur une sélection via les puces « lignes du même crédit / même fournisseur » et le bouton « Suggérer l'affectation ». L'utilisateur garde toute latitude pour corriger, modifier ou créer l'affectation, et peut déposer une pièce jointe sur chaque écriture quand elle n'est pas déjà présente.
+      L'IA <strong>ne pré-remplit jamais automatiquement</strong> : elle est déclenchée ligne par ligne via la puce <button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button>, ou sur une sélection via le bouton « IA — Même fournisseur, créancier ou client » (affiche toutes les lignes du même client, créancier ou fournisseur) et le bouton « Suggérer l'affectation ». L'utilisateur garde toute latitude pour corriger, modifier ou créer l'affectation, et peut déposer un ou plusieurs justificatifs sur chaque écriture.
     </div>
 
     <div class="grid cols-2">
       <div class="card">
-        <h2>Document de référence — encart glisser-déposer (AFF-11)</h2>
-        <div class="dropzone"><strong>Glissez-déposez le tableau d'amortissement du prêt</strong> (PDF ou photo)<br>ou <a href="#">parcourez vos fichiers</a> — utilisé par « Suggérer l'affectation » pour ventiler principal / intérêts</div>
-        <p class="small muted">Document déposé : <span class="tag">tableau-amortissement-pret-2026.pdf</span> <span class="badge ok">OCR ok — échéances 2026 détectées</span></p>
+        <h2>Justificatif(s) (AFF-11)</h2>
+        <div class="dropzone"><strong>Glissez-déposez un ou plusieurs justificatifs</strong> (PDF ou images)<br>ou <a href="#">parcourez vos fichiers</a> — lus par l'IA lors de « Suggérer l'affectation » pour proposer les affectations aux écritures idoines</div>
+        <p class="small muted">Documents déposés : <span class="tag">tableau-amortissement-pret-2026.pdf</span> <span class="tag">echeancier-assurance-2026.jpg</span> <span class="tag">releve-fournisseur.pdf</span> <span class="badge ok">3 documents · lecture IA : 12 échéances + lignes fournisseur détectées</span></p>
       </div>
       <div class="card">
         <h2>Suggestion IA sur la sélection — ventilation par échéance (AFF-10/AFF-12, UC-RAP-01)</h2>
-        <p class="small">12 lignes « CRÉDIT PROJET X » sélectionnées (année 2026) — document : tableau d'amortissement 2026 (PDF lu par l'IA). <strong>Chaque mois a sa ventilation propre</strong> : les intérêts diminuent, le principal augmente.</p>
+        <p class="small">12 lignes « CRÉDIT PROJET X » sélectionnées (année 2026) — lecture IA d'un ou N justificatifs déposés (PDF/images). <strong>Chaque mois a sa ventilation propre</strong> : les intérêts diminuent, le principal augmente.</p>
         <div class="suggestion" role="status">
           <table>
             <caption class="sr-only">Ventilation proposée mois par mois (principal / intérêts)</caption>
@@ -150,7 +149,7 @@
           <td><a class="btn btn-ghost small" href="#">Créer</a></td>
         </tr>
       </table>
-      <p class="small muted">Chaque ligne reste éditable : compte, auxiliaire, ventilation TVA, pièce jointe — AFF-08. Les puces « IA · lignes du même crédit / même fournisseur » sélectionnent automatiquement toutes les lignes concernées (AFF-09, UC-RAP-01/02).</p>
+      <p class="small muted">Chaque ligne reste éditable : compte, auxiliaire, ventilation TVA, justificatifs — AFF-08. Le bouton « IA — Même fournisseur, créancier ou client » affiche automatiquement toutes les lignes du même client, créancier ou fournisseur (AFF-09, UC-RAP-01/02).</p>
     </div>
 
     <div class="card">
