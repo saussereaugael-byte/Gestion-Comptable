@@ -27,6 +27,8 @@ jobs:
     defaults:
       run:
         working-directory: app/api
+    env:
+      DATABASE_URL: file:./dev.db
     steps:
       - name: Checkout du dépôt
         uses: actions/checkout@v4
