@@ -1,0 +1,181 @@
+# Cahier des charges — Application comptable TPE/PME (vision expert-comptable)
+
+## 1. Présentation du projet
+
+### 1.1 Objet
+
+Développer une application comptable SaaS destinée aux TPE/PME françaises, conçue selon une **vision expert-comptable** : l'utilisateur maîtrise la technique comptable (affectation des comptes, OD, états financiers) et pilote la conformité fiscale de bout en bout.
+
+### 1.2 Cibles utilisateurs
+
+- **Utilisateur principal** : dirigeant ou comptable interne de TPE/PME ayant des compétences comptables
+- **Utilisateur secondaire** : expert-comptable externe collaborant sur les dossiers
+- **Autres profils** : collaborateurs avec droits restreints (saisie, lecture)
+
+### 1.3 Périmètre général
+
+Tenue comptable complète, connexions bancaires avec récupération automatique des justificatifs, facturation électronique (plateforme de l'État), télétransmission EDI des formulaires fiscaux annuels, gestion TVA activable/désactivable par société.
+
+---
+
+## 2. Exigences fonctionnelles
+
+### 2.1 Socle comptable
+
+- Plan comptable PCG modifiable, comptes auxiliaires clients/fournisseurs
+- Journaux : banque, caisse, achats, ventes, OD
+- États comptables : balance, grand livre, journaux, brouillard
+- Piste d'audit : origine de chaque écriture tracée (saisie manuelle, règle automatique, flux bancaire, OD, EDI), horodatage, empreinte
+- Droits et rôles : saisie / validation / clôture
+
+### 2.2 Affectation comptable des écritures bancaires
+
+**Priorité 1**
+
+- Vue saisie expert : liste des flux bancaires importés, affectation compte par compte, auxiliaire tiers, ventilation TVA
+- Règles d'affectation automatique : par libellé, montant, tiers, fréquence, avec validation manuelle possible
+- Aide à la saisie : analyse sémantique (IA) du libellé, historique des affectations similaires
+- Zone brouillon / en attente avant validation, filtres, lettrage banque
+- Saisie rapide : favoris de comptes, comptes fréquents, raccourcis clavier, contrepartie automatique (512)
+- Rattachement d'une pièce justificative directement sur la ligne bancaire
+
+### 2.3 Opérations diverses (OD)
+
+**Priorité 1**
+
+- Saisie d'OD libre : journal OD, multi-lignes, équilibrage débit/crédit contrôlé
+- OD récurrentes : modèles (abonnements, salaires, amortissements), génération périodique
+- OD de régularisation : charges et produits constatés d'avance, FNP/FEC, régularisation TVA
+- Écriture validée non modifiable ; annulation uniquement par OD inverse (traçabilité)
+- Affectation analytique éventuelle par ligne
+
+### 2.4 Historique des états financiers
+
+**Priorité 1**
+
+- Archivage des exercices clôturés : bilan, compte de résultat, balance, grand livre consultables à tout moment
+- Comparaison pluriannuelle : N / N-1 / N-2, évolution des postes et des soldes intermédiaires de gestion (SIG)
+- Report à nouveau et à-nouveaux automatiques à la clôture
+- Verrouillage d'exercice avec dérogation tracée
+- Export par exercice : FEC, PDF, tableur
+
+### 2.5 Connexion bancaire et récupération des justificatifs
+
+**Priorité 1**
+
+#### Connexion des comptes
+
+- Agrégation bancaire sécurisée (type Powens/Bridge, open banking PSD2), banques françaises et européennes
+- Authentification forte (SCA) : consentement, renouvellement tous les 90 jours, rappels avant expiration
+- Multi-comptes et multi-banques par société, rafraîchissement automatique quotidien
+- Historique à l'import : jusqu'à 90 jours (PSD2), plus profond via flux PFP selon la banque
+- Gestion des doublons et mises à jour de statut
+
+#### Récupération automatique des pièces justificatives
+
+- Rapatriement automatique des justificatifs déposés sur l'espace client de la banque : avis d'opération, SWIFT/virements internationaux, avis de prélèvement, talons de chèques, RIB, contrats de crédit
+- Rattachement automatique de chaque pièce à l'écriture bancaire correspondante (référence, date, montant)
+- Bac de classement des pièces entrantes, avec rattachement manuel assisté et indexation OCR (montant, tiers, date)
+- Rapprochement à trois temps : flux bancaire + pièce justificative + écriture comptable, alerte en cas d'écart
+- Virements internes : rattachement automatique entre comptes de la même société
+- Mode dégradé : si la banque ne propose pas l'API de justificatifs, dépôt manuel (glisser-déposer, photo mobile) avec détection de doublon par empreinte
+- Conservation des pièces avec l'exercice clôturé (10 ans), origine tracée
+
+### 2.6 Facturation électronique (plateforme de l'État)
+
+**Priorité 2**
+
+- Connexion au portail public de facturation (PPF/PDP), adaptable à l'évolution du calendrier de la réforme
+- Émission : génération des factures au format attendu, dépôt, suivi du cycle de vie (déposée, rejetée, lue, acceptée)
+- Réception : import direct des factures fournisseurs électroniques dans le flux d'affectation
+- Tableau de conformité : statut d'envoi par facture, relances sur rejets
+- Contrôles avant émission : SIREN/SIRET, TVA, mentions obligatoires
+- Lien avec le volet TVA : cohérence automatique avec le régime de la société
+
+### 2.7 Fiscalité TVA activable / désactivable
+
+**Priorité 2**
+
+- Paramètre société : assujetti / non assujetti / franchise en base
+- Mode TVA désactivé : pas de ventilation TVA demandée à la saisie, factures sans TVA avec mention appropriée (ex. « TVA non applicable, art. 293 B du CGI » pour la franchise), pas de déclarations générées
+- Réactivation : bascule possible (franchise dépassée, option) avec prise d'effet à la date choisie
+- Déclarations : CA3 / CA12 selon régime réel simplifié ou normal
+- Cas particuliers : TVA partiellement déductible, autoliquidation, acomptes
+
+### 2.8 Télétransmission EDI des formulaires fiscaux annuels
+
+**Priorité 2**
+
+#### Formulaires transmis
+
+- Liasse fiscale : 2050 à 2059 (réel normal) ou 2033 (réel simplifié)
+- Déclaration de résultats : 2065 (IS) ou 2035 (BNC), 2042 (IR)
+- Annexes fiscales : 2058-A à 2058-G
+- Acomptes et rectificatives : 2065-ASR, dépôt de corrections a posteriori
+- Structures à fiscalité propre : 2072 le cas échéant
+
+#### Fonctionnalités
+
+- Génération automatique depuis la comptabilité de l'exercice archivé (pas de ressaisie)
+- Contrôles de cohérence avant émission : total bilan, résultat, réintégrations/déductions
+- Contrôles de conformité EDI : zones obligatoires, formats de valeurs, nomenclature de l'administration
+- Passerelle EDI vers impots.gouv (espace professionnel ou partenaire EDI agréé)
+- Télédéclaration + télépaiement : datation, accusé de réception, suivi du statut (déposée, acceptée, rejetée)
+- Archivage des dépôts avec accusés de réception conservés
+- Mode dégradé : export EDI standard et/ou PDF téléversable manuellement
+- Calendrier fiscal : rappels automatiques (déclaration de résultats dans les 3 mois de la clôture, TVA selon régime)
+- Circuit de validation expert-comptable de la liasse avant envoi
+- Cohérence avec le mode TVA désactivé : pas de génération des formulaires TVA
+
+### 2.9 Fonctionnalités transverses conservées
+
+- Facturation clients (devis, factures, relances, avoirs) et factures fournisseurs avec OCR
+- Espace expert-comptable : collaboration, partage des pièces, validation à distance
+- Multi-sociétés, multi-exercices
+- Notes de frais
+- Tableaux de bord : trésorerie, créances en retard, dettes, CA
+
+---
+
+## 3. Exigences non fonctionnelles
+
+| Exigence | Détail |
+| --- | --- |
+| Conformité FEC | Export FEC conforme, piste d'audit fiable (NF Z 42-020 / NF 20306) |
+| Conservation | Pièces et écritures conservées 10 ans |
+| Sécurité | Chiffrement, hébergement UE, authentification forte |
+| RGPD | Conformité complète, gestion des consentements |
+| Facturation électronique | Anticipation du calendrier de la réforme (bascule PDP/PPF) |
+| Disponibilité | SaaS web + mobile, sauvegarde automatique |
+| Traçabilité | Toute écriture validée non modifiable, correction par OD inverse |
+
+---
+
+## 4. Priorisation
+
+| Priorité | Modules | Justification |
+| --- | --- | --- |
+| P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs | Cœur du métier expert-comptable, utilisé quotidiennement |
+| P2 | Facturation électronique État, TVA activable/désactivable, EDI fiscal annuel | Conformité réglementaire, différenciation forte |
+| P3 | Modules complémentaires (notes de frais, tableaux de bord avancés, espace collaboratif étendu) | Montée en gamme |
+
+---
+
+## 5. Points d'attention et risques
+
+- **Disponibilité des API bancaires** : toutes les banques ne proposent pas la récupération des justificatifs ; prévoir systématiquement le mode dégradé (dépôt manuel avec détection de doublon)
+- **Calendrier de la facturation électronique** : la plateforme de l'État évolue (PDP/PPF) ; l'architecture doit être découplée via une couche d'adaptation
+- **Renouvellement SCA 90 jours** : prévoir des rappels et une reconnexion simplifiée pour ne pas rompre le flux
+- **Cohérence TVA** : le paramétrage société (TVA activée ou non) doit se propager de bout en bout (saisie, factures, EDI) sans ressaisie
+
+---
+
+## 6. Annexe : user stories clés
+
+1. En tant qu'utilisateur expert, je veux affecter comptablement une écriture bancaire importée, avec sa pièce justificative bancaire déjà rattachée, en moins de 30 secondes.
+2. En tant qu'utilisateur expert, je veux saisir une OD récurrente (ex. salaires) générée automatiquement chaque mois et modifiable avant validation.
+3. En tant qu'utilisateur expert, je veux consulter le bilan et le compte de résultat des 3 derniers exercices clôturés et comparer les postes N / N-1.
+4. En tant qu'utilisateur expert, je veux émettre une facture au format électronique via la plateforme de l'État et suivre son statut jusqu'à acceptation.
+5. En tant qu'utilisateur expert, je veux désactiver la TVA pour une société en franchise en base et que la saisie, les factures et les déclarations s'adaptent automatiquement.
+6. En tant qu'utilisateur expert, je veux générer et transmettre la liasse fiscale annuelle par EDI depuis l'exercice clôturé, avec accusé de réception archivé.
+7. En tant qu'utilisateur expert, je veux connecter le compte bancaire professionnel de la société et récupérer automatiquement les justificatifs déposés sur l'espace bancaire.
