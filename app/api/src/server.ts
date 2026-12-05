@@ -6,6 +6,7 @@ import { PrismaClient } from "@prisma/client";
 import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
+import { chiffrer } from "./chiffrement";
 import { suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion } from "./services/affectation.service";
 
 const prisma = new PrismaClient();
@@ -146,7 +147,7 @@ app.get("/api/v1/exports/fec", authMiddleware, async (req: AuthRequest, res) => 
   res.send(fec);
 });
 
-// ---------- Configuration (clés API chiffrées au repos — MVP : encodage, prod : AES-256) ----------
+// ---------- Configuration (clés API chiffrées au repos AES-256-GCM — CFG-06) ----------
 app.get("/api/v1/configuration/cles", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
   const cles = await prisma.cleApi.findMany({ where: { societeId: req.user!.societeId } });
   // jamais de valeur en clair
@@ -157,7 +158,7 @@ app.put("/api/v1/configuration/cles/:service", authMiddleware, requireRole("CLOT
   const { service } = req.params;
   const { valeur, dateExpiration } = req.body ?? {};
   if (!valeur) return res.status(400).json({ code: "BAD_REQUEST", message: "valeur requise" });
-  const chiffre = Buffer.from(valeur, "utf8").toString("base64"); // MVP ; prod : chiffrement AES-256 via env
+  const chiffre = chiffrer(valeur); // AES-256-GCM (ECART-CFG corrigé)
   const existing = await prisma.cleApi.findFirst({ where: { societeId: req.user!.societeId, service } });
   const cle = existing
     ? await prisma.cleApi.update({ where: { id: existing.id }, data: { valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } })

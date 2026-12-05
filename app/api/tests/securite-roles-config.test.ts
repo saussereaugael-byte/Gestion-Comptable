@@ -3,6 +3,7 @@ import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { dechiffrer } from "../src/chiffrement";
 
 const prisma = new PrismaClient();
 
@@ -115,6 +116,14 @@ describe("CFG-01…06 — Configuration des clés API", () => {
     await request(app).put("/api/v1/configuration/cles/TEST").set("Authorization", `Bearer ${token}`).send({ valeur: "cle-ne-doit-pas-apparaître" });
     const logs = await prisma.auditLog.findMany();
     expect(JSON.stringify(logs)).not.toContain("cle-ne-doit-pas-apparaître");
+  });
+
+  it("stocke la clé chiffrée AES-256-GCM au repos, jamais en base64 (ECART-CFG)", async () => {
+    await request(app).put("/api/v1/configuration/cles/TEST").set("Authorization", `Bearer ${token}`).send({ valeur: "cle-secrete-test" });
+    const raw = await prisma.cleApi.findFirstOrThrow({ where: { service: "TEST" } });
+    expect(raw.valeurChiffree.startsWith("v1:")).toBe(true); // format AES-256-GCM
+    expect(raw.valeurChiffree).not.toBe(Buffer.from("cle-secrete-test", "utf8").toString("base64")); // plus de base64
+    expect(dechiffrer(raw.valeurChiffree)).toBe("cle-secrete-test"); // round-trip OK
   });
 });
 

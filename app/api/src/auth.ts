@@ -1,7 +1,19 @@
+import crypto from "crypto";
 import jwt from "jsonwebtoken";
 import { Request, Response, NextFunction } from "express";
 
-const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
+// ECART-CFG : aucun secret en dur. Production : JWT_SECRET obligatoire.
+// Dev/test : secret éphémère généré au boot (les tokens ne survivent pas au redémarrage).
+const JWT_SECRET =
+  process.env.JWT_SECRET ??
+  (process.env.NODE_ENV === "production"
+    ? (() => {
+        throw new Error("JWT_SECRET obligatoire en production");
+      })()
+    : crypto.randomBytes(32).toString("hex"));
+if (!process.env.JWT_SECRET && process.env.NODE_ENV !== "production") {
+  console.warn("[auth] JWT_SECRET non défini : secret éphémère généré pour cette session (dev uniquement)");
+}
 
 export interface AuthRequest extends Request {
   user?: { id: number; email: string; role: string; societeId: number };

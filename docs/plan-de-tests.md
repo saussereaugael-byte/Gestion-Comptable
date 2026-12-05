@@ -97,7 +97,7 @@
 | ECART-SOC-06 | ~~Pas de contrôle anti auto-validation~~ **CORRIGÉ** : champ `createdBy` + refus 422 si validateur == créateur (SOC-06). Test réactivé ; tests existants utilisent un second validateur. | — |
 | ECART-OD-04 | ~~Statut ANNULEE seul~~ **CORRIGÉ** : annulation génère une OD inverse traçable (journal OD, lignes inversées, libellé « Annulation OD inverse de <numéro> »). Test réactivé. | — |
 | ECART-NUM | Numérotation par exercice global (préfixe journal), pas de séquence **par journal**. | — |
-| ECART-CFG | CDC/SFD exigent un **chiffrement au repos** des clés API ; le MVP stocke en base64 (documenté, à remplacer par AES-256 en prod). JWT_SECRET par défaut en dur dans `auth.ts`. | — |
+| ECART-CFG | ~~Base64 + JWT_SECRET en dur~~ **CORRIGÉ** : clés API chiffrées AES-256-GCM (`v1:iv:tag:ct`, clé via `CLE_CHIFFREMENT_HEX` ou dérivée de `JWT_SECRET`) ; `JWT_SECRET` obligatoire en production, éphémère en dev. Test ajouté. | — |
 
 ## 4. Exécution
 
