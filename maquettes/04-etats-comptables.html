@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
 <div class="app">
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Général</div>
       <a href="01-tableau-de-bord.html">Tableau de bord</a>
@@ -16,7 +17,8 @@
     </div>
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
   </nav>
-  <main class="main">
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
       <div><h1>États comptables</h1><div class="subtitle">Exercice 2026 · période : 01/01 → 05/12/2026</div></div>
       <div><a class="btn btn-secondary small" href="#">Exporter FEC</a><a class="btn btn-secondary small" href="#">Exporter PDF</a><a class="btn btn-secondary small" href="#">Exporter tableur</a></div>
@@ -33,7 +35,7 @@
     <div class="card">
       <h2>Balance générale (extrait)</h2>
       <table>
-        <tr><th>Compte</th><th>Libellé</th><th class="num">Débit</th><th class="num">Crédit</th><th class="num">Solde</th><th>Sens</th></tr>
+        <tr><th scope="col">Compte</th><th scope="col">Libellé</th><th class="num" scope="col">Débit</th><th class="num" scope="col">Crédit</th><th class="num" scope="col">Solde</th><th scope="col">Sens</th></tr>
         <tr><td><code class="account">261</code></td><td>Titres de participation</td><td class="num">105 000,00</td><td class="num">—</td><td class="num">105 000,00</td><td><span class="badge info">Débiteur</span></td></tr>
         <tr><td><code class="account">411</code></td><td>Clients</td><td class="num">3 600,00</td><td class="num">—</td><td class="num">3 600,00</td><td><span class="badge info">Débiteur</span></td></tr>
         <tr><td><code class="account">44566</code></td><td>TVA sur ABS</td><td class="num">1 842,30</td><td class="num">—</td><td class="num">1 842,30</td><td><span class="badge info">Débiteur</span></td></tr>
@@ -48,7 +50,7 @@
       <div class="card">
         <h2>Piste d'audit (SOC-04)</h2>
         <table>
-          <tr><th>Écriture</th><th>Origine</th><th>Horodatage</th><th>Empreinte</th></tr>
+          <tr><th scope="col">Écriture</th><th scope="col">Origine</th><th scope="col">Horodatage</th><th scope="col">Empreinte</th></tr>
           <tr><td>OD-2026-0142</td><td><span class="badge info">Saisie manuelle</span></td><td>05/12/2026 11:32</td><td><code class="account">a3f9…c21e</code></td></tr>
           <tr><td>BNQ-2026-1187</td><td><span class="badge ok">Flux bancaire</span></td><td>05/12/2026 06:01</td><td><code class="account">77bd…90aa</code></td></tr>
           <tr><td>BNQ-2026-1188</td><td><span class="badge neutral">Règle auto</span></td><td>05/12/2026 06:01</td><td><code class="account">01ce…f4b7</code></td></tr>
