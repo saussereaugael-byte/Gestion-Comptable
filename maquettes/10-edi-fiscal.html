@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
 <div class="app">
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Conformité</div>
       <a href="10-edi-fiscal.html" class="active">EDI fiscal</a>
@@ -15,7 +16,8 @@
     </div>
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
   </nav>
-  <main class="main">
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
       <div><h1>Télétransmission EDI — formulaires fiscaux annuels</h1><div class="subtitle">Génération depuis l'exercice clôturé, aucune ressaisie (EDI-02) · passerelle configurée via l'espace Configuration</div></div>
       <a class="btn btn-primary small" href="#">Générer la liasse 2026</a>
@@ -24,7 +26,7 @@
     <div class="card">
       <h2>Liasse fiscale — exercice 2025 (clôturé)</h2>
       <table>
-        <tr><th>Formulaire</th><th>Contenu</th><th>Statut EDI</th><th>Accusé de réception</th></tr>
+        <tr><th scope="col">Formulaire</th><th scope="col">Contenu</th><th scope="col">Statut EDI</th><th scope="col">Accusé de réception</th></tr>
         <tr><td>2065</td><td>Déclaration de résultats — IS</td><td><span class="badge ok">Acceptée</span></td><td><span class="badge ok">Archivé — 12/05/2026</span></td></tr>
         <tr><td>2050-SD / 2052</td><td>Bilan + compte de résultat</td><td><span class="badge ok">Acceptée</span></td><td><span class="badge ok">Archivé — 12/05/2026</span></td></tr>
         <tr><td>2058-A…G</td><td>Annexes fiscales</td><td><span class="badge ok">Acceptée</span></td><td><span class="badge ok">Archivé — 12/05/2026</span></td></tr>

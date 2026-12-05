@@ -2,12 +2,13 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>03 · Saisie OD + puce IA — Thème Iceberg</title>
+<title>03 · Saisie OD — Thème Iceberg</title>
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
 <div class="app">
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Saisie</div>
       <a href="02-affectation-bancaire.html">Affectation bancaire</a>
@@ -17,39 +18,38 @@
       <a href="index.html">Galerie</a>
     </div>
   </nav>
-  <main class="main">
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
-      <div><h1>Opérations diverses — nouvelle écriture</h1><div class="subtitle">Journal OD · brouillard avant validation · puce IA à la demande (OD-05)</div></div>
+      <div><h1>Opérations diverses — nouvelle écriture</h1><div class="subtitle">Journal OD · brouillard avant validation</div></div>
       <div><a class="btn btn-secondary small" href="#">Modèles récurrents</a><a class="btn btn-primary small" href="#">Valider l'écriture</a></div>
     </div>
 
     <div class="card">
-      <h2>Écriture OD — modèle « Abonnement logiciel » (généré auto le 01/12/2026) <span class="ai-chip">IA · pré-remplir</span></h2>
-      <div class="grid cols-3">
-        <div><label>Journal</label><select><option>OD — Opérations diverses</option></select></div>
-        <div><label>Date</label><input type="text" value="01/12/2026"></div>
-        <div><label>Libellé</label><input type="text" value="Abonnement logiciel — décembre 2026"></div>
-      </div>
+      <h2>Écriture OD — modèle « Abonnement logiciel » (généré auto le 01/12/2026)</h2>
+      <fieldset>
+        <legend>En-tête de l'écriture</legend>
+        <div class="grid cols-3">
+          <div><label for="f-journal">Journal</label><select id="f-journal"><option>OD — Opérations diverses</option></select></div>
+          <div><label for="f-date">Date</label><input type="text" id="f-date" value="01/12/2026" aria-describedby="f-date-note"><div class="field-note" id="f-date-note">Format JJ/MM/AAAA</div></div>
+          <div><label for="f-libelle">Libellé</label><input type="text" id="f-libelle" value="Abonnement logiciel — décembre 2026"></div>
+        </div>
+      </fieldset>
       <table style="margin-top:12px">
-        <tr><th>Compte</th><th>Libellé de ligne</th><th>Analytique</th><th class="num">Débit</th><th class="num">Crédit</th><th>IA</th></tr>
-        <tr><td><code class="account">6511</code></td><td>Redevance informatique SaaS</td><td><span class="tag">Siège</span></td><td class="num">12,00</td><td class="num"></td><td><span class="ai-chip applied">IA</span></td></tr>
-        <tr><td><code class="account">44566</code></td><td>TVA sur autres biens et services (20 %)</td><td>—</td><td class="num">2,40</td><td class="num"></td><td><span class="ai-chip applied">IA</span></td></tr>
-        <tr><td><code class="account">401</code> <code class="account">401SAAS</code></td><td>Fournisseur logiciel</td><td>—</td><td class="num"></td><td class="num">14,40</td><td><span class="ai-chip">IA</span></td></tr>
-        <tr><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>14,40</strong></td><td class="num"><strong>14,40</strong></td><td></td></tr>
+        <tr><th scope="col">Compte</th><th scope="col">Libellé de ligne</th><th scope="col">Analytique</th><th class="num" scope="col">Débit</th><th class="num" scope="col">Crédit</th></tr>
+        <tr><td><code class="account">6511</code></td><td>Redevance informatique SaaS</td><td><span class="tag">SIège</span></td><td class="num">12,00</td><td class="num"></td></tr>
+        <tr><td><code class="account">44566</code></td><td>TVA sur autres biens et services (20 %)</td><td>—</td><td class="num">2,40</td><td class="num"></td></tr>
+        <tr><td><code class="account">401</code> <code class="account">401SAAS</code></td><td>Fournisseur logiciel</td><td>—</td><td class="num"></td><td class="num">14,40</td></tr>
+        <tr><td colspan="3"><strong>Totaux</strong></td><td class="num"><strong>14,40</strong></td><td class="num"><strong>14,40</strong></td></tr>
       </table>
-      <p>
-        <span class="badge ok">Équilibrée</span> <span class="badge info">Brouillard — toute ligne modifiable avant validation</span>
-        <a class="btn btn-secondary small" href="#">+ Joindre une pièce justificative</a>
-        <a class="btn btn-ghost small" href="#">+ Ajouter une ligne</a>
-      </p>
-      <p class="ai-note">La puce IA pré-remplit sur demande uniquement ; l'utilisateur peut corriger, modifier ou créer chaque ligne et déposer une pièce jointe (OD-05).</p>
+      <p><span class="badge ok">Équilibrée</span> <span class="badge info">Brouillard — modifiable avant validation</span></p>
     </div>
 
     <div class="grid cols-2">
       <div class="card">
         <h2>Modèles d'OD récurrentes</h2>
         <table>
-          <tr><th>Modèle</th><th>Fréquence</th><th>Prochaine génération</th><th></th></tr>
+          <tr><th scope="col">Modèle</th><th scope="col">Fréquence</th><th scope="col">Prochaine génération</th><th scope="col"></th></tr>
           <tr><td>Abonnement logiciel</td><td>Mensuelle</td><td>01/01/2027</td><td><a class="btn btn-ghost small" href="#">Modifier</a></td></tr>
           <tr><td>Salaires — écriture de paie</td><td>Mensuelle</td><td>31/12/2026</td><td><a class="btn btn-ghost small" href="#">Modifier</a></td></tr>
           <tr><td>Amortissement informatique (linéaire 3 ans)</td><td>Annuelle</td><td>31/12/2026</td><td><a class="btn btn-ghost small" href="#">Modifier</a></td></tr>
