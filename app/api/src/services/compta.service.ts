@@ -24,7 +24,7 @@ function empreinte(data: string): string {
   return createHash("sha256").update(data).digest("hex");
 }
 
-async function audit(utilisateurId: number | undefined, action: string, entite: string): Promise<void> {
+export async function audit(utilisateurId: number | undefined, action: string, entite: string): Promise<void> {
   const dernier = await prisma.auditLog.findFirst({ orderBy: { id: "desc" } });
   const prev = dernier?.empreintePrecedente ?? "GENESIS";
   const h = empreinte(`${prev}|${utilisateurId ?? "?"}|${action}|${entite}|${new Date().toISOString()}`);

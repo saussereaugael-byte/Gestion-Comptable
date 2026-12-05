@@ -47,4 +47,22 @@ export class ApiService {
   flux(statut?: string) { return this.http.get(`${this.base}/flux${statut ? `?statut=${statut}` : ""}`, { headers: this.headers() }); }
   suggestionFlux(id: number) { return this.http.post(`${this.base}/flux/${id}/suggestion`, {}, { headers: this.headers() }); }
   validerSelection(exerciceId: number, ids: number[]) { return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids }, { headers: this.headers() }); }
+  uploadPiece(file: File, fluxId?: number, ecritureId?: number) {
+    const q = new URLSearchParams({ nom: file.name });
+    if (fluxId) q.set("fluxId", String(fluxId));
+    if (ecritureId) q.set("ecritureId", String(ecritureId));
+    return this.http.post(`${this.base}/pieces?${q.toString()}`, file, { headers: this.headers() });
+  }
+  pieces(fluxId?: number, ecritureId?: number) {
+    const q = new URLSearchParams();
+    if (fluxId) q.set("fluxId", String(fluxId));
+    if (ecritureId) q.set("ecritureId", String(ecritureId));
+    const qs = q.toString();
+    return this.http.get(`${this.base}/pieces${qs ? "?" + qs : ""}`, { headers: this.headers() });
+  }
+  piece(id: number) { return this.http.get(`${this.base}/pieces/${id}`, { headers: this.headers() }); }
+  supprimerPiece(id: number) { return this.http.delete(`${this.base}/pieces/${id}`, { headers: this.headers() }); }
+  telechargerPiece(id: number) {
+    return this.http.get(`${this.base}/pieces/${id}/fichier`, { headers: this.headers(), responseType: "blob" });
+  }
 }
