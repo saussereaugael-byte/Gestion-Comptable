@@ -207,7 +207,8 @@ app.post("/api/v1/regles", authMiddleware, requireRole("VALIDATION", "CLOTURE"),
 });
 
 app.delete("/api/v1/regles/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  await prisma.regleAffectation.delete({ where: { id: Number(req.params.id) } });
+  const r = await prisma.regleAffectation.deleteMany({ where: { id: Number(req.params.id), societeId: req.user!.societeId } });
+  if (r.count === 0) return res.status(404).json({ code: "NOT_FOUND", message: "Règle introuvable" });
   res.json({ ok: true });
 });
 

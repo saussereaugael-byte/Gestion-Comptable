@@ -87,5 +87,7 @@ describe("Affectation bancaire (AFF)", () => {
     expect(c.status).toBe(201);
     const d = await request(app).delete(`/api/v1/regles/${c.body.regle.id}`).set(H());
     expect(d.status).toBe(200);
+    const again = await request(app).delete(`/api/v1/regles/${c.body.regle.id}`).set(H());
+    expect(again.status).toBe(404); // regle deja supprimee / hors societe -> 404, pas de fuite cross-societe
   });
 });
