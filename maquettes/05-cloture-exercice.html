@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
 <div class="app">
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Conformité</div>
       <a href="05-cloture-exercice.html" class="active">Clôture</a>
@@ -15,7 +16,8 @@
     </div>
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
   </nav>
-  <main class="main">
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
       <div><h1>Clôture de l'exercice 2026</h1><div class="subtitle">Assistant guidé — verrouillage avec dérogation tracée (HIS-04)</div></div>
       <a class="btn btn-danger small" href="#">Verrouiller l'exercice</a>
@@ -28,7 +30,7 @@
           <li class="done">Dernier rapprochement bancaire de décembre — soldé</li>
           <li class="done">Inventaire des titres <code class="account">261</code> — valeur d'utilité relevée</li>
           <li class="done">Écritures d'inventaire : CCA/PCA <code class="account">486/487</code>, FNP/FEC <code class="account">4486/4186</code>, TVA <code class="account">4458</code></li>
-          <li>Constatation de l'IS : <span class="badge dr">D</span> <code class="account">695</code> Impôt sur les bénéfices / <span class="badge cr">C</span> <code class="account">444</code> État — IS</li>
+          <li>Constatation de l'IS : <span class="badge dr">Débit</span> <code class="account">695</code> Impôt sur les bénéfices / <span class="badge cr">Crédit</span> <code class="account">444</code> État — IS</li>
           <li>États financiers : bilan + compte de résultat (liasse 2050/2052)</li>
           <li>Affectation du résultat en AG : <code class="account">120</code> → <code class="account">110</code> RAN ou <code class="account">457</code> dividendes à payer</li>
         </ul>
@@ -36,7 +38,7 @@
       <div class="card">
         <h2>Résultat provisoire &amp; SIG</h2>
         <table>
-          <tr><th>SIG</th><th class="num">Montant</th></tr>
+          <tr><th scope="col">SIG</th><th class="num" scope="col">Montant</th></tr>
           <tr><td>Chiffre d'affaires</td><td class="num">112 500,00</td></tr>
           <tr><td>Subventions d'exploitation</td><td class="num">—</td></tr>
           <tr><td>Produits financiers (participations)</td><td class="num">8 400,00</td></tr>

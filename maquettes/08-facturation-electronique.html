@@ -6,8 +6,9 @@
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
 <div class="app">
-  <nav class="sidebar">
+  <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Conformité</div>
       <a href="08-facturation-electronique.html" class="active">Facturation électronique</a>
@@ -15,7 +16,8 @@
     </div>
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
   </nav>
-  <main class="main">
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
       <div><h1>Facturation électronique — plateforme publique</h1><div class="subtitle">Émission &amp; réception · couche d'adaptation découplée (FE-01) · clé API saisie en Configuration</div></div>
       <a class="btn btn-primary small" href="#">+ Émettre une facture</a>
@@ -24,7 +26,7 @@
     <div class="card">
       <h2>Cycle de vie des factures émises (FE-02)</h2>
       <table>
-        <tr><th>Facture</th><th>Client (SIREN)</th><th class="num">Montant TTC</th><th>Émise le</th><th>Statut</th><th></th></tr>
+        <tr><th scope="col">Facture</th><th scope="col">Client (SIREN)</th><th class="num" scope="col">Montant TTC</th><th scope="col">Émise le</th><th scope="col">Statut</th><th scope="col"></th></tr>
         <tr><td>F-2026-118</td><td>Client BETA ( SIREN vérifié )</td><td class="num">3 600,00 €</td><td>02/12/2026</td><td><span class="badge ok">Acceptée</span></td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
         <tr><td>F-2026-119</td><td>Client GAMMA</td><td class="num">1 180,00 €</td><td>04/12/2026</td><td><span class="badge info">Lue</span></td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
         <tr><td>F-2026-120</td><td>Client DELTA</td><td class="num">2 400,00 €</td><td>04/12/2026</td><td><span class="badge warn">Déposée</span></td><td><a class="btn btn-ghost small" href="#">Voir</a></td></tr>
@@ -36,7 +38,7 @@
       <div class="card">
         <h2>Factures fournisseurs reçues (FE-03)</h2>
         <table>
-          <tr><th>Facture</th><th>Fournisseur</th><th class="num">HT</th><th>Statut</th></tr>
+          <tr><th scope="col">Facture</th><th scope="col">Fournisseur</th><th class="num" scope="col">HT</th><th scope="col">Statut</th></tr>
           <tr><td>e-F-8841</td><td>Fournisseur ALPHA</td><td class="num">1 033,33 €</td><td><span class="badge info">Dans le flux d'affectation</span></td></tr>
           <tr><td>e-F-2210</td><td>Opérateur telecom</td><td class="num">74,99 €</td><td><span class="badge ok">Affectée auto (règle)</span></td></tr>
         </table>
