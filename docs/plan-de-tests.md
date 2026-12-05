@@ -43,10 +43,10 @@
 - **En attente de livraison (ECART-BAN-QONTO / ECART-BAN-SHINE)** : connexions bancaires réelles **Qonto** et **Shine** (BAN-01/02/03/10) — 15 cas de tests prêts dans `tests/connexions-banques.test.ts`, passés en `it.skip` en attendant la feature (fetch mocké, aucun vrai identifiant) : liste des fournisseurs, identifiants chiffrés AES-256-GCM au repos, test de connexion, synchro multi-comptes 90 j avec anti-doublon, isolation multi-sociétés.
 - **À préparer** : synchro manuelle du compte sélectionné (BAN-10), PSD2/SCA 90 j (BAN-01/02), récupération auto des pièces bancaires (BAN-04), rapprochement à 3 temps avec alerte d'écart (BAN-06), virements internes (BAN-07), conservation 10 ans (BAN-09).
 
-### Axe 6 — Facturation électronique (FE-01…06) — P2 : non livré (à préparer).
-### Axe 7 — TVA (TVA-01…06) — P2 : non livré (champ `regimeTva` en base).
-### Axe 8 — EDI fiscal (EDI-01…09) — P2 : non livré.
-### Axe 9 — Sécurité, rôles, Configuration (CFG-01…09) → `tests/securite-roles-config.test.ts`
+- **Axe 6 — Facturation électronique (FE-01…06)** — P2 : non livré (à préparer)
+- **Axe 7 — TVA (TVA-01…06)** — P2 : non livré (champ `regimeTva` en base)
+- **Axe 8 — EDI fiscal (EDI-01…09)** — P2 : non livré
+- **Axe 9 — Sécurité, rôles, Configuration (CFG-01…09)** → `tests/securite-roles-config.test.ts`
 
 - Login JWT, 401/403, rôles, clés AES-256-GCM jamais renvoyées (CFG-06), **statut des clés avec avertissement clé IA manquante** (DOC-07, `cles/statut`).
 
@@ -63,7 +63,7 @@
 | DOC-01/02/03/05/08 | Corrigés en SFD v1.1 (AFF-08…12, UC-RAP, BAN-10…12, CFG-08/09, HIS-02 N en cours). |
 | DOC-04 | Formulaire 2044 (SCI à l'IR) ajouté au périmètre EDI axe 8 — livraison P2. |
 | DOC-06 | Multi-versions du plan PCG selon date d'ouverture : **ouvert** (seed = plan 2026 uniquement). |
-| DOC-07 | Clé IA « obligatoire » (CFG-02) : statut exposé (`cles/statut`) + indicateur `ia: mock|api` ; contrôle bloquant à renforcer. |
+| DOC-07 | Clé IA « obligatoire » (CFG-02) : statut exposé (`cles/statut`) + indicateur `ia` = `mock` ou `api` ; contrôle bloquant à renforcer. |
 
 ### 3.2 Code — `tests/ecarts-connus.test.ts`
 
