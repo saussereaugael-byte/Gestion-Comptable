@@ -43,6 +43,14 @@ Chaque société peut charger ou paramétrer un **guide de comptabilité interne
 
 Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2) : lors de la saisie d'une écriture, l'assistant analyse le libellé et l'opération et propose une imputation conforme au guide interne de la société, en citant la règle du guide correspondante. Le guide reste un document de travail interne ; l'application affiche systématiquement un avertissement indiquant que les taux et formulaires fiscaux doivent être vérifiés chaque année auprès des sources officielles.
 
+### 2.3 Normes comptables françaises applicables et type de société
+
+- L'application se conforme aux **normes comptables françaises** : PCG (règlement ANC n° 2014-03 modifié), piste d'audit et export FEC (art. L.47 A LPF ; référentiels NF Z 42-020 / NF 20306), conservation 10 ans (art. L.123-22 C. com.), facturation électronique (art. 289 CGI, réforme 2026-2027), TVA (CGI, dont art. 293 B pour la franchise en base).
+- Paramètre **type de société** sélectionnable dans la Configuration (CFG-08) :
+  - **Société numérique** (commerciale / prestations de services) : liasse fiscale 2050-2059 (réel normal IS) ou 2033 (simplifié), déclaration de résultats 2065 (IS) ou 2035/2042 (IR), TVA CA3/CA12, compte de résultat par nature (classes 6/7) avec SIG.
+  - **SCI** : à l'IS, liasse **2072** (+ 2050-SD) ; à l'IR (transparence), déclaration **2044** des revenus fonciers ; TVA selon le type de location (nue : non assujettie ; meublée : assujettie, CA3/CA12) ; comptes spécifiques 26/27 (titres de SCI), 61/70 (loyers), inventaire des biens détenus.
+- Le type de société paramétré pilote les formulaires EDI proposés, les états et les contrôles de cohérence (CFG-09).
+
 ---
 
 ## 3. Thème de design « Iceberg »
@@ -126,11 +134,30 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 |---|---|
 | AFF-01 | Vue « saisie expert » : liste des flux bancaires importés, affectation compte par compte, choix de l'auxiliaire tiers, ventilation TVA ligne à ligne. |
 | AFF-02 | Règles d'affectation automatique (par libellé, montant, tiers, fréquence) avec **validation manuelle systématique** possible avant génération de l'écriture. |
-| AFF-03 | **Aide à la saisie par IA** : analyse sémantique du libellé de l'opération ; proposition de compte PCG, d'auxiliaire et de ventilation TVA, **appuyée sur le guide de comptabilité interne de la société** (l'assistant cite la règle du guide utilisée). L'historique des affectations similaires de la société est aussi proposé. |
+| AFF-03 | **Puce IA à la demande** : l'IA ne pré-remplit **jamais automatiquement** ; elle est déclenchée par une puce « IA » sur chaque écran de saisie. Elle propose compte PCG, auxiliaire et ventilation TVA, **appuyée sur le guide de comptabilité interne de la société** (règle citée) et sur l'historique des affectations similaires. Aucune écriture n'est générée sans action de l'utilisateur. |
 | AFF-04 | Zone brouillard / « en attente » avant validation ; filtres (date, montant, tiers, statut) ; lettrage bancaire. |
 | AFF-05 | Saisie rapide : favoris de comptes, comptes fréquents, raccourcis clavier, contrepartie automatique sur le compte banque (512). |
 | AFF-06 | Rattachement d'une pièce justificative directement sur la ligne bancaire (voir §6.5). |
 | AFF-07 | Temps cible : affecter une écriture bancaire avec sa pièce rattachée en **moins de 30 secondes**. |
+| AFF-08 | **Latitude utilisateur** : sur chaque écriture, l'utilisateur peut corriger, modifier ou créer l'affectation (compte, auxiliaire, ventilation TVA), et déposer une pièce jointe quand celle-ci n'est pas déjà présente. |
+| AFF-09 | **Sélection multi-lignes par critère** : sélectionner en une fois toutes les écritures bancaires d'un même crédit/prêt sur une année, ou d'un même fournisseur ; à défaut, sélectionner une seule ligne puis utiliser le bouton **IA** pour afficher automatiquement toutes les lignes concernées (même crédit ou même tiers). |
+| AFF-10 | **Bouton « Suggérer l'affectation »** sur une sélection multi-lignes : l'IA analyse le document joint (tableau d'amortissement, échéancier, relevé annuel) et propose la ventilation par ligne (ex. remboursement du principal vs intérêts). L'utilisateur confirme ou modifie manuellement ; la validation applique l'affectation à **toutes les lignes sélectionnées en un seul acte**. |
+| AFF-11 | **Dépôt de document de référence** (PDF ou photo) via encart glisser-déposer : tableau d'amortissement d'un prêt, échéancier de primes d'assurance, relevé annuel de mensualisation — utilisé par la suggestion IA et conservé avec les écritures (10 ans). |
+
+#### Cas d'usage de rapprochement multi-lignes
+
+**UC-RAP-01 — Rapprochement des lignes bancaires d'une année relatives au remboursement d'un prêt**
+
+- L'utilisateur dépose le **tableau d'amortissement** (ou le détail d'amortissement de l'année considérée) au format **PDF ou photo** via l'encart glisser-déposer (AFF-11).
+- Il sélectionne **toutes les écritures relatives au crédit concerné sur l'année**, ou bien sélectionne **une seule ligne** et lance la **suggestion IA** pour afficher automatiquement toutes les lignes du même crédit (AFF-09).
+- Une fois les lignes affichées et sélectionnées, il peut effectuer l'affectation **manuelle**, ou utiliser le bouton **« Suggérer l'affectation »** (AFF-10) : à partir du document joint, l'IA propose la ventilation **Remboursement du principal** (ex. compte 164 Emprunts) / **Intérêts** (ex. 6611) ligne par ligne.
+- L'utilisateur peut **confirmer les affectations proposées ou les modifier manuellement** ; sa validation applique l'affectation comptable à toutes les lignes sélectionnées **en un seul acte de gestion**.
+
+**UC-RAP-02 — Affectation groupée des lignes d'un même fournisseur (ex. primes d'assurance)**
+
+- Sur la ligne sélectionnée (ex. « Prime d'assurance »), l'utilisateur clique sur le bouton **IA** pour récupérer dans l'affichage **toutes les lignes du même fournisseur** (AFF-09).
+- Il les sélectionne toutes s'il le souhaite, puis utilise **IA — Suggérer l'affectation** pour obtenir la proposition d'affectation (AFF-10).
+- Sa **validation implique l'affectation comptable de toutes les lignes sélectionnées et affichées** ; il peut aussi déposer la pièce jointe correspondante (échéancier de primes d'assurance, relevé annuel de la mensualisation) via l'encart glisser-déposer (AFF-11).
 
 ### 6.3 Opérations diverses (OD) (Priorité 1)
 
@@ -140,13 +167,14 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | OD-02 | OD récurrentes : modèles (abonnements, salaires, amortissements, dotations) générés périodiquement, **modifiables avant validation**. |
 | OD-03 | OD de régularisation guidées : charges/produits constatés d'avance (486/487), factures non parvenues / à établir (4181/4187, 4481/4487), régularisation TVA (4458). |
 | OD-04 | Annulation d'une écriture validée uniquement par OD inverse. |
+| OD-05 | **Puce IA à la demande** sur le formulaire OD (pré-remplissage non bloquant) ; chaque ligne reste modifiable avant validation et une pièce justificative peut être déposée sur l'écriture. |
 
 ### 6.4 Historique et clôture des exercices (Priorité 1)
 
 | ID | Exigence fonctionnelle |
 |---|---|
 | HIS-01 | Archivage des exercices clôturés : bilan, compte de résultat, balance, grand livre consultables à tout moment. |
-| HIS-02 | Comparaison pluriannuelle N / N-1 / N-2 des postes du bilan, du compte de résultat et des **soldes intermédiaires de gestion (SIG)**. |
+| HIS-02 | **Comparaison d'exercices** : page dédiée affichant par défaut l'**année en cours**, avec comparaison possible contre **un ou N exercices passés** sélectionnés (postes du bilan, du compte de résultat et **SIG**, avec variations calculées). |
 | HIS-03 | Report à nouveau et à-nouveaux automatiques à la clôture. |
 | HIS-04 | Verrouillage d'exercice avec dérogation tracée (qui, quand, pourquoi). |
 | HIS-05 | Export par exercice : FEC conforme, PDF, tableur. |
@@ -165,6 +193,9 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | BAN-07 | Virements internes : rattachement automatique entre comptes de la même société. |
 | BAN-08 | Mode dégradé : dépôt manuel (glisser-déposer, photo mobile) avec détection de doublon par empreinte. |
 | BAN-09 | Conservation des pièces avec l'exercice clôturé (**10 ans**), origine tracée. |
+| BAN-10 | **Écran de synchronisation dédié** : l'utilisateur sélectionne le compte bancaire à synchroniser et déclenche la synchronisation manuelle (en complément du rafraîchissement quotidien). |
+| BAN-11 | **Mode dégradé CSV** : à défaut de connexion PSD2, chargement des exports comptables **annualisés au format CSV** (date, libellé, débit, crédit, référence) avec contrôle de doublons. |
+| BAN-12 | **Encart glisser-déposer de documents** sur l'écran bancaire (et par ligne d'écriture) : dépôt manuel de justificatifs, détection de doublon par empreinte, indexation OCR. |
 
 ### 6.6 Facturation électronique — plateforme publique (Priorité 2)
 
@@ -199,6 +230,8 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | CFG-05 | Clés API **agrégation bancaire** (open banking) (§6.5). |
 | CFG-06 | Saisie masquée (type mot de passe), chiffrement au repos, test de validité de la clé, révocation, et journal des connexions (sans jamais journaliser la clé elle-même). |
 | CFG-07 | Paramètres société : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation. |
+| CFG-08 | **Type de société** sélectionnable : « société numérique » ou « SCI » (§2.3). |
+| CFG-09 | Affichage des **normes comptables françaises applicables** selon le type de société choisi (PCG/ANC 2014-03, FEC NF Z 42-020/NF 20306, conservation 10 ans, art. 289 CGI, liasses 2050/2033/2065 ou 2072/2044, CA3/CA12, art. 293 B CGI). |
 
 ### 6.9 Télétransmission EDI des formulaires fiscaux annuels (Priorité 2)
 

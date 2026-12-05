@@ -185,3 +185,23 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--ice-accent)
 .timeline li.done::before { background: var(--ice-accent-2); }
 .two-col { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
 @media (max-width: 1000px) { .two-col, .grid.cols-2, .grid.cols-3, .grid.cols-4 { grid-template-columns: 1fr; } .app { flex-direction: column; } .sidebar { width: 100%; height: auto; position: static; } }
+
+/* ---------- Puce IA (appel à la demande, jamais bloquante) ---------- */
+.ai-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  border: 1px solid var(--ice-accent); color: var(--ice-accent);
+  background: #fff; border-radius: 999px; padding: 2px 10px;
+  font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.ai-chip:hover { background: var(--ice-note-bg); }
+.ai-chip::before { content: '\2728'; font-size: 12px; }
+.ai-chip.applied { background: var(--ice-accent); color: #fff; }
+.ai-note { font-size: 11px; color: var(--ice-muted); font-style: italic; }
+
+/* ---------- Zone de glisser-déposer ---------- */
+.dropzone {
+  border: 2px dashed var(--ice-accent); border-radius: var(--ice-radius);
+  background: var(--ice-note-bg); padding: 22px; text-align: center;
+  color: var(--ice-muted); font-size: 12.5px;
+}
+.dropzone strong { color: var(--ice-accent); }

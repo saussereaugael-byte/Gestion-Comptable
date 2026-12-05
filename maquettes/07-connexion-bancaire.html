@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>07 · Banque & justificatifs — Thème Iceberg</title>
+<title>07 · Synchronisation bancaire — Thème Iceberg</title>
 <link rel="stylesheet" href="assets/iceberg.css">
 </head>
 <body>
@@ -15,9 +15,36 @@
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
   </nav>
   <main class="main">
+
     <div class="topbar">
-      <div><h1>Connexion bancaire &amp; justificatifs</h1><div class="subtitle">Agrégation PSD2 · multi-comptes · rafraîchissement quotidien (BAN-01/03)</div></div>
+      <div><h1>Synchronisation bancaire &amp; justificatifs</h1><div class="subtitle">Sélection du compte à synchroniser · fallback CSV · dépôt de documents (BAN-01/03/10/11/12)</div></div>
       <a class="btn btn-primary small" href="#">+ Connecter un compte</a>
+    </div>
+
+    <div class="card">
+      <h2>Synchroniser un compte bancaire</h2>
+      <div class="grid cols-3" style="align-items:end">
+        <div>
+          <label>Compte à synchroniser</label>
+          <select>
+            <option>Banque Exemple — compte courant · FR76 •••• 4521</option>
+            <option>Banque Exemple — épargne · FR76 •••• 9034</option>
+          </select>
+          <div class="field-note">Dernier rafraîchissement automatique : 05/12/2026 06:00 (BAN-01).</div>
+        </div>
+        <div>
+          <label>Période</label>
+          <select>
+            <option>Depuis la dernière synchronisation</option>
+            <option>90 derniers jours (max PSD2)</option>
+            <option>Exercice en cours</option>
+          </select>
+        </div>
+        <div>
+          <a class="btn btn-primary" href="#">Synchroniser maintenant</a>
+        </div>
+      </div>
+      <div class="callout note"><span class="t">Résultat de la dernière synchro</span>05/12/2026 06:00 — 42 flux importés · 2 doublons ignorés · 5 justificatifs rapatriés et rattachés automatiquement (BAN-03/04).</div>
     </div>
 
     <div class="grid cols-2">
@@ -31,16 +58,21 @@
         <p class="small muted">Authentification forte (SCA) renouvelée tous les 90 jours avec rappels avant expiration (BAN-02). Historique importé : 90 jours (PSD2).</p>
       </div>
       <div class="card">
-        <h2>Bac de classement des pièces entrantes</h2>
-        <table>
-          <tr><th>Pièce (OCR)</th><th>Détectée</th><th>Rattachement</th></tr>
-          <tr><td>Avis de prélèvement — 1 240,00 € — FOURNISSEUR ALPHA</td><td>05/12 06:01</td><td><span class="badge ok">Auto : BNQ-1187</span></td></tr>
-          <tr><td>SWIFT virement international — 3 600,00 €</td><td>04/12 14:22</td><td><span class="badge ok">Auto : BNQ-1175</span></td></tr>
-          <tr><td>Talon de chèque n° 1042 — 890,00 €</td><td>03/12 09:10</td><td><span class="badge warn">Manuel assisté requis</span></td></tr>
-          <tr><td>RIB — 05/12 08:00</td><td>05/12 08:00</td><td><span class="badge neutral">Classé sans écriture</span></td></tr>
-        </table>
-        <div class="callout note"><span class="t">Mode dégradé</span>Si la banque n'expose pas l'API de justificatifs : dépôt manuel (glisser-déposer / photo mobile) avec détection de doublon par empreinte (BAN-08).</div>
+        <h2>Mode dégradé — export CSV annualisé</h2>
+        <p class="small">Si la banque n'est pas connectable en PSD2, chargez les <strong>exports comptables annualisés au format CSV</strong> (date, libellé, débit, crédit, référence) :</p>
+        <div class="dropzone"><strong>Glissez-déposez votre fichier .csv ici</strong><br>ou <a href="#">parcourez vos fichiers</a> — exports annualisés acceptés (BAN-11)</div>
+        <p class="small muted">Dernier import CSV : exercices 2024–2026 chargés le 03/12/2026 · 1 842 lignes · contrôle de doublons appliqué.</p>
       </div>
+    </div>
+
+    <div class="card">
+      <h2>Dépôt de documents — encart glisser-déposer</h2>
+      <div class="dropzone"><strong>Glissez-déposez vos justificatifs ici</strong> (avis d'opération, SWIFT, avis de prélèvement, talons de chèques, RIB, contrats de crédit, PDF, images)<br>ou <a href="#">parcourez vos fichiers</a> · détection de doublon par empreinte · indexation OCR (montant, tiers, date) (BAN-08/12)</div>
+      <table style="margin-top:12px">
+        <tr><th>Document déposé</th><th>Détecté (OCR)</th><th>Rattachement</th></tr>
+        <tr><td>avis-prelevement-alpha.pdf</td><td>05/12 — 1 240,00 € — FOURNISSEUR ALPHA</td><td><span class="badge ok">Auto : BNQ-1187</span></td></tr>
+        <tr><td>talon-cheque-1042.jpg</td><td>03/12 — 890,00 €</td><td><span class="badge warn">Manuel assisté requis</span></td></tr>
+      </table>
     </div>
 
     <div class="card">

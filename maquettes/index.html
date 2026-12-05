@@ -17,17 +17,18 @@
     <div class="nav-section">
       <div class="label">Écrans</div>
       <a href="01-tableau-de-bord.html">01 · Tableau de bord</a>
-      <a href="02-affectation-bancaire.html">02 · Affectation bancaire + IA</a>
-      <a href="03-saisie-od.html">03 · Saisie OD</a>
+      <a href="02-affectation-bancaire.html">02 · Affectation bancaire + puce IA</a>
+      <a href="03-saisie-od.html">03 · Saisie OD + puce IA</a>
       <a href="04-etats-comptables.html">04 · États comptables</a>
       <a href="05-cloture-exercice.html">05 · Clôture d'exercice</a>
       <a href="06-historique-exercices.html">06 · Historique N/N-1/N-2</a>
-      <a href="07-connexion-bancaire.html">07 · Banque &amp; justificatifs</a>
+      <a href="07-connexion-bancaire.html">07 · Synchro bancaire &amp; justificatifs</a>
       <a href="08-facturation-electronique.html">08 · Facturation électronique</a>
       <a href="09-tva.html">09 · Paramètre TVA</a>
       <a href="10-edi-fiscal.html">10 · EDI fiscal annuel</a>
-      <a href="11-configuration.html">11 · Configuration (clés API)</a>
+      <a href="11-configuration.html">11 · Configuration (type de société, normes)</a>
       <a href="12-facturation-clients.html">12 · Facturation clients</a>
+      <a href="13-comparaison-exercices.html">13 · Comparaison d'exercices</a>
     </div>
   </nav>
   <main class="main">
@@ -36,27 +37,28 @@
         <h1>Maquettes des écrans</h1>
         <div class="subtitle">Application comptable TPE/PME — thème <strong>Iceberg</strong> — conformément aux spécifications fonctionnelles détaillées</div>
       </div>
-      <span class="user-chip">Maquette statique · v1.0</span>
+      <span class="user-chip">Maquette statique · v1.1</span>
     </div>
 
     <div class="callout note">
       <span class="t">Convention</span>
-      Toutes les maquettes appliquent le design system Iceberg (<code>assets/iceberg.css</code>) : palette bleu glacier / ardoise, cartes blanches, badges débit (ambre) / crédit (vert), puces de comptes PCG en monospace. Les écrans couvrent les 10 modules des spécifications (§6.1 à §6.10).
+      Toutes les maquettes appliquent le design system Iceberg (<code>assets/iceberg.css</code>) : palette bleu glacier / ardoise, cartes blanches, badges débit (ambre) / crédit (vert), puces de comptes PCG en monospace. Les écrans couvrent les modules des spécifications (§6.1 à §6.10). L'<strong>IA est toujours déclenchée par une puce « IA »</strong> (jamais de pré-remplissage automatique) ; chaque écriture reste modifiable, avec dépôt de pièce jointe possible quand elle est absente.
     </div>
 
     <div class="grid cols-3">
       <div class="card"><h2>01 · Tableau de bord</h2><p class="muted small">Trésorerie, créances en retard, dettes, CA (TRV-05).</p><a class="btn btn-secondary small" href="01-tableau-de-bord.html">Ouvrir</a></div>
-      <div class="card"><h2>02 · Affectation bancaire</h2><p class="muted small">Vue saisie expert + assistant IA adossé au guide interne (AFF-01…07).</p><a class="btn btn-secondary small" href="02-affectation-bancaire.html">Ouvrir</a></div>
-      <div class="card"><h2>03 · Saisie OD</h2><p class="muted small">Multi-lignes, équilibrage contrôlé, modèles récurrents (OD-01…04).</p><a class="btn btn-secondary small" href="03-saisie-od.html">Ouvrir</a></div>
+      <div class="card"><h2>02 · Affectation bancaire</h2><p class="muted small">Vue saisie expert + puce IA de pré-remplissage à la demande (AFF-01…08).</p><a class="btn btn-secondary small" href="02-affectation-bancaire.html">Ouvrir</a></div>
+      <div class="card"><h2>03 · Saisie OD</h2><p class="muted small">Multi-lignes, équilibrage contrôlé, puce IA, modèles récurrents (OD-01…05).</p><a class="btn btn-secondary small" href="03-saisie-od.html">Ouvrir</a></div>
       <div class="card"><h2>04 · États comptables</h2><p class="muted small">Balance, grand livre, journaux, brouillard (SOC-03).</p><a class="btn btn-secondary small" href="04-etats-comptables.html">Ouvrir</a></div>
       <div class="card"><h2>05 · Clôture</h2><p class="muted small">Assistant guidé, IS, états financiers, verrouillage (HIS-01…06).</p><a class="btn btn-secondary small" href="05-cloture-exercice.html">Ouvrir</a></div>
       <div class="card"><h2>06 · Historique</h2><p class="muted small">Bilan / CR des 3 derniers exercices, comparatif N/N-1/N-2 (HIS-02).</p><a class="btn btn-secondary small" href="06-historique-exercices.html">Ouvrir</a></div>
-      <div class="card"><h2>07 · Banque</h2><p class="muted small">Connexion PSD2, SCA 90 j, bac de justificatifs OCR (BAN-01…09).</p><a class="btn btn-secondary small" href="07-connexion-bancaire.html">Ouvrir</a></div>
+      <div class="card"><h2>07 · Synchro bancaire</h2><p class="muted small">Sélection du compte à synchroniser, fallback CSV annualisé, encart glisser-déposer de documents (BAN-10/11/12).</p><a class="btn btn-secondary small" href="07-connexion-bancaire.html">Ouvrir</a></div>
       <div class="card"><h2>08 · Fact. électronique</h2><p class="muted small">Cycle de vie des factures sur la plateforme publique (FE-01…06).</p><a class="btn btn-secondary small" href="08-facturation-electronique.html">Ouvrir</a></div>
       <div class="card"><h2>09 · TVA</h2><p class="muted small">Assujetti / non assujetti / franchise en base, propagation (TVA-01…06).</p><a class="btn btn-secondary small" href="09-tva.html">Ouvrir</a></div>
       <div class="card"><h2>10 · EDI fiscal</h2><p class="muted small">Liasse 2065/2050, statuts EDI, accusés de réception (EDI-01…09).</p><a class="btn btn-secondary small" href="10-edi-fiscal.html">Ouvrir</a></div>
-      <div class="card"><h2>11 · Configuration</h2><p class="muted small">Clés API (IA, facturation élec., EDI, banque) + paramètres société (CFG-01…07).</p><a class="btn btn-secondary small" href="11-configuration.html">Ouvrir</a></div>
+      <div class="card"><h2>11 · Configuration</h2><p class="muted small">Clés API + type de société (société numérique / SCI) et normes applicables (CFG-01…09).</p><a class="btn btn-secondary small" href="11-configuration.html">Ouvrir</a></div>
       <div class="card"><h2>12 · Facturation clients</h2><p class="muted small">Devis, factures, avoirs, relances (TRV-01).</p><a class="btn btn-secondary small" href="12-facturation-clients.html">Ouvrir</a></div>
+      <div class="card"><h2>13 · Comparaison d'exercices</h2><p class="muted small">Bilan / compte de résultat : année en cours par défaut, comparaison avec un ou N exercices passés (HIS-02).</p><a class="btn btn-secondary small" href="13-comparaison-exercices.html">Ouvrir</a></div>
     </div>
   </main>
 </div>
