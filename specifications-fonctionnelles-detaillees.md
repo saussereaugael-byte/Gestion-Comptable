@@ -14,14 +14,17 @@
 ## 1. Contexte et objectifs
 
 ### 1.1 Objet
+
 Développer une application comptable SaaS destinée aux TPE/PME françaises, conçue selon une **vision expert-comptable** : l'utilisateur maîtrise la technique comptable (affectation des comptes, opérations diverses, états financiers) et pilote la conformité fiscale de bout en bout.
 
 ### 1.2 Utilisateurs cibles
+
 - **Utilisateur principal** : dirigeant ou comptable interne de TPE/PME ayant des compétences comptables.
 - **Utilisateur secondaire** : expert-comptable externe collaborant sur les dossiers.
 - **Autres profils** : collaborateurs avec droits restreints (saisie seule, ou lecture seule).
 
 ### 1.3 Périmètre général
+
 Tenue comptable complète selon le PCG, connexions bancaires avec récupération automatique des justificatifs, facturation électronique via la plateforme publique, télétransmission EDI des formulaires fiscaux annuels, gestion TVA activable/désactivable par société, et **guidage intelligent de la saisie** fondé sur un guide de comptabilité interne propre à chaque société.
 
 ---
@@ -29,11 +32,13 @@ Tenue comptable complète selon le PCG, connexions bancaires avec récupération
 ## 2. Référentiels métier
 
 ### 2.1 Plan comptable
+
 - Plan comptable PCG français intégré et **modifiable** par société (comptes auxiliaires clients/fournisseurs, comptes personnalisés au-delà de 5 chiffres rattachés à un préfixe existant du plan).
 - La version du plan utilisée dépend de la **date d'ouverture de l'exercice** (ex. : plan en vigueur pour un exercice ouvert en 2026 ; plan 2025 pour un exercice ouvert en 2025 ; plans antérieurs pour les exercices ouverts avant le 01/01/2025).
 - Toute imputation proposée ou saisie est **validée contre le plan de l'exercice concerné** ; un code inconnu est signalé avec ses comptes voisins.
 
 ### 2.2 Guide de comptabilité interne (référentiel de guidage)
+
 Chaque société peut charger ou paramétrer un **guide de comptabilité interne** (document structuré décrivant les écritures types de l'entité : achats, ventes, dividendes de participations, frais bancaires, assurances, honoraires, abonnements logiciels, seuils d'immobilisation, règles de TVA, clôture, points fiscaux propres au statut — ex. société à l'IS détenant des titres de sociétés civiles immobilières).
 
 Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2) : lors de la saisie d'une écriture, l'assistant analyse le libellé et l'opération et propose une imputation conforme au guide interne de la société, en citant la règle du guide correspondante. Le guide reste un document de travail interne ; l'application affiche systématiquement un avertissement indiquant que les taux et formulaires fiscaux doivent être vérifiés chaque année auprès des sources officielles.
@@ -43,11 +48,13 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 ## 3. Thème de design « Iceberg »
 
 ### 3.1 Principes directeurs
+
 - Esthétique **froide et cristalline** : tons bleu glacier, blanc neige, transparences légères évoquant la glace et l'eau calme.
 - Interface épurée, cartes aux coins légèrement arrondis, ombres portées très discrètes, grands espaces blancs.
 - Hiérarchie visuelle nette : titres sombres (bleu ardoise profond), accents turquoise/glacier pour les actions principales.
 
 ### 3.2 Palette (tokens de design)
+
 | Token | Rôle | Valeur indicative |
 |---|---|---|
 | `--ice-bg` | Fond général | `#F1F7FA` (bleu-gris très pâle) |
@@ -61,6 +68,7 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | `--ice-note-bg` | Encadrés d'information | `#EAF4FB` |
 
 ### 3.3 Composants
+
 - **Barre latérale de navigation** fixe, fond blanc, icônes fines, onglet actif souligné d'un liseré bleu glacier.
 - **Cartes** : fond blanc, bordure `1px solid var(--ice-line)`, ombre `0 1px 2px rgba(18,49,78,.06)`.
 - **Badges de débit/crédit** : pastilles arrondies, fond ambré pour le débit, fond vert d'eau pour le crédit ; les codes comptables s'affichent en police monospace dans une puce bleu pâle.
