@@ -8,6 +8,10 @@ import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, E
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
 import { suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion } from "./services/affectation.service";
+import {
+  deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
+  metaPiece, cheminAbsolu, ErreurDoublon,
+} from "./services/pieces.service";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -243,6 +247,85 @@ app.delete("/api/v1/regles/:id", authMiddleware, requireRole("VALIDATION", "CLOT
   const r = await prisma.regleAffectation.deleteMany({ where: { id: Number(req.params.id), societeId: req.user!.societeId } });
   if (r.count === 0) return res.status(404).json({ code: "NOT_FOUND", message: "Règle introuvable" });
   res.json({ ok: true });
+});
+
+// ---------- Pièces justificatives (AFF-06/08/11, BAN-08/12) ----------
+// Dépôt manuel d'un ou plusieurs documents (encart « Justificatif(s) ») :
+// un fichier par requête (corps binaire brut), nom en query param.
+app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25mb" }), async (req: AuthRequest, res) => {
+  try {
+    const nom = String(req.query.nom ?? "document");
+    const type = String(req.headers["content-type"] ?? "application/octet-stream");
+    const fluxId = req.query.fluxId ? Number(req.query.fluxId) : undefined;
+    const ecritureId = req.query.ecritureId ? Number(req.query.ecritureId) : undefined;
+    if (!fluxId && !ecritureId) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "fluxId ou ecritureId requis" });
+    }
+    const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
+    if (contenu.length === 0) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "contenu vide" });
+    }
+    const piece = await deposerPiece({
+      societeId: req.user!.societeId,
+      utilisateurId: req.user!.id,
+      nom,
+      type,
+      contenu,
+      fluxId,
+      ecritureId,
+    });
+    res.status(201).json({ piece: metaPiece(piece) });
+  } catch (err) {
+    if (err instanceof ErreurDoublon) {
+      return res.status(409).json({
+        code: "DOUBLON",
+        message: err.message,
+        piece: { id: err.piece.id, nom: err.piece.nom, empreinte: err.piece.empreinte },
+      });
+    }
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/pieces", authMiddleware, async (req: AuthRequest, res) => {
+  const pieces = await listerPieces(
+    req.user!.societeId,
+    req.query.fluxId ? Number(req.query.fluxId) : undefined,
+    req.query.ecritureId ? Number(req.query.ecritureId) : undefined
+  );
+  res.json({ pieces: pieces.map(metaPiece) });
+});
+
+app.get("/api/v1/pieces/:id", authMiddleware, async (req: AuthRequest, res) => {
+  const p = await pieceDeLaSociete(Number(req.params.id), req.user!.societeId);
+  if (!p) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
+  res.json({ piece: { ...metaPiece(p), texteExtrait: p.texteExtrait } });
+});
+
+app.get("/api/v1/pieces/:id/fichier", authMiddleware, async (req: AuthRequest, res) => {
+  const p = await pieceDeLaSociete(Number(req.params.id), req.user!.societeId);
+  const abs = p && cheminAbsolu(p);
+  if (!p || !abs) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
+  res.download(abs, p.nom);
+});
+
+app.post("/api/v1/pieces/:id/rattacher", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { fluxId, ecritureId } = req.body ?? {};
+    const p = await rattacherPiece(Number(req.params.id), req.user!.societeId, { fluxId, ecritureId }, req.user!.id);
+    res.json({ piece: metaPiece(p) });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.delete("/api/v1/pieces/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    await supprimerPiece(Number(req.params.id), req.user!.societeId, req.user!.id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
 });
 
 // ---------- Santé ----------
