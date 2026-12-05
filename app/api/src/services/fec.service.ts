@@ -4,8 +4,8 @@ const prisma = new PrismaClient();
 
 /**
  * Export FEC (NF Z 42-020) pour un exercice — écritures validées uniquement.
- * Colonnes : JournalCode, JournalLib, EcritureNum, EcritureDate, CompteNum,
- * CompteLib, CompAuxNum, CompAuxLib, EcritureLib, Debit, Credit, ...
+ * 18 colonnes ; EcritureDate (colonne 4) au format AAAAMMJJ ; montants en
+ * format français (virgule) ; lignes séparées par CRLF.
  */
 export async function exportFEC(exerciceId: number): Promise<string> {
   const ecritures = await prisma.ecriture.findMany({
@@ -16,18 +16,20 @@ export async function exportFEC(exerciceId: number): Promise<string> {
 
   const header = [
     "JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib",
-    "CompAuxNum", "CompAuxLib", "EcritureLib", "Debit", "Credit", "EcritureDateJJMMAA",
+    "CompAuxNum", "CompAuxLib", "EcritureLib", "Debit", "Credit", "EcritureSens",
+    "DateLettrage", "Lettrage", "DateValidation", "Montantdevise", "Idevise", "PieceRef",
   ].join("|");
   const rows: string[] = [header];
   const fmt = (n: number) => n.toFixed(2).replace(".", ",");
+  const aaaammjj = (d: string) =>
+    d.length === 10 && d.includes("/") ? `${d.slice(6, 10)}${d.slice(3, 5)}${d.slice(0, 2)}` : d;
   for (const e of ecritures) {
     for (const l of e.lignes) {
-      const jjmmaa = e.date.length === 10 ? `${e.date.slice(0, 2)}${e.date.slice(3, 5)}${e.date.slice(8, 10)}` : e.date;
       rows.push([
         e.journal.code,
         e.journal.libelle,
         e.numero,
-        e.date,
+        aaaammjj(e.date),
         l.compte.code,
         l.compte.libelle,
         l.auxiliaire ?? "",
@@ -35,7 +37,13 @@ export async function exportFEC(exerciceId: number): Promise<string> {
         l.libelle,
         fmt(l.debit),
         fmt(l.credit),
-        jjmmaa,
+        l.debit > 0 ? "D" : "C",
+        "", // DateLettrage (lettrage non livré en MVP)
+        "", // Lettrage
+        "", // DateValidation
+        "", // Montantdevise
+        "", // Idevise
+        "", // PieceRef
       ].join("|"));
     }
   }
