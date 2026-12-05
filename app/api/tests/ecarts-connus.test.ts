@@ -51,26 +51,40 @@ afterAll(async () => {
 });
 
 describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrigé)", () => {
-  it.skip("ECART-ISO-01 — Un utilisateur ne peut pas lire la balance d'un exercice d'une autre société (TRV-03 multi-sociétés)", async () => {
+  it("ECART-ISO-01 — Un utilisateur ne peut pas lire la balance d'un exercice d'une autre société (TRV-03 multi-sociétés)", async () => {
     const r = await request(app).get(`/api/v1/etats/balance?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${tokenAutreSociete}`);
     // exigé : 403 ou balance vide — l'exercice appartient à la société A
     expect([403, 200]).toContain(r.status);
     if (r.status === 200) expect(r.body.balance).toHaveLength(0);
   });
 
-  it.skip("ECART-ISO-02 — Un utilisateur ne peut pas lister le plan de comptes d'un exercice d'une autre société", async () => {
+  it("ECART-ISO-02 — Un utilisateur ne peut pas lister le plan de comptes d'un exercice d'une autre société", async () => {
     const r = await request(app).get(`/api/v1/comptes?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${tokenAutreSociete}`);
     expect([403, 200]).toContain(r.status);
     if (r.status === 200) expect(r.body.comptes).toHaveLength(0);
   });
 
-  it.skip("ECART-ISO-03 — Un utilisateur ne peut pas exporter le FEC d'un exercice d'une autre société", async () => {
+  it("ECART-ISO-03 — Un utilisateur ne peut pas exporter le FEC d'un exercice d'une autre société", async () => {
     const r = await request(app).get(`/api/v1/exports/fec?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${tokenAutreSociete}`);
     expect([403, 200]).toContain(r.status);
     if (r.status === 200) {
       const lignes = r.text.split("\r\n").filter((l: string) => l.length > 0);
       expect(lignes).toHaveLength(1); // en-tête seul
     }
+  });
+
+  it("ECART-ISO-04 — Un utilisateur ne peut pas créer/valider d'écriture sur l'exercice d'une autre société", async () => {
+    const r = await request(app).post("/api/v1/ecritures").set("Authorization", `Bearer ${tokenAutreSociete}`).send({
+      exerciceId,
+      journalCode: "OD",
+      date: "06/12/2026",
+      libelle: "Tentative cross-société",
+      lignes: [
+        { compteCode: "6226", libelle: "x", debit: 1, credit: 0 },
+        { compteCode: "512", libelle: "x", debit: 0, credit: 1 },
+      ],
+    });
+    expect(r.status).toBe(403);
   });
 
   it.skip("ECART-FEC-01 — FEC NF Z 42-020 : EcritureDate au format AAAAMMJJ (colonne 4), pas JJ/MM/AAAA", async () => {

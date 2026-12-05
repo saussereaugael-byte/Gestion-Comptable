@@ -90,7 +90,7 @@
 
 | ID | Écart | Preuve constatée en local |
 |---|---|---|
-| ECART-ISO-01/02/03 | Les endpoints `comptes`, `etats/balance`, `etats/grand-livre`, `exports/fec` ne filtrent pas par `societeId` : **fuite de données multi-sociétés** (TRV-03). | `GET /etats/balance?exerciceId=<société A>` avec un token société B → 200, 4 lignes. |
+| ECART-ISO-01/02/03 (+04) | ~~Les endpoints `comptes`, `etats/balance`, `etats/grand-livre`, `exports/fec` ne filtrent pas par `societeId`~~ **CORRIGÉ** : 403 si l'exercice n'appartient pas à la société du token (lecture + création/validation/annulation d'écriture). Tests réactivés. | `GET /etats/balance?exerciceId=<société A>` avec un token société B → 403. |
 | ECART-FEC-01 | FEC NF Z 42-020 : `EcritureDate` doit être en **AAAAMMJJ** ; l'export produit du JJ/MM/AAAA. | Colonne 4 = `05/12/2026`. |
 | ECART-FEC-02 | FEC : 18 colonnes requises ; l'export n'en produit que **12** (Lettrage, DateLettrage, DateValidation, Montantdevise, Idevise… manquants). | En-tête = 12 colonnes. |
 | ECART-TRI-01 | Dates stockées en JJ/MM/AAAA triées comme du texte : le grand livre n'est **pas chronologique**. | `15/12/2025` trié après `06/12/2026`. |

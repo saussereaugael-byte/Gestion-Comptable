@@ -44,8 +44,16 @@ app.get("/api/v1/exercices", authMiddleware, async (req: AuthRequest, res) => {
   res.json({ exercices });
 });
 
+async function exerciceDeLaSociete(exerciceId: number, societeId: number) {
+  const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
+  return ex && ex.societeId === societeId ? ex : null;
+}
+
 app.get("/api/v1/comptes", authMiddleware, async (req: AuthRequest, res) => {
   const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
   const comptes = await prisma.compte.findMany({ where: { exerciceId }, orderBy: { code: "asc" } });
   res.json({ comptes });
 });
@@ -73,6 +81,10 @@ app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
 app.post("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const exerciceId = Number(req.body.exerciceId);
+    const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
+    if (ex && ex.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+    }
     const e = await creerEcriture(exerciceId, req.body as EcritureInput, req.user!.id);
     res.status(201).json({ ecriture: e });
   } catch (err) {
@@ -82,6 +94,10 @@ app.post("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
 
 app.post("/api/v1/ecritures/:id/valider", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
   try {
+    const e0 = await prisma.ecriture.findUnique({ where: { id: Number(req.params.id) }, include: { exercice: true } });
+    if (!e0 || e0.exercice.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Écriture d'une autre société" });
+    }
     const e = await validerEcriture(Number(req.params.id), req.user!.id);
     res.json({ ecriture: e });
   } catch (err) {
@@ -91,6 +107,10 @@ app.post("/api/v1/ecritures/:id/valider", authMiddleware, requireRole("VALIDATIO
 
 app.post("/api/v1/ecritures/:id/annuler", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
   try {
+    const e0 = await prisma.ecriture.findUnique({ where: { id: Number(req.params.id) }, include: { exercice: true } });
+    if (!e0 || e0.exercice.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Écriture d'une autre société" });
+    }
     const e = await annulerEcriture(Number(req.params.id), req.user!.id);
     res.json({ ecriture: e });
   } catch (err) {
@@ -100,15 +120,27 @@ app.post("/api/v1/ecritures/:id/annuler", authMiddleware, requireRole("VALIDATIO
 
 // ---------- États ----------
 app.get("/api/v1/etats/balance", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ balance: await balance(Number(req.query.exerciceId)) });
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  res.json({ balance: await balance(exerciceId) });
 });
 
 app.get("/api/v1/etats/grand-livre", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ grandLivre: await grandLivre(Number(req.query.exerciceId), req.query.compte ? String(req.query.compte) : undefined) });
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  res.json({ grandLivre: await grandLivre(exerciceId, req.query.compte ? String(req.query.compte) : undefined) });
 });
 
 app.get("/api/v1/exports/fec", authMiddleware, async (req: AuthRequest, res) => {
-  const fec = await exportFEC(Number(req.query.exerciceId));
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  const fec = await exportFEC(exerciceId);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="FEC_${req.query.exerciceId}.txt"`);
   res.send(fec);
