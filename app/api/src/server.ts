@@ -1,0 +1,143 @@
+import express from "express";
+import cors from "cors";
+import helmet from "helmet";
+import argon2 from "argon2";
+import { PrismaClient } from "@prisma/client";
+import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
+import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, EcritureInput } from "./services/compta.service";
+import { exportFEC } from "./services/fec.service";
+
+const prisma = new PrismaClient();
+const app = express();
+app.use(helmet());
+app.use(cors());
+app.use(express.json());
+
+// ---------- Auth ----------
+app.post("/api/v1/auth/login", async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (!email || !password) return res.status(400).json({ code: "BAD_REQUEST", message: "email et password requis" });
+  const user = await prisma.utilisateur.findUnique({ where: { email } });
+  if (!user) return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
+  const ok = await argon2.verify(user.passwordHash, password);
+  if (!ok) return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
+  const token = signToken({ id: user.id, email: user.email, role: user.role, societeId: user.societeId });
+  res.json({ token, user: { id: user.id, email: user.email, role: user.role, societeId: user.societeId } });
+});
+
+app.get("/api/v1/moi", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ user: req.user });
+});
+
+// ---------- Référentiels ----------
+app.get("/api/v1/societe", authMiddleware, async (req: AuthRequest, res) => {
+  const societe = await prisma.societe.findUnique({ where: { id: req.user!.societeId } });
+  res.json({ societe });
+});
+
+app.get("/api/v1/exercices", authMiddleware, async (req: AuthRequest, res) => {
+  const exercices = await prisma.exercice.findMany({
+    where: { societeId: req.user!.societeId },
+    orderBy: { annee: "desc" },
+  });
+  res.json({ exercices });
+});
+
+app.get("/api/v1/comptes", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  const comptes = await prisma.compte.findMany({ where: { exerciceId }, orderBy: { code: "asc" } });
+  res.json({ comptes });
+});
+
+app.get("/api/v1/journaux", authMiddleware, async (req: AuthRequest, res) => {
+  const journaux = await prisma.journal.findMany({ where: { societeId: req.user!.societeId } });
+  res.json({ journaux });
+});
+
+// ---------- Écritures ----------
+app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
+  const { exerciceId, statut } = req.query;
+  const ecritures = await prisma.ecriture.findMany({
+    where: {
+      exercice: { societeId: req.user!.societeId },
+      ...(exerciceId ? { exerciceId: Number(exerciceId) } : {}),
+      ...(statut ? { statut: String(statut) } : {}),
+    },
+    include: { lignes: { include: { compte: true } }, journal: true },
+    orderBy: [{ date: "desc" }, { id: "desc" }],
+  });
+  res.json({ ecritures });
+});
+
+app.post("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const exerciceId = Number(req.body.exerciceId);
+    const e = await creerEcriture(exerciceId, req.body as EcritureInput, req.user!.id);
+    res.status(201).json({ ecriture: e });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/ecritures/:id/valider", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const e = await validerEcriture(Number(req.params.id), req.user!.id);
+    res.json({ ecriture: e });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/ecritures/:id/annuler", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const e = await annulerEcriture(Number(req.params.id), req.user!.id);
+    res.json({ ecriture: e });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ---------- États ----------
+app.get("/api/v1/etats/balance", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ balance: await balance(Number(req.query.exerciceId)) });
+});
+
+app.get("/api/v1/etats/grand-livre", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ grandLivre: await grandLivre(Number(req.query.exerciceId), req.query.compte ? String(req.query.compte) : undefined) });
+});
+
+app.get("/api/v1/exports/fec", authMiddleware, async (req: AuthRequest, res) => {
+  const fec = await exportFEC(Number(req.query.exerciceId));
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="FEC_${req.query.exerciceId}.txt"`);
+  res.send(fec);
+});
+
+// ---------- Configuration (clés API chiffrées au repos — MVP : encodage, prod : AES-256) ----------
+app.get("/api/v1/configuration/cles", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  const cles = await prisma.cleApi.findMany({ where: { societeId: req.user!.societeId } });
+  // jamais de valeur en clair
+  res.json({ cles: cles.map((c) => ({ id: c.id, service: c.service, dateExpiration: c.dateExpiration, createdAt: c.createdAt })) });
+});
+
+app.put("/api/v1/configuration/cles/:service", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  const { service } = req.params;
+  const { valeur, dateExpiration } = req.body ?? {};
+  if (!valeur) return res.status(400).json({ code: "BAD_REQUEST", message: "valeur requise" });
+  const chiffre = Buffer.from(valeur, "utf8").toString("base64"); // MVP ; prod : chiffrement AES-256 via env
+  const existing = await prisma.cleApi.findFirst({ where: { societeId: req.user!.societeId, service } });
+  const cle = existing
+    ? await prisma.cleApi.update({ where: { id: existing.id }, data: { valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } })
+    : await prisma.cleApi.create({ data: { societeId: req.user!.societeId, service, valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } });
+  res.json({ cle: { id: cle.id, service: cle.service, dateExpiration: cle.dateExpiration } });
+});
+
+// ---------- Santé ----------
+app.get("/api/v1/health", (_req, res) => res.json({ status: "ok" }));
+
+const PORT = Number(process.env.PORT || 5060);
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`compta-api démarrée sur le port ${PORT}`));
+}
+
+export default app;
