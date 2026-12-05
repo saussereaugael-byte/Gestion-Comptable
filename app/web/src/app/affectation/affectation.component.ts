@@ -1,12 +1,13 @@
 import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { ApiService } from "../api.service";
 
 @Component({
   selector: "app-affectation",
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <header class="topbar">
       <h1>Affectation bancaire</h1>
@@ -15,6 +16,14 @@ import { ApiService } from "../api.service";
         <a routerLink="/balance">Balance</a>
         <button class="btn-primary" (click)="validerSelection()" [disabled]="selection.size === 0">
           Suggérer + valider la sélection ({{ selection.size }})
+        </button>
+        <button class="btn-ia" (click)="memeTiers()" [disabled]="!contexteId"
+          aria-label="IA — Même fournisseur, créancier ou client : sélectionner toutes les lignes du même tiers">
+          IA — Même fournisseur, créancier ou client
+        </button>
+        <button class="btn-ia" (click)="suggererDocument()" [disabled]="selection.size === 0"
+          aria-label="Suggérer l'affectation à partir des justificatifs déposés">
+          Suggérer l'affectation (document)
         </button>
       </nav>
     </header>
@@ -61,6 +70,14 @@ import { ApiService } from "../api.service";
         <td>
           <span *ngIf="f.suggestion" class="badge ok">{{ parseSug(f.suggestion).source }}</span>
           <span *ngIf="!f.suggestion" class="muted">—</span>
+          <div *ngIf="ventilationDe(f) as v" class="ventilation">
+            <label [attr.for]="'princ-' + f.id">Principal {{ v.mois }} (€)</label>
+            <input [id]="'princ-' + f.id" type="number" step="0.01" [ngModel]="editions[f.id]?.principal ?? v.principal"
+              (ngModelChange)="setEdition(f.id, 'principal', $event)" />
+            <label [attr.for]="'inter-' + f.id">Intérêts {{ v.mois }} (€)</label>
+            <input [id]="'inter-' + f.id" type="number" step="0.01" [ngModel]="editions[f.id]?.interets ?? v.interets"
+              (ngModelChange)="setEdition(f.id, 'interets', $event)" />
+          </div>
         </td>
         <td><button class="btn-small" (click)="suggerer(f.id)">IA</button></td>
       </tr>
@@ -75,6 +92,7 @@ export class AffectationComponent implements OnInit {
   pieces: any[] = [];
   dragOver = false;
   statutDepot = "";
+  editions: Record<number, { principal: number; interets: number }> = {};
 
   constructor(private api: ApiService) {}
 
@@ -159,13 +177,61 @@ export class AffectationComponent implements OnInit {
     this.api.suggestionFlux(id).subscribe(() => this.ngOnInit());
   }
 
+  ventilationDe(f: any): any {
+    const s = f.suggestion ? this.parseSug(f.suggestion) : null;
+    return s?.ventilation ?? null;
+  }
+
+  setEdition(fluxId: number, champ: "principal" | "interets", valeur: number): void {
+    const v = this.ventilationDe(this.flux.find((f) => f.id === fluxId));
+    const courant = this.editions[fluxId] ?? { principal: v?.principal ?? 0, interets: v?.interets ?? 0 };
+    this.editions[fluxId] = { ...courant, [champ]: Number(valeur) };
+  }
+
+  /** AFF-09 : sélectionne toutes les lignes du même fournisseur / créancier / client. */
+  memeTiers(): void {
+    this.api.memesTiers(this.contexteId).subscribe((r: any) => {
+      for (const f of r.flux) this.selection.add(f.id);
+      this.statutDepot = `${r.flux.length} ligne(s) du même tiers sélectionnée(s).`;
+    });
+  }
+
+  /** AFF-10/12 : suggestion depuis les justificatifs déposés (un ou N documents). */
+  suggererDocument(): void {
+    const ids = [...this.selection];
+    const pieceIds = this.pieces.map((p: any) => p.id);
+    this.api.suggestionDocument(ids, pieceIds).subscribe({
+      next: (r: any) => {
+        this.statutDepot = `${r.suggestions.length} suggestion(s) depuis le document.` +
+          (r.avertissements?.length ? " Avertissements : " + r.avertissements.join(" | ") : "");
+        this.ngOnInit();
+      },
+      error: (err) => (this.statutDepot = "Suggestion impossible : " + (err?.error?.message ?? err.status)),
+    });
+  }
+
   validerSelection(): void {
     const ids = [...this.selection];
+    // AFF-12 : ventilations modifiées mois par mois → lignesParFlux
+    const lignesParFlux: Record<number, any[]> = {};
+    for (const id of ids) {
+      const e = this.editions[id];
+      if (!e) continue;
+      const f = this.flux.find((x) => x.id === id);
+      const montant = Math.abs(f?.montant ?? (e.principal + e.interets));
+      lignesParFlux[id] = [
+        { compteCode: "164", libelle: `${f?.libelle ?? ""} — principal (modifié)`, debit: e.principal, credit: 0 },
+        { compteCode: "6611", libelle: `${f?.libelle ?? ""} — intérêts (modifié)`, debit: e.interets, credit: 0 },
+        { compteCode: "512", libelle: "Banque", debit: 0, credit: montant },
+      ];
+    }
     Promise.all(ids.map((id) => this.api.suggestionFlux(id).toPromise())).then(() => {
-      this.api.validerSelection(this.exerciceId, ids).subscribe(() => {
-        this.selection.clear();
-        this.ngOnInit();
-      });
+      this.api.validerSelection(this.exerciceId, ids, Object.keys(lignesParFlux).length ? lignesParFlux : undefined)
+        .subscribe(() => {
+          this.selection.clear();
+          this.editions = {};
+          this.ngOnInit();
+        });
     });
   }
 }
