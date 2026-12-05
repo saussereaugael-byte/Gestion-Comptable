@@ -140,6 +140,25 @@ Ce guide sert de **base de connaissances** au module d'aide à la saisie (§6.2)
 | AFF-06 | Rattachement d'une pièce justificative directement sur la ligne bancaire (voir §6.5). |
 | AFF-07 | Temps cible : affecter une écriture bancaire avec sa pièce rattachée en **moins de 30 secondes**. |
 | AFF-08 | **Latitude utilisateur** : sur chaque écriture, l'utilisateur peut corriger, modifier ou créer l'affectation (compte, auxiliaire, ventilation TVA), et déposer une pièce jointe quand celle-ci n'est pas déjà présente. |
+| AFF-09 | **Sélection multi-lignes par critère** : sélectionner en une fois toutes les écritures bancaires d'un même crédit/prêt sur une année, ou d'un même fournisseur ; à défaut, sélectionner une seule ligne puis utiliser le bouton **IA** pour afficher automatiquement toutes les lignes concernées (même crédit ou même tiers). |
+| AFF-10 | **Bouton « Suggérer l'affectation »** sur une sélection multi-lignes : l'IA analyse le document joint (tableau d'amortissement, échéancier, relevé annuel) et propose la ventilation par ligne (ex. remboursement du principal vs intérêts). L'utilisateur confirme ou modifie manuellement ; la validation applique l'affectation à **toutes les lignes sélectionnées en un seul acte**. |
+| AFF-11 | **Dépôt de document de référence** (PDF ou photo) via encart glisser-déposer : tableau d'amortissement d'un prêt, échéancier de primes d'assurance, relevé annuel de mensualisation — utilisé par la suggestion IA et conservé avec les écritures (10 ans). |
+
+
+#### Cas d'usage de rapprochement multi-lignes
+
+**UC-RAP-01 — Rapprochement des lignes bancaires d'une année relatives au remboursement d'un prêt**
+
+- L'utilisateur dépose le **tableau d'amortissement** (ou le détail d'amortissement de l'année considérée) au format **PDF ou photo** via l'encart glisser-déposer (AFF-11).
+- Il sélectionne **toutes les écritures relatives au crédit concerné sur l'année**, ou bien sélectionne **une seule ligne** et lance la **suggestion IA** pour afficher automatiquement toutes les lignes du même crédit (AFF-09).
+- Une fois les lignes affichées et sélectionnées, il peut effectuer l'affectation **manuelle**, ou utiliser le bouton **« Suggérer l'affectation »** (AFF-10) : à partir du document joint, l'IA propose la ventilation **Remboursement du principal** (ex. compte 164 Emprunts) / **Intérêts** (ex. 6611) ligne par ligne.
+- L'utilisateur peut **confirmer les affectations proposées ou les modifier manuellement** ; sa validation applique l'affectation comptable à toutes les lignes sélectionnées **en un seul acte de gestion**.
+
+**UC-RAP-02 — Affectation groupée des lignes d'un même fournisseur (ex. primes d'assurance)**
+
+- Sur la ligne sélectionnée (ex. « Prime d'assurance »), l'utilisateur clique sur le bouton **IA** pour récupérer dans l'affichage **toutes les lignes du même fournisseur** (AFF-09).
+- Il les sélectionne toutes s'il le souhaite, puis utilise **IA — Suggérer l'affectation** pour obtenir la proposition d'affectation (AFF-10).
+- Sa **validation implique l'affectation comptable de toutes les lignes sélectionnées et affichées** ; il peut aussi déposer la pièce jointe correspondante (échéancier de primes d'assurance, relevé annuel de la mensualisation) via l'encart glisser-déposer (AFF-11).
 
 ### 6.3 Opérations diverses (OD) (Priorité 1)
 
