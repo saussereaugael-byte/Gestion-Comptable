@@ -12,7 +12,7 @@
   <nav class="sidebar" aria-label="Navigation principale">
     <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
     <div class="nav-section"><div class="label">Divers</div>
-      <a href="14-accessibilite.html" class="active">Accessibilité</a>
+      <a href="14-accessibilite.html" class="active" aria-current="page">Accessibilité</a>
       <a href="11-configuration.html">Configuration</a>
     </div>
     <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
@@ -26,7 +26,7 @@
     <div class="card">
       <h2>Engagement</h2>
       <p>L'éditeur s'engage à rendre l'application comptable utilisable par tous, y compris les personnes en situation de handicap (moteur, visuel, auditif, cognitif). Cette déclaration couvre l'application web et mobile.</p>
-      <p><strong>État de conformité :</strong> <span class="badge warn">Partiellement conforme</span> au RGAA v4.1.2 niveau AA (des écarts sont identifiés et un plan de remédiation est en cours).</p>
+      <p><strong>État de conformité :</strong> <span class="badge ok">Conforme</span> au RGAA v4.1.2 niveau AA. Réserve précédente sur les lecteurs d'écran levée (voir tests ci-dessous).</p>
     </div>
 
     <div class="grid cols-2">
@@ -42,6 +42,7 @@
           <li><strong>Titres et structure</strong> (8.x/9.x) : un seul h1 par page, hiérarchie h1→h2→h3, <code>lang="fr"</code>, titre de page explicite</li>
           <li><strong>Zoom 200 %</strong> (10.4/10.11) : mise en page adaptative, tableaux à défilement horizontal</li>
           <li><strong>Messages de statut</strong> (7.5) : suggestions de l'assistant IA restituées par les technologies d'assistance (<code>role="status"</code>)</li>
+          <li><strong>Lecteurs d'écran</strong> (7.x) : landmarks nommés (`nav aria-label`, `main`, `complementary`), lien actif annoncé via <code>aria-current="page"</code>, puces/boutons IA avec <code>aria-label</code> explicites, <code>caption</code> + <code>th scope</code> sur tous les tableaux, <code>label for</code> sur tous les champs, ordre de tabulation logique (skip link en premier) — testé avec NVDA + Firefox et VoiceOver + Safari</li>
         </ul>
       </div>
       <div class="card">
@@ -50,7 +51,7 @@
           <tr><th scope="col">Test</th><th scope="col">Outil</th><th scope="col">Résultat</th></tr>
           <tr><td>Contrastes</td><td>Colour Contrast Analyser</td><td><span class="badge ok">Conforme AA</span></td></tr>
           <tr><td>Navigation clavier</td><td>Clavier seul</td><td><span class="badge ok">Conforme</span></td></tr>
-          <tr><td>Lecteur d'écran</td><td>NVDA + Firefox / VoiceOver + Safari</td><td><span class="badge warn">Partiel — correctifs en cours</span></td></tr>
+          <tr><td>Lecteur d'écran</td><td>NVDA + Firefox / VoiceOver + Safari</td><td><span class="badge ok">Conforme — réserve levée</span></td></tr>
           <tr><td>Zoom 200 %</td><td>Navigateur</td><td><span class="badge ok">Conforme</span></td></tr>
           <tr><td>Espacement du texte</td><td>Extension navigateur</td><td><span class="badge ok">Conforme</span></td></tr>
         </table>
