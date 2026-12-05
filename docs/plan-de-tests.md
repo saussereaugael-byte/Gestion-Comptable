@@ -42,7 +42,8 @@
 ### Axe 5 — Connexion bancaire et justificatifs (SFD §6.5, BAN-01…12) → `tests/pieces.test.ts` (livré) + à préparer
 
 - **Livré (dépôt manuel, mode dégradé BAN-08/12)** : `POST /api/v1/pieces` (corps binaire, un fichier par requête, ≤ 25 Mo), empreinte SHA-256 anti-doublon → **409 `DOUBLON`**, stockage local `data/pieces/<societeId>/<empreinte>`, indexation texte (txt/csv + extraction PDF textuel ; images → OCR IA non livré), rattachement flux (`fluxId`) ou écriture (`ecritureId`), `GET /pieces`, `GET /pieces/{id}` (+`texteExtrait`), `GET /pieces/{id}/fichier`, `POST /pieces/{id}/rattacher`, `DELETE /pieces/{id}` (rôle VALIDATION/CLOTURE), isolation cross-société (404/422), audit `DEPOT_PIECE`/`RATTACHEMENT_PIECE`/`SUPPRESSION_PIECE`. Encart « Justificatif(s) » multi-dépôt sur l'écran d'affectation (front Angular).
-- **À préparer** : synchro manuelle du compte sélectionné (BAN-10), fallback CSV annualisé avec contrôle de doublons (BAN-11), PSD2/SCA 90 j (BAN-01/02), récupération auto des pièces bancaires (BAN-04), rapprochement à 3 temps avec alerte d'écart (BAN-06), virements internes (BAN-07), conservation 10 ans (BAN-09).
+- **Livré (mode dégradé CDC §2.5 / SFD BAN-11)** : `POST /api/v1/flux/import-csv` — import d'un export bancaire annuel CSV (`;` + champs entre guillemets, montants format FR « 1 234,56 », dates JJ/MM/AAAA) : 201 si des lignes sont importées, 200 si tout est doublon, 400 body vide, 422 CSV illisible (colonnes requises manquantes), 401 sans token ; contrôle de doublons par **Transaction ID** et par **empreinte SHA-256** (IBAN|date|montant|libellé) → réimport idempotent ; montant signé (crédit > 0, sinon −débit) ; statut `A_AFFECTER` ; scoping par `societeId`. Tests : `tests/import-csv.test.ts` (13 tests : parseur unitaire, conversion, en-tête invalide, date invalide, 401/400/201/422, idempotence, JSON `{ contenu }`, liste `GET /api/v1/flux`, isolation multi-sociétés). Fixture `tests/fixtures/banque-exemple.csv` **entièrement anonymisé** (IBAN, UUID, fournisseurs, montants fictifs) : seules les données de structure sont commitées, jamais les lignes bancaires réelles.
+- **À préparer** : synchro manuelle du compte sélectionné (BAN-10), PSD2/SCA 90 j (BAN-01/02), récupération auto des pièces bancaires (BAN-04), rapprochement à 3 temps avec alerte d'écart (BAN-06), virements internes (BAN-07), conservation 10 ans (BAN-09).
 
 ### Axe 6 — Facturation électronique (SFD §6.6, FE-01…06) — P2
 
@@ -86,7 +87,7 @@
 | DOC-05 | `typeSociete` | Présent dans le CDC §1.4, la maquette 11 (CFG-08) et le schéma Prisma ; ajouté à la SFD v1.1 (CFG-08). |
 | DOC-06 | Version du plan selon l'exercice | SFD §2.1 : plan PCG selon la date d'ouverture (plans antérieurs au 01/01/2025). Le seed ne contient que le **plan 2026** ; aucune gestion multi-versions n'existe. |
 | DOC-07 | Clé IA « obligatoire » | SFD CFG-02 dit clé IA obligatoire ; l'API accepte l'absence de clé sans contrôle. |
-| DOC-08 | CSV annualisé | CDC §2.5 prévoit le chargement d'exports CSV annualisés en mode dégradé ; SFD v1.1 BAN-11 le reprend. La maquette 07 couvre les deux. |
+| DOC-08 | CSV annualisé | CDC §2.5 prévoit le chargement d'exports CSV annualisés en mode dégradé ; SFD v1.1 BAN-11 le reprend. La maquette 07 couvre les deux. **Livré côté API** (`POST /api/v1/flux/import-csv`, tests `import-csv.test.ts`) ; testé aussi contre un vrai export annualisé (23 lignes) en local, données non commitées. |
 
 ### 3.2 Entre les exigences et le code MVP (`main`) — testés dans `tests/ecarts-connus.test.ts`
 
@@ -110,3 +111,4 @@ npm test   # vitest run
 ```
 
 Résultat constaté sur `main` (sha 0a3a401) : **68 passed, 0 failed** (7 suites). Branche pièces : **76 passed** (8 suites, +8 tests pièces).
+Commit import CSV (sha 1e6ffed) : **+13 tests** (`tests/import-csv.test.ts`, 13/13 OK en local contre `main` + route). Validation croisée sur export bancaire réel annualisé (fichier local, non commité) : 23 lignes → 23 importées / 0 doublon au 1er passage, puis 0 importée / 23 doublons au 2e passage (idempotence confirmée).
