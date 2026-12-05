@@ -1,0 +1,18 @@
+/* ============================================================
+   Thème ÉTÉ — variante saisonnière (21/06 → 23/09)
+   Surcouche de iceberg.css : ne redéfinit que les variables.
+   Contrastes WCAG AA mesurés (texte ≥ 4,5:1, composants ≥ 3:1).
+   ============================================================ */
+:root {
+  --ice-bg: #FDF7EC;          /* sable très pâle */
+  --ice-ink: #3A2E1A;         /* brun doré foncé — 12,4:1 sur bg */
+  --ice-muted: #6B5B45;       /* 6,6:1 sur blanc, 6,1:1 sur bg */
+  --ice-accent: #C98A1B;      /* soleil — éléments graphiques / grands textes */
+  --ice-accent-ink: #92610E;  /* texte/liens accent — 5,3:1 sur blanc */
+  --ice-accent-2: #0F766E;    /* succès — 5,5:1 sur blanc */
+  --ice-danger: #B91C1C;
+  --ice-line: #EFE3CC;
+  --ice-warn-bg: #FEF2F2;
+  --ice-warn: #B91C1C;        /* 5,9:1 sur warn-bg */
+  --ice-note-bg: #FBF3DF;
+}

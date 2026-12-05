@@ -1,0 +1,18 @@
+/* ============================================================
+   Thème AUTOMNE — variante saisonnière (23/09 → 21/12)
+   Surcouche de iceberg.css : ne redéfinit que les variables.
+   Contrastes WCAG AA mesurés (texte ≥ 4,5:1, composants ≥ 3:1).
+   ============================================================ */
+:root {
+  --ice-bg: #FAF3ED;          /* roux très pâle */
+  --ice-ink: #3E2417;         /* brun foncé — 13,0:1 sur bg */
+  --ice-muted: #7A5C48;       /* 6,1:1 sur blanc, 5,5:1 sur bg */
+  --ice-accent: #C05621;      /* citrouille — éléments graphiques / grands textes */
+  --ice-accent-ink: #9A3412;  /* texte/liens accent — 7,3:1 sur blanc */
+  --ice-accent-2: #0F766E;    /* succès — 5,5:1 sur blanc */
+  --ice-danger: #B91C1C;
+  --ice-line: #EDDCD0;
+  --ice-warn-bg: #FEF2F2;
+  --ice-warn: #B91C1C;        /* 5,9:1 sur warn-bg */
+  --ice-note-bg: #F9ECE2;
+}
