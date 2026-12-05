@@ -46,16 +46,22 @@
         <p class="small muted">Document déposé : <span class="tag">tableau-amortissement-pret-2026.pdf</span> <span class="badge ok">OCR ok — échéances 2026 détectées</span></p>
       </div>
       <div class="card">
-        <h2>Suggestion IA sur la sélection (AFF-10)</h2>
-        <p class="small">4 lignes « CRÉDIT PROJET X » sélectionnées — document : tableau d'amortissement 2026.</p>
+        <h2>Suggestion IA sur la sélection — ventilation par échéance (AFF-10/AFF-12, UC-RAP-01)</h2>
+        <p class="small">12 lignes « CRÉDIT PROJET X » sélectionnées (année 2026) — document : tableau d'amortissement 2026 (PDF lu par l'IA). <strong>Chaque mois a sa ventilation propre</strong> : les intérêts diminuent, le principal augmente.</p>
         <div class="suggestion" role="status">
-          <strong>Ventilation proposée (par échéance)</strong><br>
-          <code class="account">164</code> Remboursement du principal (capital) : <strong>8 000,00 €</strong><br>
-          <code class="account">6611</code> Intérêts des emprunts : <strong>1 420,00 €</strong> · <code class="account">44566</code> TVA : —
-          <div class="rule">Source citée : tableau d'amortissement 2026, lignes 01-04 (capital / intérêts).</div>
+          <table>
+            <caption class="sr-only">Ventilation proposée mois par mois (principal / intérêts)</caption>
+            <tr><th scope="col">Échéance</th><th scope="col" class="num">Total</th><th scope="col" class="num">164 Principal</th><th scope="col" class="num">6611 Intérêts</th><th scope="col"></th></tr>
+            <tr><td>Janv. 2026</td><td class="num">1 000,00</td><td class="num">800,00</td><td class="num">200,00</td><td><span class="badge info">proposé</span></td></tr>
+            <tr><td>Févr. 2026</td><td class="num">1 000,00</td><td class="num">808,33</td><td class="num">191,67</td><td><span class="badge info">proposé</span></td></tr>
+            <tr><td>Mars 2026</td><td class="num">1 000,00</td><td class="num">816,75</td><td class="num">183,25</td><td><span class="badge info">proposé</span></td></tr>
+            <tr><td>…</td><td class="num">…</td><td class="num">…</td><td class="num">…</td><td>…</td></tr>
+            <tr><td>Déc. 2026</td><td class="num">1 000,00</td><td class="num">949,83</td><td class="num">50,17</td><td><span class="badge info">proposé</span></td></tr>
+          </table>
+          <div class="rule">Source citée : tableau d'amortissement 2026 (PDF), 12 échéances extraites par l'IA — une ventilation distincte par mois, modifiable ligne à ligne.</div>
         </div>
-        <p class="small"><a class="btn btn-primary small" href="#">Confirmer l'affectation des 4 lignes</a> <a class="btn btn-secondary small" href="#">Modifier manuellement</a></p>
-        <p class="ai-note">La validation applique l'affectation à toutes les lignes sélectionnées en un seul acte (UC-RAP-01).</p>
+        <p class="small"><a class="btn btn-primary small" href="#">Confirmer l'affectation des 12 lignes</a> <a class="btn btn-secondary small" href="#">Modifier mois par mois</a></p>
+        <p class="ai-note">Chaque ligne bancaire reçoit sa ventilation propre (un mois = une paire 164/6611 distincte) ; la validation applique les 12 affectations en un seul acte (UC-RAP-01, AFF-12).</p>
       </div>
     </div>
 
