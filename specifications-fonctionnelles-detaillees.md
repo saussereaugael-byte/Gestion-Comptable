@@ -218,8 +218,11 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | BAN-08 | Mode dégradé : dépôt manuel (glisser-déposer, photo mobile) avec détection de doublon par empreinte. |
 | BAN-09 | Conservation des pièces avec l'exercice clôturé (**10 ans**), origine tracée. |
 | BAN-10 | **Écran de synchronisation dédié** : l'utilisateur sélectionne le compte bancaire à synchroniser et déclenche la synchronisation manuelle (en complément du rafraîchissement quotidien). |
-| BAN-11 | **Mode dégradé CSV** : à défaut de connexion PSD2, chargement des exports comptables **annualisés au format CSV** (date, libellé, débit, crédit, référence) avec contrôle de doublons. |
+| BAN-11 | **Mode dégradé multi-formats** : à défaut de connexion PSD2, chargement manuel de l'**export comptable annualisé généré par l'application bancaire** via un **encart glisser-déposer dédié, identique à celui des justificatifs** et nommé « Export comptable généré par l'application bancaire » ; formats acceptés : **CSV, OFX ou QIF** (détection automatique à partir de l'extension ou du contenu), avec contrôle de doublons. |
 | BAN-12 | **Encart glisser-déposer de documents** sur l'écran bancaire (et par ligne d'écriture) : dépôt manuel de justificatifs, détection de doublon par empreinte, indexation OCR. |
+| BAN-13 | **Encart glisser-déposer « Factures »** sur l'écran de connexion bancaire : dépôt des **factures extraites** (PDF, images) pour classement dans le bac de pièces et rattachement ultérieur. |
+| BAN-14 | **Encart glisser-déposer multi-fichiers « Relevés bancaires »** sur l'écran de connexion bancaire : dépôt de **tous les relevés bancaires** de la période en une fois (PDF, images), détection de doublon par empreinte, indexation OCR. |
+| BAN-15 | **Arborescence d'export attendue** (fichiers générés par l'application bancaire du téléphone) : `<SOCIÉTÉ>_<début>_<fin>_EXPORT/BANQUE_<début>_<fin>/` (ex. `GAEL_&_ASEL_2026-11-01_2026-11-30_EXPORT/BANQUE_2026-11-01_2026-11-30/`) — l'export comptable annualisé (CSV/OFX/QIF) est déposé dans le dossier `BANQUE_<période>`, les factures extraites via l'encart « Factures » et les relevés via l'encart « Relevés bancaires ». |
 
 ### 6.6 Facturation électronique — plateforme publique (Priorité 2)
 

@@ -32,6 +32,7 @@ export interface ResultatImportCsv {
   importes: number;
   doublons: number;
   erreurs: string[];
+  ids: number[];
 }
 
 const COLONNES_REQUISES = ["Transaction ID", "Date de la valeur", "IBAN", "Débit", "Crédit", "Libellé"];
@@ -106,20 +107,19 @@ export function convertirLignes(rows: string[][]): { lignes: LigneCsvBancaire[];
   return { lignes, erreurs };
 }
 
-function empreinteDoublon(l: LigneCsvBancaire): string {
+export function empreinteDoublon(l: LigneCsvBancaire): string {
   return createHash("sha256").update(`${l.iban}|${l.date}|${l.montant}|${l.libelle}`).digest("hex");
 }
 
 /**
- * Importe un CSV bancaire pour une société. Les doublons sont détectés par
+ * Persiste des lignes d'export bancaire normalisées. Les doublons sont détectés par
  * Transaction ID (reference) ou, à défaut, par empreinte (IBAN, date, montant, libellé).
+ * Retourne les identifiants des flux créés (rattachement des virements internes, BAN-07).
  */
-export async function importerCsvBancaire(societeId: number, contenu: string): Promise<ResultatImportCsv> {
-  const rows = parserCsv(contenu);
-  const { lignes, erreurs } = convertirLignes(rows);
-  if (lignes.length === 0 && erreurs.length > 0) {
-    throw new Error(`CSV bancaire illisible : ${erreurs[0]}`);
-  }
+export async function persisterLignesBancaires(
+  societeId: number,
+  lignes: LigneCsvBancaire[]
+): Promise<{ importes: number; doublons: number; ids: number[] }> {
   const existants = await prisma.fluxBancaire.findMany({
     where: { societeId },
     select: { reference: true, date: true, montant: true, libelle: true, compteIban: true },
@@ -130,10 +130,11 @@ export async function importerCsvBancaire(societeId: number, contenu: string): P
   );
   let importes = 0;
   let doublons = 0;
+  const ids: number[] = [];
   for (const l of lignes) {
     const estDoublon = (l.reference && refs.has(l.reference)) || empreintes.has(empreinteDoublon(l));
     if (estDoublon) { doublons++; continue; }
-    await prisma.fluxBancaire.create({
+    const f = await prisma.fluxBancaire.create({
       data: {
         societeId,
         compteIban: l.iban,
@@ -149,8 +150,22 @@ export async function importerCsvBancaire(societeId: number, contenu: string): P
     if (l.reference) refs.add(l.reference);
     empreintes.add(empreinteDoublon(l));
     importes++;
+    ids.push(f.id);
   }
-  return { lignes: lignes.length, importes, doublons, erreurs };
+  return { importes, doublons, ids };
+}
+
+/**
+ * Importe un CSV bancaire pour une société (mode dégradé, BAN-11).
+ */
+export async function importerCsvBancaire(societeId: number, contenu: string): Promise<ResultatImportCsv> {
+  const rows = parserCsv(contenu);
+  const { lignes, erreurs } = convertirLignes(rows);
+  if (lignes.length === 0 && erreurs.length > 0) {
+    throw new Error(`CSV bancaire illisible : ${erreurs[0]}`);
+  }
+  const { importes, doublons, ids } = await persisterLignesBancaires(societeId, lignes);
+  return { lignes: lignes.length, importes, doublons, erreurs, ids };
 }
 
 export async function listerFlux(societeId: number, statut?: string) {

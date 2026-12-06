@@ -112,6 +112,14 @@ export class ApiService {
   renouvelerSCA(id: number) { return this.http.post(`${this.base}/banque/connexions/${id}/renouveler-sca`, {}, { headers: this.headers() }); }
   rappelsSCA() { return this.http.get(`${this.base}/banque/rappels-sca`, { headers: this.headers() }); }
   importCsvBanque(csv: string, compteIban?: string) { return this.http.post(`${this.base}/banque/import-csv`, { csv, compteIban }, { headers: this.headers() }); }
+  importExportBanque(file: File) {
+    const q = new URLSearchParams({ nom: file.name });
+    return this.http.post(`${this.base}/banque/import-export?${q.toString()}`, file, { headers: this.headers() });
+  }
+  deposerDocumentBanque(file: File, categorie: "FACTURE" | "RELEVE") {
+    const q = new URLSearchParams({ nom: file.name, categorie });
+    return this.http.post(`${this.base}/pieces?${q.toString()}`, file, { headers: this.headers() });
+  }
   importCsvFlux(contenu: string) {
     return this.http.post(`${this.base}/flux/import-csv`, { contenu }, { headers: this.headers() });
   }

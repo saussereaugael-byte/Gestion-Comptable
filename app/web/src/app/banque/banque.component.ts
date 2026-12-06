@@ -62,11 +62,56 @@ import { ApiService } from "../api.service";
       <ul><li *ngFor="let r of rappels">{{ r.banque }} — {{ r.compteIban }} : expire le {{ r.expireLe }}</li></ul>
     </section>
 
-    <section aria-labelledby="t-csv">
-      <h2 id="t-csv">Import CSV annualisé (mode dégradé, BAN-11)</h2>
-      <label for="csv">Export bancaire CSV (texte)</label>
-      <textarea id="csv" rows="4" [(ngModel)]="csv"></textarea>
-      <button class="btn-primary" (click)="importer()">Importer</button>
+    <section aria-labelledby="t-import-manuel">
+      <h2 id="t-import-manuel">Chargement manuel (mode dégradé, BAN-11/13/14/15)</h2>
+
+      <fieldset class="justificatifs">
+        <legend>Export comptable généré par l'application bancaire</legend>
+        <p class="muted">Export comptable annualisé au format <strong>CSV, OFX ou QIF</strong> (détection automatique), tel que généré par l'application bancaire — déposé depuis le dossier <code>BANQUE_&lt;période&gt;</code> de l'export (BAN-11/15). Un seul fichier.</p>
+        <div
+          class="dropzone"
+          [class.dragover]="dragOver['export']"
+          (dragover)="$event.preventDefault(); dragOver['export'] = true"
+          (dragleave)="dragOver['export'] = false"
+          (drop)="onDrop($event, 'export')"
+        >
+          <label for="fichier-export">Glissez-déposez le fichier export ici, ou choisissez-le :</label>
+          <input id="fichier-export" type="file" accept=".csv,.ofx,.qif,.qfx" (change)="onFiles($event, 'export')" />
+        </div>
+        <p role="status" aria-live="polite" class="muted">{{ statutExport }}</p>
+      </fieldset>
+
+      <fieldset class="justificatifs">
+        <legend>Factures</legend>
+        <p class="muted">Déposez les factures extraites (PDF, images) — classement dans le bac de pièces, détection de doublon par empreinte, indexation OCR (BAN-13).</p>
+        <div
+          class="dropzone"
+          [class.dragover]="dragOver['factures']"
+          (dragover)="$event.preventDefault(); dragOver['factures'] = true"
+          (dragleave)="dragOver['factures'] = false"
+          (drop)="onDrop($event, 'factures')"
+        >
+          <label for="fichiers-factures">Glissez-déposez les factures ici, ou choisissez-les :</label>
+          <input id="fichiers-factures" type="file" multiple accept=".pdf,image/*" (change)="onFiles($event, 'factures')" />
+        </div>
+        <p role="status" aria-live="polite" class="muted">{{ statutFactures }}</p>
+      </fieldset>
+
+      <fieldset class="justificatifs">
+        <legend>Relevés bancaires</legend>
+        <p class="muted">Déposez <strong>tous les relevés bancaires</strong> de la période en une fois (multi-fichiers, PDF ou images) — détection de doublon par empreinte, indexation OCR (BAN-14).</p>
+        <div
+          class="dropzone"
+          [class.dragover]="dragOver['releves']"
+          (dragover)="$event.preventDefault(); dragOver['releves'] = true"
+          (dragleave)="dragOver['releves'] = false"
+          (drop)="onDrop($event, 'releves')"
+        >
+          <label for="fichiers-releves">Glissez-déposez les relevés bancaires ici, ou choisissez-les :</label>
+          <input id="fichiers-releves" type="file" multiple accept=".pdf,image/*" (change)="onFiles($event, 'releves')" />
+        </div>
+        <p role="status" aria-live="polite" class="muted">{{ statutReleves }}</p>
+      </fieldset>
     </section>
 
     <section aria-labelledby="t-rapprochement">
@@ -94,7 +139,10 @@ export class BanqueComponent implements OnInit {
   rappels: any[] = [];
   rapprochement: any[] = [];
   nouvelle = { banque: "", compteIban: "" };
-  csv = "";
+  dragOver: Record<string, boolean> = {};
+  statutExport = "";
+  statutFactures = "";
+  statutReleves = "";
   statut = "";
 
   constructor(private api: ApiService) {}
@@ -157,11 +205,49 @@ export class BanqueComponent implements OnInit {
       error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
     });
   }
-  importer(): void {
-    this.api.importCsvBanque(this.csv).subscribe({
-      next: (r: any) => (this.statut = `Import : ${r.importes} ligne(s), ${r.doublons} doublon(s)`),
-      error: (e) => (this.statut = `Erreur import : ${e.error?.message ?? e.message}`),
-    });
+  onFiles(e: any, zone: string): void {
+    const fichiers: File[] = Array.from(e.target.files ?? []);
+    this.traiterZone(zone, fichiers);
+    e.target.value = "";
+  }
+
+  onDrop(e: DragEvent, zone: string): void {
+    e.preventDefault();
+    this.dragOver[zone] = false;
+    const fichiers: File[] = Array.from(e.dataTransfer?.files ?? []);
+    this.traiterZone(zone, fichiers);
+  }
+
+  /** BAN-11 : zone « export » (un fichier CSV/OFX/QIF) ; BAN-13/14 : zones « factures » / « releves » (multi-fichiers). */
+  private traiterZone(zone: string, fichiers: File[]): void {
+    if (fichiers.length === 0) return;
+    if (zone === "export") {
+      const f = fichiers[0];
+      this.statutExport = `Import de ${f.name}…`;
+      this.api.importExportBanque(f).subscribe({
+        next: (r: any) => (this.statutExport = `${f.name} (${r.format}) : ${r.importes} ligne(s) importée(s), ${r.doublons} doublon(s), ${r.virementsInternes ?? 0} virement(s) interne(s)`),
+        error: (e) => (this.statutExport = `${f.name} : erreur (${e.error?.message ?? e.message})`),
+      });
+      return;
+    }
+    const categorie = zone === "factures" ? "FACTURE" : "RELEVE";
+    const majStatut = (msg: string) => { if (zone === "factures") this.statutFactures = msg; else this.statutReleves = msg; };
+    majStatut(`Dépôt de ${fichiers.length} document(s)…`);
+    let faits = 0;
+    for (const f of fichiers) {
+      this.api.deposerDocumentBanque(f, categorie).subscribe({
+        next: () => {
+          faits++;
+          majStatut(`${faits}/${fichiers.length} déposé(s)`);
+        },
+        error: (err) => {
+          faits++;
+          majStatut(err?.error?.code === "DOUBLON"
+            ? `${f.name} : déjà déposé (empreinte identique)`
+            : `${f.name} : erreur (${err?.error?.message ?? err.status})`);
+        },
+      });
+    }
   }
   chargerRapprochement(): void {
     this.api.rapprochement().subscribe({

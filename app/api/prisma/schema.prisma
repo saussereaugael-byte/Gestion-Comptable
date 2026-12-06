@@ -137,6 +137,7 @@ model Piece {
   stockage     String        @default("LOCAL") // LOCAL | S3
   chemin       String? // chemin relatif de stockage (MVP local)
   texteExtrait String? // indexation : texte extrait du document (BAN-05)
+  categorie    String? // dépôt sur l'écran bancaire : FACTURE | RELEVE (BAN-13/14)
   createdAt    DateTime      @default(now())
 }
 

@@ -148,8 +148,14 @@ export async function importerCsv(societeId: number, csv: string, compteIban?: s
     crees.push(f.id);
     importes++;
   }
-  // BAN-07 : rattachement des virements internes (paire opposée, même date, même société)
-  const tous = await prisma.fluxBancaire.findMany({ where: { societeId, id: { in: crees } } });
+  const virements = await rattacherVirementsInternes(societeId, crees);
+  await audit(utilisateurId, "IMPORT_CSV_BANQUE", `importes:${importes} doublons:${doublons} virementsInternes:${virements}`);
+  return { importes, doublons, virementsInternes: virements, ids: crees };
+}
+
+/** BAN-07 : rattachement des virements internes (paire opposée, même date, même société). */
+export async function rattacherVirementsInternes(societeId: number, ids: number[]): Promise<number> {
+  const tous = await prisma.fluxBancaire.findMany({ where: { societeId, id: { in: ids } } });
   let virements = 0;
   for (const f of tous) {
     if (f.lienInterneId) continue;
@@ -168,8 +174,7 @@ export async function importerCsv(societeId: number, csv: string, compteIban?: s
       virements++;
     }
   }
-  await audit(utilisateurId, "IMPORT_CSV_BANQUE", `importes:${importes} doublons:${doublons} virementsInternes:${virements}`);
-  return { importes, doublons, virementsInternes: virements, ids: crees };
+  return virements;
 }
 
 // ---------- BAN-04/06 : justificatifs et rapprochement à trois temps ----------

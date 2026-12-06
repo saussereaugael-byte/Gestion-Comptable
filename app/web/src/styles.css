@@ -44,6 +44,14 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .error { color: var(--ice-danger); font-size: 12px; font-weight: 600; margin-top: 8px; }
 main, form { display: block; padding: 0 24px 40px; max-width: 1100px; }
 
+/* ---------- Encarts glisser-déposer (justificatifs, export bancaire, factures, relevés) ---------- */
+fieldset.justificatifs { border: 1px solid var(--ice-line); border-radius: 10px; background: var(--ice-surface); padding: 14px 16px; margin: 0 0 16px; }
+fieldset.justificatifs legend { font-weight: 700; padding: 0 6px; }
+.dropzone { border: 2px dashed var(--ice-accent-ink); border-radius: 10px; background: var(--ice-note-bg); padding: 22px; text-align: center; color: var(--ice-muted); font-size: 12.5px; }
+.dropzone strong { color: var(--ice-accent-ink); }
+.dropzone.dragover { background: #D9EDF9; border-color: #0B5FFF; }
+.dropzone input[type="file"] { margin-top: 8px; width: auto; }
+
 /* ---------- Visuels saisonniers (surcouches de variables — RGAA AA) ---------- */
 /* Hiver (Iceberg) = :root par défaut. Sélection auto selon la date + switch (data-theme). */
 :root[data-theme="printemps"] {
