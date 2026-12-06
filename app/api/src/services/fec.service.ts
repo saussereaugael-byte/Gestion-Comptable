@@ -38,8 +38,8 @@ export async function exportFEC(exerciceId: number): Promise<string> {
         fmt(l.debit),
         fmt(l.credit),
         l.debit > 0 ? "D" : "C",
-        "", // DateLettrage (lettrage non livré en MVP)
-        "", // Lettrage
+        l.dateLettrage ?? "", // DateLettrage (AFF-04)
+        l.lettrage ?? "", // Lettrage (AFF-04)
         "", // DateValidation
         "", // Montantdevise
         "", // Idevise

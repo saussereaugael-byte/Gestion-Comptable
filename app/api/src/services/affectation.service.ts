@@ -239,7 +239,7 @@ export async function suggestionDepuisDocuments(
   const idsValides = flux.map((f) => f.id);
 
   // pièces explicites, ou pièces rattachées aux flux sélectionnés (AFF-11)
-  const pieces = pieceIds?.length
+  let pieces = pieceIds?.length
     ? await prisma.piece.findMany({ where: { id: { in: pieceIds }, societeId } })
     : await prisma.piece.findMany({ where: { societeId, fluxId: { in: idsValides } } });
   if (pieces.length === 0) throw new Error("Aucun justificatif déposé à lire (déposez le tableau d'amortissement ou l'échéancier via l'encart « Justificatif(s) »)");

@@ -34,7 +34,8 @@ export async function audit(utilisateurId: number | undefined, action: string, e
 }
 
 export async function numeroEcriture(exerciceId: number, journalCode: string): Promise<string> {
-  const count = await prisma.ecriture.count({ where: { exerciceId } });
+  // ECART-NUM corrigé : séquence par journal (et non par exercice global)
+  const count = await prisma.ecriture.count({ where: { exerciceId, journal: { code: journalCode } } });
   return `${journalCode}-${String(count + 1).padStart(5, "0")}`;
 }
 
@@ -167,6 +168,49 @@ export async function balance(exerciceId: number) {
       solde: x.debit - x.credit,
     }))
     .sort((a, b) => a.code.localeCompare(b.code));
+}
+
+// ---------- AFF-04 : lettrage bancaire ----------
+
+/** Lettre deux lignes d'écritures (même société) : code de lettrage + date, tracé en audit. */
+export async function lettrerLignes(
+  societeId: number,
+  ecritureA: number,
+  ligneA: number | undefined,
+  ecritureB: number,
+  ligneB: number | undefined,
+  utilisateurId?: number
+) {
+  const eA = await prisma.ecriture.findUnique({ where: { id: ecritureA }, include: { exercice: true, lignes: true } });
+  const eB = await prisma.ecriture.findUnique({ where: { id: ecritureB }, include: { exercice: true, lignes: true } });
+  if (!eA || !eB || eA.exercice.societeId !== societeId || eB.exercice.societeId !== societeId) {
+    throw new Error("Écritures introuvables pour cette société");
+  }
+  const lA = eA.lignes.find((l) => l.id === ligneA) ?? eA.lignes[0];
+  const lB = eB.lignes.find((l) => l.id === ligneB) ?? eB.lignes[0];
+  if (!lA || !lB) throw new Error("Lignes introuvables");
+  // contrôle : montants opposés sur le même compte (lettrage bancaire)
+  if (lA.compteId !== lB.compteId) throw new Error("Le lettrage porte sur le même compte (ex. 411 client)");
+  const ok = (lA.debit > 0 && Math.abs(lA.debit - lB.credit) <= 0.005) || (lA.credit > 0 && Math.abs(lA.credit - lB.debit) <= 0.005);
+  if (!ok) throw new Error("Montants non opposés : lettrage refusé");
+  const count = await prisma.ligneEcriture.count({ where: { lettrage: { not: null }, ecriture: { exercice: { societeId } } } });
+  const code = `L${String(count + 1).padStart(4, "0")}`;
+  const today = `${String(new Date().getDate()).padStart(2, "0")}/${String(new Date().getMonth() + 1).padStart(2, "0")}/${new Date().getFullYear()}`;
+  await prisma.ligneEcriture.update({ where: { id: lA.id }, data: { lettrage: code, dateLettrage: today } });
+  await prisma.ligneEcriture.update({ where: { id: lB.id }, data: { lettrage: code, dateLettrage: today } });
+  await audit(utilisateurId, "LETTRAGE", `code:${code} lignes:${lA.id},${lB.id}`);
+  return { code, dateLettrage: today, lignes: [lA.id, lB.id] };
+}
+
+export async function listerLettrage(societeId: number, code?: string) {
+  return prisma.ligneEcriture.findMany({
+    where: {
+      lettrage: code ? code : { not: null },
+      ecriture: { exercice: { societeId }, statut: "VALIDEE" },
+    },
+    include: { ecriture: { include: { journal: true } }, compte: true },
+    orderBy: [{ lettrage: "asc" }, { id: "asc" }],
+  });
 }
 
 export async function grandLivre(exerciceId: number, compteCode?: string) {

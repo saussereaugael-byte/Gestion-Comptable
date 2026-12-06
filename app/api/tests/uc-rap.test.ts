@@ -156,7 +156,7 @@ describe("UC-RAP-01 — ventilation propre par échéance depuis le document dé
     expect(r.status).toBe(200);
     expect(r.body.valides).toBe(12);
     // la 1ère écriture (janvier) : 164=800 / 6611=200 ; la 12e (décembre) : 164=910 / 6611=90
-    const e1 = await prisma.fluxBancaire.findUniqueOrThrow({ where: { id: ids12[0] } });
+    const e1 = await prisma.fluxBancaire.findUniqueOrThrow({ where: { id: ids12[0] }, include: { } });
     const ecriture1 = await prisma.ecriture.findUniqueOrThrow({ where: { id: e1.ecritureId! }, include: { lignes: { include: { compte: true } } } });
     const d164 = ecriture1.lignes.find((l) => l.compte.code === "164")!;
     const d6611 = ecriture1.lignes.find((l) => l.compte.code === "6611")!;
