@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import { audit } from "./compta.service";
 import { normaliserTiers } from "./affectation.service";
+import { clesEcrituresBanque } from "./csv-bancaire.service";
 
 const prisma = new PrismaClient();
 
@@ -118,6 +119,8 @@ export async function importerCsv(societeId: number, csv: string, compteIban?: s
   const lignes = csv.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0 && !l.toLowerCase().startsWith("date"));
   let importes = 0;
   let doublons = 0;
+  let dejaEnComptabilite = 0;
+  const clesComptabilite = await clesEcrituresBanque(societeId);
   const crees: number[] = [];
   for (const l of lignes) {
     const cols = l.split(/[;\t]/).map((c) => c.trim().replace(/^"|"$/g, ""));
@@ -134,6 +137,11 @@ export async function importerCsv(societeId: number, csv: string, compteIban?: s
       doublons++;
       continue;
     }
+    // BAN-16 : écriture bancaire (compte 512) déjà en base → ligne conservée, non réimportée
+    if (clesComptabilite.has(`${date}|${Math.abs(montant).toFixed(2)}`)) {
+      dejaEnComptabilite++;
+      continue;
+    }
     const f = await prisma.fluxBancaire.create({
       data: {
         societeId,
@@ -148,8 +156,14 @@ export async function importerCsv(societeId: number, csv: string, compteIban?: s
     crees.push(f.id);
     importes++;
   }
-  // BAN-07 : rattachement des virements internes (paire opposée, même date, même société)
-  const tous = await prisma.fluxBancaire.findMany({ where: { societeId, id: { in: crees } } });
+  const virements = await rattacherVirementsInternes(societeId, crees);
+  await audit(utilisateurId, "IMPORT_CSV_BANQUE", `importes:${importes} doublons:${doublons} dejaEnComptabilite:${dejaEnComptabilite} virementsInternes:${virements}`);
+  return { importes, doublons, dejaEnComptabilite, virementsInternes: virements, ids: crees };
+}
+
+/** BAN-07 : rattachement des virements internes (paire opposée, même date, même société). */
+export async function rattacherVirementsInternes(societeId: number, ids: number[]): Promise<number> {
+  const tous = await prisma.fluxBancaire.findMany({ where: { societeId, id: { in: ids } } });
   let virements = 0;
   for (const f of tous) {
     if (f.lienInterneId) continue;
@@ -168,8 +182,7 @@ export async function importerCsv(societeId: number, csv: string, compteIban?: s
       virements++;
     }
   }
-  await audit(utilisateurId, "IMPORT_CSV_BANQUE", `importes:${importes} doublons:${doublons} virementsInternes:${virements}`);
-  return { importes, doublons, virementsInternes: virements, ids: crees };
+  return virements;
 }
 
 // ---------- BAN-04/06 : justificatifs et rapprochement à trois temps ----------

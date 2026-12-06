@@ -82,6 +82,7 @@ export function metaPiece(p: Piece) {
     type: p.type,
     empreinte: p.empreinte,
     stockage: p.stockage,
+    categorie: p.categorie,
     fluxId: p.fluxId,
     ecritureId: p.ecritureId,
     createdAt: p.createdAt,
@@ -96,6 +97,7 @@ export async function deposerPiece(args: {
   contenu: Buffer;
   fluxId?: number;
   ecritureId?: number;
+  categorie?: string;
 }): Promise<Piece> {
   const { societeId, utilisateurId, nom, type, contenu } = args;
   if (args.fluxId) {
@@ -132,18 +134,20 @@ export async function deposerPiece(args: {
       texteExtrait,
       fluxId: args.fluxId ?? null,
       ecritureId: args.ecritureId ?? null,
+      categorie: args.categorie ?? null,
     },
   });
   await audit(utilisateurId, "DEPOT_PIECE", `piece:${piece.id}`);
   return piece;
 }
 
-export async function listerPieces(societeId: number, fluxId?: number, ecritureId?: number): Promise<Piece[]> {
+export async function listerPieces(societeId: number, opts?: { fluxId?: number; ecritureId?: number; categorie?: string }): Promise<Piece[]> {
   return prisma.piece.findMany({
     where: {
       societeId,
-      ...(fluxId ? { fluxId } : {}),
-      ...(ecritureId ? { ecritureId } : {}),
+      ...(opts?.fluxId ? { fluxId: opts.fluxId } : {}),
+      ...(opts?.ecritureId ? { ecritureId: opts.ecritureId } : {}),
+      ...(opts?.categorie ? { categorie: opts.categorie } : {}),
     },
     orderBy: { id: "desc" },
   });

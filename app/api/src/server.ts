@@ -22,6 +22,7 @@ import {
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
 import { genererPdf } from "./services/pdf.service";
 import { importerCsvBancaire } from "./services/csv-bancaire.service";
+import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
 import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
 } from "./services/banque.service";
@@ -334,8 +335,9 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25
     const type = String(req.headers["content-type"] ?? "application/octet-stream");
     const fluxId = req.query.fluxId ? Number(req.query.fluxId) : undefined;
     const ecritureId = req.query.ecritureId ? Number(req.query.ecritureId) : undefined;
-    if (!fluxId && !ecritureId) {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "fluxId ou ecritureId requis" });
+    const categorie = req.query.categorie ? String(req.query.categorie) : undefined; // BAN-13/14 : FACTURE | RELEVE
+    if (!fluxId && !ecritureId && !categorie) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "fluxId, ecritureId ou categorie requis" });
     }
     const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
     if (contenu.length === 0) {
@@ -349,6 +351,7 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25
       contenu,
       fluxId,
       ecritureId,
+      categorie,
     });
     res.status(201).json({ piece: metaPiece(piece) });
   } catch (err) {
@@ -364,11 +367,11 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25
 });
 
 app.get("/api/v1/pieces", authMiddleware, async (req: AuthRequest, res) => {
-  const pieces = await listerPieces(
-    req.user!.societeId,
-    req.query.fluxId ? Number(req.query.fluxId) : undefined,
-    req.query.ecritureId ? Number(req.query.ecritureId) : undefined
-  );
+  const pieces = await listerPieces(req.user!.societeId, {
+    fluxId: req.query.fluxId ? Number(req.query.fluxId) : undefined,
+    ecritureId: req.query.ecritureId ? Number(req.query.ecritureId) : undefined,
+    categorie: req.query.categorie ? String(req.query.categorie) : undefined,
+  });
   res.json({ pieces: pieces.map(metaPiece) });
 });
 
@@ -628,6 +631,18 @@ app.post("/api/v1/banque/import-csv", authMiddleware, async (req: AuthRequest, r
     const { csv, compteIban } = req.body ?? {};
     if (!csv || typeof csv !== "string") return res.status(400).json({ code: "BAD_REQUEST", message: "csv requis" });
     res.status(201).json(await importerCsv(req.user!.societeId, csv, compteIban, req.user!.id));
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// BAN-11 : import manuel d'un export comptable bancaire annualisé déposé en fichier (CSV, OFX ou QIF)
+app.post("/api/v1/banque/import-export", authMiddleware, express.raw({ type: "*/*", limit: "25mb" }), async (req: AuthRequest, res) => {
+  try {
+    const nom = String(req.query.nom ?? "export");
+    const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
+    if (contenu.length === 0) return res.status(400).json({ code: "BAD_REQUEST", message: "fichier vide" });
+    res.status(201).json(await importerExportBancaire(req.user!.societeId, nom, decoderContenuExport(contenu), req.user!.id));
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }

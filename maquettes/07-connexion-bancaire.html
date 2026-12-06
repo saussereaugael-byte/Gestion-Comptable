@@ -60,10 +60,15 @@
         <p class="small muted">Authentification forte (SCA) renouvelée tous les 90 jours avec rappels avant expiration (BAN-02). Historique importé : 90 jours (PSD2).</p>
       </div>
       <div class="card">
-        <h2>Mode dégradé — export CSV annualisé</h2>
-        <p class="small">Si la banque n'est pas connectable en PSD2, chargez les <strong>exports comptables annualisés au format CSV</strong> (date, libellé, débit, crédit, référence) :</p>
-        <div class="dropzone"><strong>Glissez-déposez votre fichier .csv ici</strong><br>ou <a href="#">parcourez vos fichiers</a> — exports annualisés acceptés (BAN-11)</div>
-        <p class="small muted">Dernier import CSV : exercices 2024–2026 chargés le 03/12/2026 · 1 842 lignes · contrôle de doublons appliqué.</p>
+        <h2>Mode dégradé — chargement manuel (BAN-11/13/14/15)</h2>
+        <p class="small">Si la banque n'est pas connectable en PSD2, déposez les fichiers générés par <strong>l'application bancaire</strong> (arborescence <code>&lt;SOCIÉTÉ&gt;_&lt;période&gt;_EXPORT/BANQUE_&lt;période&gt;/</code>) :</p>
+        <p class="small"><strong>Export comptable généré par l'application bancaire</strong> — formats acceptés : <strong>CSV, OFX, QIF</strong> (détection automatique) :</p>
+        <div class="dropzone"><strong>Glissez-déposez le fichier export ici</strong> (.csv, .ofx, .qif)<br>ou <a href="#">parcourez vos fichiers</a> — un seul fichier, contrôle de doublons (BAN-11)</div>
+        <p class="small"><strong>Factures</strong> — factures extraites (PDF, images) :</p>
+        <div class="dropzone"><strong>Glissez-déposez les factures ici</strong><br>ou <a href="#">parcourez vos fichiers</a> (BAN-13)</div>
+        <p class="small"><strong>Relevés bancaires</strong> — tous les relevés de la période, multi-fichiers :</p>
+        <div class="dropzone"><strong>Glissez-déposez les relevés bancaires ici</strong><br>ou <a href="#">parcourez vos fichiers</a> (BAN-14)</div>
+        <p class="small muted">Dernier import : GAEL_&amp;_ASEL_2026-11-01_2026-11-30_EXPORT/BANQUE_2026-11-01_2026-11-30 le 03/12/2026 · 1 842 lignes · contrôle de doublons appliqué.</p>
       </div>
     </div>
 
