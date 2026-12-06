@@ -9,7 +9,7 @@ const prisma = new PrismaClient();
 // Axe BAN-01/02/03/10 (CDC §2.5, SFD §6.5) : connexions bancaires RÉELLES
 // attendues pour Qonto et Shine (open banking), multi-comptes, synchro manuelle,
 // historique 90 jours, anti-doublon, SCA 90 j, identifiants chiffrés au repos.
-// ECART-BAN-QONTO / ECART-BAN-SHINE : connexions réelles Qonto/Shine non encore livrées — tests skippés en attendant (convention ECART-xx).
+// Connexions réelles Qonto/Shine livrées (banque-connecteurs.service.ts) — tests actifs.
 // Les appels réseau banque sont mockés (vi.stubGlobal fetch) : aucun vrai
 // identifiant ni aucune donnée bancaire réelle n'est utilisé.
 
@@ -99,7 +99,7 @@ afterAll(async () => {
 });
 
 describe("BAN-01 — Fournisseurs de connexion bancaire supportés", () => {
-  it.skip("GET /api/v1/connexions-bancaires liste Qonto et Shine (sans aucun secret)", async () => {
+  it("GET /api/v1/connexions-bancaires liste Qonto et Shine (sans aucun secret)", async () => {
     const r = await request(app).get("/api/v1/connexions-bancaires").set(H());
     expect(r.status).toBe(200);
     const ids = r.body.fournisseurs.map((f: any) => f.id);
@@ -110,27 +110,27 @@ describe("BAN-01 — Fournisseurs de connexion bancaire supportés", () => {
     expect(JSON.stringify(r.body)).not.toContain("cle-fictive");
   });
 
-  it.skip("refuse sans token (401)", async () => {
+  it("refuse sans token (401)", async () => {
     const r = await request(app).get("/api/v1/connexions-bancaires");
     expect(r.status).toBe(401);
   });
 });
 
 describe("BAN-02 / CFG-06 — Enregistrement chiffré des identifiants (Qonto, Shine)", () => {
-  it.skip("PUT QONTO : rôle CLOTURE requis (SAISIE → 403)", async () => {
+  it("PUT QONTO : rôle CLOTURE requis (SAISIE → 403)", async () => {
     const r = await request(app).put("/api/v1/connexions-bancaires/QONTO")
       .set("Authorization", `Bearer ${tokenSaisie}`)
       .send({ identifiants: { apiKey: "cle-fictive", secretKey: "secret-fictif" } });
     expect(r.status).toBe(403);
   });
 
-  it.skip("PUT QONTO : fournisseur inconnu → 400/404", async () => {
+  it("PUT QONTO : fournisseur inconnu → 400/404", async () => {
     const r = await request(app).put("/api/v1/connexions-bancaires/BANQUE_INCONNUE").set(H())
       .send({ identifiants: { apiKey: "x" } });
     expect([400, 404]).toContain(r.status);
   });
 
-  it.skip("PUT QONTO : identifiants stockés CHIFFRÉS au repos (AES-256-GCM, jamais en clair)", async () => {
+  it("PUT QONTO : identifiants stockés CHIFFRÉS au repos (AES-256-GCM, jamais en clair)", async () => {
     const r = await request(app).put("/api/v1/connexions-bancaires/QONTO").set(H())
       .send({ identifiants: { apiKey: "cle-fictive-qonto", secretKey: "secret-fictif-qonto" } });
     expect([200, 201]).toContain(r.status);
@@ -143,7 +143,7 @@ describe("BAN-02 / CFG-06 — Enregistrement chiffré des identifiants (Qonto, S
     expect(JSON.stringify(r.body)).not.toContain("secret-fictif-qonto");
   });
 
-  it.skip("PUT SHINE : mêmes exigences (clientId/clientSecret chiffrés)", async () => {
+  it("PUT SHINE : mêmes exigences (clientId/clientSecret chiffrés)", async () => {
     const r = await request(app).put("/api/v1/connexions-bancaires/SHINE").set(H())
       .send({ identifiants: { clientId: "cid-fictif", clientSecret: "cs-fictif" } });
     expect([200, 201]).toContain(r.status);
@@ -153,13 +153,13 @@ describe("BAN-02 / CFG-06 — Enregistrement chiffré des identifiants (Qonto, S
     expect(shine!.valeurChiffree).not.toContain("cs-fictif");
   });
 
-  it.skip("identifiants manquants → 400", async () => {
+  it("identifiants manquants → 400", async () => {
     const r = await request(app).put("/api/v1/connexions-bancaires/QONTO").set(H())
       .send({ identifiants: { apiKey: "seule-cle" } });
     expect(r.status).toBe(400);
   });
 
-  it.skip("DELETE supprime la connexion (2e appel → 404)", async () => {
+  it("DELETE supprime la connexion (2e appel → 404)", async () => {
     const r = await request(app).delete("/api/v1/connexions-bancaires/QONTO").set(H());
     expect(r.status).toBe(200);
     const again = await request(app).delete("/api/v1/connexions-bancaires/QONTO").set(H());
@@ -168,7 +168,7 @@ describe("BAN-02 / CFG-06 — Enregistrement chiffré des identifiants (Qonto, S
 });
 
 describe("BAN-01/10 — Test de connexion et synchronisation Qonto (fetch mocké)", () => {
-  it.skip("POST .../QONTO/tester : connexion OK (200) avec les identifiants enregistrés", async () => {
+  it("POST .../QONTO/tester : connexion OK (200) avec les identifiants enregistrés", async () => {
     await request(app).put("/api/v1/connexions-bancaires/QONTO").set(H())
       .send({ identifiants: { apiKey: "cle-fictive", secretKey: "secret-fictif" } });
     vi.stubGlobal("fetch", mockFetchQonto());
@@ -178,14 +178,14 @@ describe("BAN-01/10 — Test de connexion et synchronisation Qonto (fetch mocké
     vi.unstubAllGlobals();
   });
 
-  it.skip("POST .../QONTO/tester : identifiants invalides côté Qonto → 401", async () => {
+  it("POST .../QONTO/tester : identifiants invalides côté Qonto → 401", async () => {
     vi.stubGlobal("fetch", mockFetchQonto({ orgStatus: 401 }));
     const r = await request(app).post("/api/v1/connexions-bancaires/QONTO/tester").set(H());
     expect(r.status).toBe(401);
     vi.unstubAllGlobals();
   });
 
-  it.skip("POST .../QONTO/synchroniser : importe les transactions des 2 comptes (multi-comptes), signes et dates JJ/MM/AAAA", async () => {
+  it("POST .../QONTO/synchroniser : importe les transactions des 2 comptes (multi-comptes), signes et dates JJ/MM/AAAA", async () => {
     vi.stubGlobal("fetch", mockFetchQonto());
     const r = await request(app).post("/api/v1/connexions-bancaires/QONTO/synchroniser").set(H()).send({});
     expect(r.status).toBe(200);
@@ -203,7 +203,7 @@ describe("BAN-01/10 — Test de connexion et synchronisation Qonto (fetch mocké
     vi.unstubAllGlobals();
   });
 
-  it.skip("synchronisation idempotente : 2e passage importe 0 doublon de plus (BAN-03)", async () => {
+  it("synchronisation idempotente : 2e passage importe 0 doublon de plus (BAN-03)", async () => {
     vi.stubGlobal("fetch", mockFetchQonto());
     const r = await request(app).post("/api/v1/connexions-bancaires/QONTO/synchroniser").set(H()).send({});
     expect(r.status).toBe(200);
@@ -216,7 +216,7 @@ describe("BAN-01/10 — Test de connexion et synchronisation Qonto (fetch mocké
 });
 
 describe("BAN-01/10 — Connexion et synchronisation Shine (OAuth2, fetch mocké)", () => {
-  it.skip("POST .../SHINE/tester : OK après obtention du token OAuth2", async () => {
+  it("POST .../SHINE/tester : OK après obtention du token OAuth2", async () => {
     await request(app).put("/api/v1/connexions-bancaires/SHINE").set(H())
       .send({ identifiants: { clientId: "cid-fictif", clientSecret: "cs-fictif" } });
     vi.stubGlobal("fetch", mockFetchShine());
@@ -226,7 +226,7 @@ describe("BAN-01/10 — Connexion et synchronisation Shine (OAuth2, fetch mocké
     vi.unstubAllGlobals();
   });
 
-  it.skip("POST .../SHINE/synchroniser : importe la transaction (montant signé, date JJ/MM/AAAA)", async () => {
+  it("POST .../SHINE/synchroniser : importe la transaction (montant signé, date JJ/MM/AAAA)", async () => {
     await prisma.fluxBancaire.deleteMany({ where: { societeId } });
     vi.stubGlobal("fetch", mockFetchShine());
     const r = await request(app).post("/api/v1/connexions-bancaires/SHINE/synchroniser").set(H()).send({});
@@ -242,7 +242,7 @@ describe("BAN-01/10 — Connexion et synchronisation Shine (OAuth2, fetch mocké
 });
 
 describe("Isolation multi-sociétés des connexions bancaires", () => {
-  it.skip("la société B ne voit pas la connexion Qonto de la société A", async () => {
+  it("la société B ne voit pas la connexion Qonto de la société A", async () => {
     const r = await request(app).get("/api/v1/connexions-bancaires").set("Authorization", `Bearer ${tokenAutreSociete}`);
     expect(r.status).toBe(200);
     const qonto = r.body.fournisseurs.find((f: any) => f.id === "QONTO");

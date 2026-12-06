@@ -3,6 +3,11 @@ import { balance, creerEcriture, validerEcriture, audit, LigneInput } from "./co
 
 const prisma = new PrismaClient();
 
+const parseDate = (d: string) => {
+  const [j, m, a] = d.split("/").map(Number);
+  return (a || 0) * 10000 + (m || 0) * 100 + (j || 0);
+};
+
 // ---------- États financiers (HIS-01) ----------
 
 interface PosteCR { code: string; libelle: string; montant: number }
@@ -112,7 +117,7 @@ export async function comparaison(societeId: number, exerciceIds: number[] | und
     ids = exs.map((e) => e.id);
   }
   const tous = await prisma.exercice.findMany({ where: { id: { in: ids }, societeId } });
-  const valides = tous.sort((a, b) => b.annee - a.annee);
+  const valides = tous.filter((e) => exerciceIds || true).sort((a, b) => b.annee - a.annee);
   const etats = [];
   for (const ex of valides) {
     const cr = await compteDeResultat(ex.id);

@@ -4,7 +4,7 @@ import helmet from "helmet";
 import argon2 from "argon2";
 import { PrismaClient } from "@prisma/client";
 import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
-import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, EcritureInput } from "./services/compta.service";
+import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, lettrerLignes, listerLettrage, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
 import {
@@ -22,6 +22,16 @@ import {
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
 import { genererPdf } from "./services/pdf.service";
 import { importerCsvBancaire } from "./services/csv-bancaire.service";
+import {
+  connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement,
+} from "./services/banque.service";
+import {
+  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, FOURNISSEURS,
+} from "./services/banque-connecteurs.service";
+
+async function aCleIA(societeId: number): Promise<boolean> {
+  return !!(await prisma.cleApi.findFirst({ where: { societeId, service: "IA" } }));
+}
 
 const prisma = new PrismaClient();
 const app = express();
@@ -232,7 +242,7 @@ app.post(
 app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const sug = await enregistrerSuggestion(Number(req.params.id), req.user!.societeId);
-    res.json({ suggestion: sug });
+    res.json({ suggestion: sug, ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
@@ -252,7 +262,7 @@ app.post("/api/v1/flux/valider-selection", authMiddleware, requireRole("VALIDATI
   try {
     const { exerciceId, ids, lignesParFlux } = req.body ?? {};
     const r = await validerSelection(req.user!.societeId, Number(exerciceId), ids ?? [], req.user!.id, lignesParFlux);
-    res.json(r);
+    res.json({ ...r, ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
@@ -552,7 +562,136 @@ app.post("/api/v1/od/regularisation", authMiddleware, async (req: AuthRequest, r
 app.post("/api/v1/od/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   const { libelle, montant } = req.body ?? {};
   if (!libelle) return res.status(400).json({ code: "BAD_REQUEST", message: "libelle requis" });
-  res.json({ suggestion: suggestionOD(String(libelle), montant ? Number(montant) : undefined) });
+  res.json({ suggestion: suggestionOD(String(libelle), montant ? Number(montant) : undefined), ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
+});
+
+// ---------- Banque : connexions PSD2, SCA, synchro, CSV, rapprochement (BAN-01…12) ----------
+app.get("/api/v1/banque/connexions", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ connexions: await listerConnexions(req.user!.societeId) });
+});
+
+app.post("/api/v1/banque/connexions", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { banque, compteIban } = req.body ?? {};
+    const c = await connecterCompte(req.user!.societeId, String(banque), String(compteIban), req.user!.id);
+    res.status(201).json({ connexion: c });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.delete("/api/v1/banque/connexions/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    await supprimerConnexion(Number(req.params.id), req.user!.societeId, req.user!.id);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// BAN-10 : synchro manuelle du compte sélectionné
+app.post("/api/v1/banque/connexions/:id/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await synchroniser(req.user!.societeId, Number(req.params.id), req.user!.id));
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// BAN-02 : renouvellement SCA (+90 jours) et rappels avant expiration
+app.post("/api/v1/banque/connexions/:id/renouveler-sca", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json({ connexion: await renouvelerSCA(Number(req.params.id), req.user!.societeId, req.user!.id) });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/banque/rappels-sca", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ rappels: await rappelsSCA(req.user!.societeId) });
+});
+
+// BAN-11 : import CSV annualisé (mode dégradé) avec contrôle de doublons
+app.post("/api/v1/banque/import-csv", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const { csv, compteIban } = req.body ?? {};
+    if (!csv || typeof csv !== "string") return res.status(400).json({ code: "BAD_REQUEST", message: "csv requis" });
+    res.status(201).json(await importerCsv(req.user!.societeId, csv, compteIban, req.user!.id));
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// BAN-06 : rapprochement à trois temps (flux + pièce + écriture) avec alertes
+app.get("/api/v1/flux/rapprochement", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await rapprochement(req.user!.societeId));
+});
+
+// ---------- Lettrage bancaire (AFF-04) ----------
+app.post("/api/v1/ecritures/lettrer", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const { ecritureA, ligneA, ecritureB, ligneB } = req.body ?? {};
+    if (!ecritureA || !ecritureB) return res.status(400).json({ code: "BAD_REQUEST", message: "ecritureA et ecritureB requis" });
+    res.json(await lettrerLignes(req.user!.societeId, Number(ecritureA), ligneA ? Number(ligneA) : undefined, Number(ecritureB), ligneB ? Number(ligneB) : undefined, req.user!.id));
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/lettrage", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ lettrages: await listerLettrage(req.user!.societeId, req.query.code ? String(req.query.code) : undefined) });
+});
+
+// ---------- DOC-07 : statut des clés API (clé IA requise par la SFD CFG-02) ----------
+app.get("/api/v1/configuration/cles/statut", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  const cles = await prisma.cleApi.findMany({ where: { societeId: req.user!.societeId }, select: { service: true } });
+  const services = ["IA", "BANQUE", "FACTURATION", "EDI"];
+  const presentes: Record<string, boolean> = {};
+  for (const sv of services) presentes[sv] = cles.some((c) => c.service === sv);
+  res.json({ iaRequise: true, services: presentes, avertissement: presentes.IA ? null : "Clé API IA non configurée (SFD CFG-02) : les suggestions IA restent en mode mock" });
+});
+
+// ---------- Connexions bancaires réelles Qonto / Shine (BAN-01/02/03/10) ----------
+// Identifiants chiffrés au repos (cleApi BANQUE_<FOURNISSEUR>, AES-256-GCM), jamais renvoyés.
+app.get("/api/v1/connexions-bancaires", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await listerFournisseurs(req.user!.societeId));
+});
+
+app.put("/api/v1/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const r = await enregistrerIdentifiants(req.user!.societeId, req.params.fournisseur, req.body?.identifiants ?? {}, req.user!.id);
+    res.status(200).json(r);
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "INCONNU" : st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.delete("/api/v1/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json(await supprimerIdentifiants(req.user!.societeId, req.params.fournisseur, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "INCONNU" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/connexions-bancaires/:fournisseur/tester", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await testerConnexion(req.user!.societeId, req.params.fournisseur, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "ECHEC_CONNEXION", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await synchroniserFournisseur(req.user!.societeId, req.params.fournisseur, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
+  }
 });
 
 // ---------- Santé ----------

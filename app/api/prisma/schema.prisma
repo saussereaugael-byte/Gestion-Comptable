@@ -113,6 +113,8 @@ model LigneEcriture {
   debit       Float    @default(0)
   credit      Float    @default(0)
   analytique  String?
+  lettrage    String?  // code de lettrage bancaire (AFF-04)
+  dateLettrage String? // JJ/MM/AAAA
 }
 
 model Piece {
@@ -150,6 +152,8 @@ model CleApi {
   valeurChiffree String // chiffrée au repos (AES-256-GCM)
   dateExpiration String?
   createdAt    DateTime @default(now())
+
+  @@unique([societeId, service])
 }
 
 model AuditLog {
@@ -188,6 +192,20 @@ model FluxBancaire {
   ecritureId    Int?
   suggestion    String?  // JSON de la suggestion IA (mock MVP)
   tiers         String?  // fournisseur / créancier / client déduit du libellé (AFF-09)
+  lienInterneId Int?     // virement interne rattaché (BAN-07)
   createdAt     DateTime @default(now())
   pieces        Piece[]
+}
+
+model ConnexionBanque {
+  id                    Int      @id @default(autoincrement())
+  societeId             Int
+  banque                String   // agrégateur PSD2 (ex. Powens/Bridge) ou nom de la banque
+  compteIban            String
+  consentementDu        String   // JJ/MM/AAAA — SCA (BAN-02)
+  consentementExpireLe  String   // JJ/MM/AAAA — renouvellement tous les 90 jours
+  statut                String   @default("ACTIF") // ACTIF | SCA_A_RENOUVELER | EXPIRE | REVOCATION
+  dernierRafraichissement String?
+  actif                 Boolean  @default(true)
+  createdAt             DateTime @default(now())
 }

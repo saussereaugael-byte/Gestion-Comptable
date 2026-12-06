@@ -11,7 +11,6 @@ const prisma = new PrismaClient();
 // dérogation tracée, exports CSV/PDF.
 
 let token = "";
-let tokenValidateur = "";
 let societeId = 0;
 let exerciceId = 0; // exercice 2027 de la société de test
 let exerciceSuivantId = 0;
@@ -44,14 +43,6 @@ beforeAll(async () => {
     data: { email: "cloture@compta.local", passwordHash: hash, role: "CLOTURE", societeId },
   });
   token = (await request(app).post("/api/v1/auth/login").send({ email: "cloture@compta.local", password: "cloture1234" })).body.token;
-
-  const hashV = await argon2.hash("valid1234");
-  await prisma.utilisateur.upsert({
-    where: { email: "validateur-cloture@compta.local" },
-    update: { role: "VALIDATION", societeId },
-    create: { email: "validateur-cloture@compta.local", passwordHash: hashV, role: "VALIDATION", societeId },
-  });
-  tokenValidateur = (await request(app).post("/api/v1/auth/login").send({ email: "validateur-cloture@compta.local", password: "valid1234" })).body.token;
 });
 
 afterAll(async () => {
@@ -71,6 +62,17 @@ afterAll(async () => {
 });
 
 const H = () => ({ Authorization: `Bearer ${token}` });
+
+let tokenValidateur = "";
+beforeAll(async () => {
+  const hash = await argon2.hash("valid1234");
+  await prisma.utilisateur.upsert({
+    where: { email: "validateur-cloture@compta.local" },
+    update: { role: "VALIDATION", societeId },
+    create: { email: "validateur-cloture@compta.local", passwordHash: hash, role: "VALIDATION", societeId },
+  });
+  tokenValidateur = (await request(app).post("/api/v1/auth/login").send({ email: "validateur-cloture@compta.local", password: "valid1234" })).body.token;
+});
 const HV = () => ({ Authorization: `Bearer ${tokenValidateur}` });
 
 async function creerValider(libelle: string, lignes: any[], date = "15/06/2027") {
@@ -201,7 +203,7 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
     await prisma.exercice.update({ where: { id: exerciceId }, data: { verrouille: true } });
   });
 
-  it("refuse la clôture d'un exercice d'une autre société (403)", async () => {
+  it("refuse la clôture d'un exercice d'une autre société (403) et la double clôture (422)", async () => {
     const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
     const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set("Authorization", `Bearer ${login.body.token}`).send({});
     expect(r.status).toBe(403);
