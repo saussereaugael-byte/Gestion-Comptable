@@ -225,7 +225,7 @@ export class BanqueComponent implements OnInit {
       const f = fichiers[0];
       this.statutExport = `Import de ${f.name}…`;
       this.api.importExportBanque(f).subscribe({
-        next: (r: any) => (this.statutExport = `${f.name} (${r.format}) : ${r.importes} ligne(s) importée(s), ${r.doublons} doublon(s), ${r.virementsInternes ?? 0} virement(s) interne(s)`),
+        next: (r: any) => (this.statutExport = `${f.name} (${r.format}) — ${r.message ?? `${r.importes} ligne(s) importée(s), ${r.doublons} doublon(s)`}`),
         error: (e) => (this.statutExport = `${f.name} : erreur (${e.error?.message ?? e.message})`),
       });
       return;

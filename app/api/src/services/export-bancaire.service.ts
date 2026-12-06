@@ -27,9 +27,11 @@ export interface ResultatImportExport {
   lignes: number;
   importes: number;
   doublons: number;
+  dejaEnComptabilite: number;
   virementsInternes: number;
   erreurs: string[];
   ids: number[];
+  message: string;
 }
 
 /** Détection du format : extension du fichier, sinon contenu (OFXHEADER/<OFX>, en-tête QIF « !Type: »). */
@@ -179,8 +181,13 @@ export async function importerExportBancaire(
     erreurs = r.erreurs;
     if (lignes.length === 0) throw new Error(`Export QIF illisible : ${erreurs[0] ?? "aucune transaction"}`);
   }
-  const { importes, doublons, ids } = await persisterLignesBancaires(societeId, lignes);
+  const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
   const virementsInternes = await rattacherVirementsInternes(societeId, ids);
-  await audit(utilisateurId, "IMPORT_EXPORT_BANQUE", `format:${format} fichier:${nom} importes:${importes} doublons:${doublons} virementsInternes:${virementsInternes}`);
-  return { format, lignes: lignes.length, importes, doublons, virementsInternes, erreurs, ids };
+  await audit(utilisateurId, "IMPORT_EXPORT_BANQUE", `format:${format} fichier:${nom} importes:${importes} doublons:${doublons} dejaEnComptabilite:${dejaEnComptabilite} virementsInternes:${virementsInternes}`);
+  // BAN-16 : message de résultat du contrôle — lignes existantes conservées, seules les nouvelles ajoutées
+  const message =
+    `${importes} ligne(s) nouvelle(s) ajoutée(s) — ${doublons} doublon(s) ignoré(s) (déjà importé(s)), ` +
+    `${dejaEnComptabilite} ligne(s) déjà présente(s) en comptabilité (écritures existantes conservées, non réimportées)` +
+    (virementsInternes > 0 ? ` — ${virementsInternes} virement(s) interne(s) rattaché(s)` : "");
+  return { format, lignes: lignes.length, importes, doublons, dejaEnComptabilite, virementsInternes, erreurs, ids, message };
 }

@@ -45,6 +45,15 @@ const QIF = [
   "^",
 ].join("\n");
 
+// En-tête CDC 24 colonnes, séparateur « ; » (format canonique banque FR)
+const ENTETE_CDC_TEST = [
+  "Transaction ID", "Date de la valeur", "Date d'opération", "IBAN", "Type de transaction",
+  "Transaction personnelle", "Category", "Débit", "Crédit", "Solde mouvement", "Solde bancaire",
+  "Libellé", "Nom de la contrepartie", "Montant HT", "Montant de TVA total", "Montant de TVA 20%",
+  "Montant de TVA 10%", "Montant de TVA 8.50%", "Montant de TVA 5.50%", "Montant de TVA 2.10%",
+  "Montant de TVA personnalisé", "Pièces", "Date d'ajout pièces", "Commentaire",
+].join(";");
+
 const CSV_EXPORT = [
   'Transaction ID;Date de la valeur;IBAN;Débit;Crédit;Libellé',
   '"TEXP-CSV-1";"10/11/2026";"FR76TEXP00000000000000000000";"9,99";"0,00";"Abonnement service test"',
@@ -178,6 +187,25 @@ describe("BAN-11 — Export conforme au CDC (24 colonnes type banque FR, sépara
     expect(f3.pieceNom).toBe("ACH_2026-11-23_test_ad54533a.jpg");
   });
 
+  it("lit les caractères spéciaux côté serveur : CSV « ; » canonique avec tabulation et accents dans un libellé entre guillemets", async () => {
+    const ligne = [
+      "TEXP-CDC-4", "26/11/2026", "26/11/2026", "FR7600000000000000000000000", "Carte", "Non", "DEFAULT",
+      "25,00", "0,00", "-25,00", "512,23", '"Paiement; test\tavec tab — éèê ÇA"', "Tiers Test B", "25,00",
+      "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "", "", "",
+    ].join(";");
+    const csv = [ENTETE_CDC.replace(/\t/g, ";"), ligne].join("\n");
+    const r = await request(app)
+      .post("/api/v1/banque/import-export?nom=BANQUE_2026-11-01_2026-11-30.csv")
+      .set(H())
+      .set("Content-Type", "text/csv; charset=utf-8")
+      .send(Buffer.from(csv, "utf8"));
+    expect(r.status).toBe(201);
+    expect(r.body.importes).toBe(1);
+    const f = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TEXP-CDC-4" } });
+    expect(f.libelle).toBe("Paiement; test\tavec tab — éèê ÇA");
+    expect(f.montant).toBe(-25);
+  });
+
   it("importe le même export encodé en Windows-1252 (accents en 0xE9, ex. « Débit »)", async () => {
     const lignesCp = LIGNES_CDC.map((l) =>
       l.replace("TEXP-CDC-", "TEXP-CP1252-").replace("6,65", "6,66").replace("172,68", "173,68").replace("9,33", "9,34")
@@ -194,6 +222,47 @@ describe("BAN-11 — Export conforme au CDC (24 colonnes type banque FR, sépara
     const f = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TEXP-CP1252-2" } });
     expect(f.libelle).toBe("MISTRAL.AI");
     expect(f.montant).toBe(-173.68);
+  });
+});
+
+describe("BAN-16 — Contrôle anti-doublon contre les écritures déjà en base", () => {
+  it("réextrait une ligne déjà présente en comptabilité (écriture 512) : conservée, non réimportée, message de résultat", async () => {
+    const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+    const journal = await prisma.journal.findFirstOrThrow({ where: { societeId: ex.societeId, code: "BQ" } });
+    const compte512 = await prisma.compte.findFirstOrThrow({ where: { exerciceId: ex.id, code: "512" } });
+    // Écriture bancaire déjà saisie pour le 05/11/2026, débit 6,66 au compte 512 (ex. saisie des 6 premiers mois)
+    const ecriture = await prisma.ecriture.create({
+      data: {
+        exerciceId: ex.id, journalId: journal.id, numero: "TEXP-ECR", date: "05/11/2026",
+        libelle: "Prélèvement déjà comptabilisé", origine: "BANQUE", statut: "VALIDEE",
+        lignes: { create: [{ compteId: compte512.id, libelle: "Banque", debit: 6.66, credit: 0 }] },
+      },
+    });
+    try {
+      const entete = ENTETE_CDC_TEST;
+      const lignes = [
+        ["TEXP-ECR-1", "05/11/2026", "05/11/2026", "FR7600000000000000000000000", "Prélèvement", "Non", "DEFAULT", "6,66", "0,00", "-6,66", "100,00", "Prélèvement réextrait novembre", "Tiers Test A", "6,66", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "", "", ""].join(";"),
+        ["TEXP-ECR-2", "27/11/2026", "27/11/2026", "FR7600000000000000000000000", "Virement", "Non", "DEFAULT", "0,00", "10,00", "10,00", "110,00", "Virement nouveau novembre", "Tiers Test B", "10,00", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "", "", ""].join(";"),
+      ];
+      const r = await request(app)
+        .post("/api/v1/banque/import-export?nom=BANQUE_2026-11-01_2026-11-30.csv")
+        .set(H())
+        .set("Content-Type", "text/csv; charset=utf-8")
+        .send(Buffer.from([entete, ...lignes].join("\n"), "utf8"));
+      expect(r.status).toBe(201);
+      expect(r.body.importes).toBe(1); // seule la ligne nouvelle est ajoutée
+      expect(r.body.dejaEnComptabilite).toBe(1); // la ligne déjà en écriture est conservée, non réimportée
+      expect(r.body.doublons).toBe(0);
+      expect(r.body.message).toMatch(/1 ligne\(s\) nouvelle/);
+      expect(r.body.message).toMatch(/déjà présente\(s\) en comptabilité/);
+      const existe = await prisma.fluxBancaire.findFirst({ where: { reference: "TEXP-ECR-1" } });
+      expect(existe).toBeNull();
+      const nouveau = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TEXP-ECR-2" } });
+      expect(nouveau.montant).toBe(10);
+    } finally {
+      await prisma.ligneEcriture.deleteMany({ where: { ecritureId: ecriture.id } });
+      await prisma.ecriture.delete({ where: { id: ecriture.id } });
+    }
   });
 });
 

@@ -31,16 +31,46 @@ export interface ResultatImportCsv {
   lignes: number;
   importes: number;
   doublons: number;
+  dejaEnComptabilite: number;
   erreurs: string[];
   ids: number[];
+}
+
+/**
+ * BAN-16 : empreintes des écritures bancaires déjà présentes en base
+ * (lignes au compte 512) : « date JJ/MM/AAAA | montant absolu ».
+ * Sert à détecter une ligne réextraite alors que l'écriture existe déjà
+ * (ex. six premiers mois déjà saisis, à nouveau dans l'export de novembre).
+ */
+export async function clesEcrituresBanque(societeId: number): Promise<Set<string>> {
+  const ecritures = await prisma.ecriture.findMany({
+    where: { exercice: { societeId } },
+    include: { lignes: { include: { compte: true } } },
+  });
+  const cles = new Set<string>();
+  for (const e of ecritures) {
+    for (const l of e.lignes) {
+      if (l.compte.code !== "512") continue;
+      const m = Math.round(Math.abs(l.debit - l.credit) * 100) / 100;
+      if (m > 0) cles.add(`${e.date}|${m.toFixed(2)}`);
+    }
+  }
+  return cles;
 }
 
 const COLONNES_REQUISES = ["Transaction ID", "Date de la valeur", "IBAN", "Débit", "Crédit", "Libellé"];
 
 /** Parse CSV générique : guillemets doubles (avec "" échappé), séparateur détecté, retours à la ligne dans les champs. */
 export function parserCsv(texte: string, separateur?: string): string[][] {
+  // Séparateur canonique des exports banque FR : « ; » ; repli tabulation puis « , ».
+  // Détection par fréquence sur la ligne d'en-tête (un « ; » ou une tabulation dans un
+  // libellé ne doit pas fausser la détection) ; à égalité, « ; » gagne.
   const premiere = texte.split("\n")[0] ?? "";
-  const sep = separateur ?? (premiere.includes("\t") ? "\t" : premiere.includes(";") ? ";" : ",");
+  const sep = separateur ?? ([";", "\t", ","] as const).reduce((choix, cand) => {
+    const n = premiere.split(cand).length - 1;
+    const nChoix = premiere.split(choix).length - 1;
+    return n > nChoix ? cand : choix;
+  }, ";" as string);
   const rows: string[][] = [];
   let row: string[] = [];
   let cur = "";
@@ -120,7 +150,8 @@ export function empreinteDoublon(l: LigneCsvBancaire): string {
 export async function persisterLignesBancaires(
   societeId: number,
   lignes: LigneCsvBancaire[]
-): Promise<{ importes: number; doublons: number; ids: number[] }> {
+): Promise<{ importes: number; doublons: number; dejaEnComptabilite: number; ids: number[] }> {
+  const clesComptabilite = await clesEcrituresBanque(societeId);
   const existants = await prisma.fluxBancaire.findMany({
     where: { societeId },
     select: { reference: true, date: true, montant: true, libelle: true, compteIban: true },
@@ -131,10 +162,13 @@ export async function persisterLignesBancaires(
   );
   let importes = 0;
   let doublons = 0;
+  let dejaEnComptabilite = 0;
   const ids: number[] = [];
   for (const l of lignes) {
     const estDoublon = (l.reference && refs.has(l.reference)) || empreintes.has(empreinteDoublon(l));
     if (estDoublon) { doublons++; continue; }
+    // BAN-16 : ligne déjà présente en comptabilité (écriture au compte 512) → conservée, non réimportée
+    if (clesComptabilite.has(`${l.date}|${Math.abs(l.montant).toFixed(2)}`)) { dejaEnComptabilite++; continue; }
     const f = await prisma.fluxBancaire.create({
       data: {
         societeId,
@@ -153,7 +187,7 @@ export async function persisterLignesBancaires(
     importes++;
     ids.push(f.id);
   }
-  return { importes, doublons, ids };
+  return { importes, doublons, dejaEnComptabilite, ids };
 }
 
 /**
@@ -165,8 +199,8 @@ export async function importerCsvBancaire(societeId: number, contenu: string): P
   if (lignes.length === 0 && erreurs.length > 0) {
     throw new Error(`CSV bancaire illisible : ${erreurs[0]}`);
   }
-  const { importes, doublons, ids } = await persisterLignesBancaires(societeId, lignes);
-  return { lignes: lignes.length, importes, doublons, erreurs, ids };
+  const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
+  return { lignes: lignes.length, importes, doublons, dejaEnComptabilite, erreurs, ids };
 }
 
 export async function listerFlux(societeId: number, statut?: string) {
