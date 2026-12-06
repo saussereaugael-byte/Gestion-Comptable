@@ -25,6 +25,9 @@ import { importerCsvBancaire } from "./services/csv-bancaire.service";
 import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement,
 } from "./services/banque.service";
+import {
+  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, FOURNISSEURS,
+} from "./services/banque-connecteurs.service";
 
 async function aCleIA(societeId: number): Promise<boolean> {
   return !!(await prisma.cleApi.findFirst({ where: { societeId, service: "IA" } }));
@@ -646,6 +649,49 @@ app.get("/api/v1/configuration/cles/statut", authMiddleware, requireRole("CLOTUR
   const presentes: Record<string, boolean> = {};
   for (const sv of services) presentes[sv] = cles.some((c) => c.service === sv);
   res.json({ iaRequise: true, services: presentes, avertissement: presentes.IA ? null : "Clé API IA non configurée (SFD CFG-02) : les suggestions IA restent en mode mock" });
+});
+
+// ---------- Connexions bancaires réelles Qonto / Shine (BAN-01/02/03/10) ----------
+// Identifiants chiffrés au repos (cleApi BANQUE_<FOURNISSEUR>, AES-256-GCM), jamais renvoyés.
+app.get("/api/v1/connexions-bancaires", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await listerFournisseurs(req.user!.societeId));
+});
+
+app.put("/api/v1/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const r = await enregistrerIdentifiants(req.user!.societeId, req.params.fournisseur, req.body?.identifiants ?? {}, req.user!.id);
+    res.status(200).json(r);
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "INCONNU" : st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.delete("/api/v1/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json(await supprimerIdentifiants(req.user!.societeId, req.params.fournisseur, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "INCONNU" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/connexions-bancaires/:fournisseur/tester", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await testerConnexion(req.user!.societeId, req.params.fournisseur, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "ECHEC_CONNEXION", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await synchroniserFournisseur(req.user!.societeId, req.params.fournisseur, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
+  }
 });
 
 // ---------- Santé ----------
