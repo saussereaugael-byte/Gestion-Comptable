@@ -19,6 +19,8 @@ beforeAll(async () => {
   token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
   const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
   societeId = ex.societeId;
+  // le seed est SCI/IS (liasse 2072) : on passe la société démo en NUMERIQUE/IS pour tester 2065/2050
+  await prisma.societe.update({ where: { id: societeId }, data: { typeSociete: "NUMERIQUE", regimeFiscal: "IS" } });
   // exercice 2025 dédié, recréé proprement (base persistante entre runs)
   const ancien25 = await prisma.exercice.findUnique({ where: { societeId_annee: { societeId, annee: 2025 } } });
   if (ancien25) {
@@ -74,7 +76,7 @@ afterAll(async () => {
   }
   await prisma.compte.deleteMany({ where: { exerciceId } }).catch(() => undefined);
   await prisma.exercice.deleteMany({ where: { societeId, annee: 2025 } }).catch(() => undefined);
-  await prisma.societe.update({ where: { id: societeId }, data: { regimeTva: "REEL_NORMAL", regimeFiscal: "IS", typeSociete: "NUMERIQUE" } }).catch(() => undefined);
+  await prisma.societe.update({ where: { id: societeId }, data: { regimeTva: "REEL_NORMAL", regimeFiscal: "IS", typeSociete: "SCI" } }).catch(() => undefined);
   await prisma.$disconnect();
 });
 
