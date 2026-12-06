@@ -23,11 +23,16 @@ import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouil
 import { genererPdf } from "./services/pdf.service";
 import { importerCsvBancaire } from "./services/csv-bancaire.service";
 import {
-  connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement,
+  connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
 } from "./services/banque.service";
 import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
+import { parametreTva, setParametreTva, calculerDeclaration, validerDeclaration, listerDeclarations } from "./services/tva.service";
+import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
+import { genererLiasse, validerLiasse, envoyerLiasse, suivreLiasse, listerLiasses, exportEdiTexte, exportEdiPdf, calendrierFiscal } from "./services/edi.service";
+import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "./services/totp.service";
+import { ocrImage } from "./services/ocr.service";
 
 async function aCleIA(societeId: number): Promise<boolean> {
   return !!(await prisma.cleApi.findFirst({ where: { societeId, service: "IA" } }));
@@ -47,6 +52,12 @@ app.post("/api/v1/auth/login", async (req, res) => {
   if (!user) return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
   const ok = await argon2.verify(user.passwordHash, password);
   if (!ok) return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
+  // 2FA TOTP : si activée, un code valide est exigé (fenêtre ±30 s)
+  if (user.totpSecret) {
+    const code = String(req.body?.totp ?? "");
+    if (!code) return res.status(401).json({ code: "TOTP_REQUIRED", message: "Code TOTP requis (2FA activée)" });
+    if (!verifierTotp(user.totpSecret, code)) return res.status(401).json({ code: "TOTP_INVALID", message: "Code TOTP invalide" });
+  }
   const token = signToken({ id: user.id, email: user.email, role: user.role, societeId: user.societeId });
   res.json({ token, user: { id: user.id, email: user.email, role: user.role, societeId: user.societeId } });
 });
@@ -692,6 +703,213 @@ app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddlewar
     const st = (err as any).status ?? 422;
     res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
   }
+});
+
+// ---------- TVA activable/désactivable + déclarations CA3/CA12 (TVA-01…06) ----------
+app.get("/api/v1/tva/parametre", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await parametreTva(req.user!.societeId));
+});
+
+app.put("/api/v1/tva/parametre", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const { regime, dateEffet } = req.body ?? {};
+    res.json(await setParametreTva(req.user!.societeId, String(regime), String(dateEffet), req.user!.id));
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/tva/declarations/calculer", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId, periode } = req.body ?? {};
+    res.json({ declaration: await calculerDeclaration(req.user!.societeId, Number(exerciceId), String(periode)) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/tva/declarations", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ declarations: await listerDeclarations(req.user!.societeId, req.query.exerciceId ? Number(req.query.exerciceId) : undefined) });
+});
+
+app.post("/api/v1/tva/declarations/:id/valider", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json({ declaration: await validerDeclaration(req.user!.societeId, Number(req.params.id), req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ---------- Facturation clients (TRV-01) + facturation électronique (FE-01…06) ----------
+app.get("/api/v1/factures", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ factures: await listerFactures(req.user!.societeId) });
+});
+
+app.post("/api/v1/factures", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.status(201).json({ facture: await creerFacture(req.user!.societeId, req.body ?? {}, req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/factures/:id/emettre", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json({ facture: await emettreFacture(Number(req.params.id), req.user!.societeId, req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/factures/:id/cycle", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json({ facture: await cycleFacture(Number(req.params.id), req.user!.societeId, String(req.body?.statut), req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 400 ? "BAD_REQUEST" : st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/factures/:id/relancer", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json({ facture: await relancerRejet(Number(req.params.id), req.user!.societeId, req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/factures/:id/comptabiliser", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.status(201).json({ ecriture: await comptabiliserFacture(Number(req.params.id), req.user!.societeId, req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// FE-03 : réception facture fournisseur électronique → flux d'affectation
+app.post("/api/v1/fe/reception", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.status(201).json({ flux: await recevoirFactureFournisseur(req.user!.societeId, req.body ?? {}, req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// FE-04 : tableau de conformité
+app.get("/api/v1/fe/conformite", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await conformite(req.user!.societeId));
+});
+
+// ---------- EDI fiscal annuel (EDI-01…09) ----------
+app.post("/api/v1/edi/liasses/generer", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const { exerciceId, type } = req.body ?? {};
+    res.status(201).json(await genererLiasse(req.user!.societeId, Number(exerciceId), String(type), req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/edi/liasses", authMiddleware, async (req: AuthRequest, res) => {
+  res.json({ liasses: await listerLiasses(req.user!.societeId, req.query.exerciceId ? Number(req.query.exerciceId) : undefined) });
+});
+
+app.post("/api/v1/edi/liasses/:id/valider", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json({ liasse: await validerLiasse(req.user!.societeId, Number(req.params.id), req.user!.id) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/edi/liasses/:id/envoyer", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json(await envoyerLiasse(req.user!.societeId, Number(req.params.id), req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/edi/liasses/:id/statut", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    res.json({ liasse: await suivreLiasse(req.user!.societeId, Number(req.params.id), String(req.body?.statut)) });
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// EDI-06 : mode dégradé — export EDI texte ou PDF téléversable
+app.get("/api/v1/edi/liasses/:id/export", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (String(req.query.format) === "pdf") {
+      const pdf = await exportEdiPdf(id, req.user!.societeId);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", "attachment; filename=liasse-edi.pdf");
+      return res.send(pdf);
+    }
+    const texte = await exportEdiTexte(id, req.user!.societeId);
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Content-Disposition", "attachment; filename=liasse-edi.txt");
+    res.send(texte);
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// EDI-07 : calendrier fiscal + rappels
+app.get("/api/v1/edi/calendrier", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await calendrierFiscal(req.user!.societeId));
+});
+
+// ---------- 2FA TOTP ----------
+app.post("/api/v1/auth/totp/init", authMiddleware, async (req: AuthRequest, res) => {
+  res.json(await initTotp(req.user!.id));
+});
+
+app.post("/api/v1/auth/totp/activer", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await activerTotp(req.user!.id, String(req.body?.secret), String(req.body?.code), req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.post("/api/v1/auth/totp/desactiver", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await desactiverTotp(req.user!.id, String(req.body?.code), req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ---------- BAN-04 : récupération auto des pièces bancaires + BAN-09 conservation ----------
+app.post("/api/v1/banque/connexions/:id/pieces", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await recupererPiecesBanque(req.user!.societeId, Number(req.params.id), req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+app.get("/api/v1/configuration/conservation", authMiddleware, async (req: AuthRequest, res) => {
+  const s = await prisma.societe.findUniqueOrThrow({ where: { id: req.user!.societeId } });
+  res.json({ dureeConservationAnnees: s.dureeConservationAn, conforme: s.dureeConservationAn >= 10 });
 });
 
 // ---------- Santé ----------
