@@ -53,13 +53,13 @@ const CSV_EXPORT = [
 
 beforeAll(async () => {
   token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
-  await prisma.fluxBancaire.deleteMany({ where: { OR: [{ reference: { startsWith: "TEXP" } }, { compteIban: { contains: "TEXP" } }] } });
+  await prisma.fluxBancaire.deleteMany({ where: { OR: [{ reference: { startsWith: "TEXP" } }, { compteIban: { contains: "TEXP" } }, { compteIban: { contains: "FR760000000000" } }] } });
   await prisma.piece.deleteMany({ where: { nom: { startsWith: "TEXP-" } } });
 });
 
 afterAll(async () => {
   await prisma.piece.deleteMany({ where: { nom: { startsWith: "TEXP-" } } });
-  await prisma.fluxBancaire.deleteMany({ where: { OR: [{ reference: { startsWith: "TEXP" } }, { compteIban: { contains: "TEXP" } }] } });
+  await prisma.fluxBancaire.deleteMany({ where: { OR: [{ reference: { startsWith: "TEXP" } }, { compteIban: { contains: "TEXP" } }, { compteIban: { contains: "FR760000000000" } }] } });
   await prisma.$disconnect();
 });
 
@@ -140,6 +140,60 @@ describe("BAN-11 — Import de l'export comptable (CSV / OFX / QIF)", () => {
       .send(Buffer.from("bonjour ceci n'est pas un export bancaire", "utf8"));
     expect(r.status).toBe(422);
     expect(r.body.message).toMatch(/CSV, OFX ou QIF/);
+  });
+});
+
+describe("BAN-11 — Export conforme au CDC (24 colonnes type banque FR, séparateur tabulation)", () => {
+  // En-tête CDC exact ; données anonymisées (jamais de données bancaires réelles en test).
+  const ENTETE_CDC = [
+    "Transaction ID", "Date de la valeur", "Date d'opération", "IBAN", "Type de transaction",
+    "Transaction personnelle", "Category", "Débit", "Crédit", "Solde mouvement", "Solde bancaire",
+    "Libellé", "Nom de la contrepartie", "Montant HT", "Montant de TVA total", "Montant de TVA 20%",
+    "Montant de TVA 10%", "Montant de TVA 8.50%", "Montant de TVA 5.50%", "Montant de TVA 2.10%",
+    "Montant de TVA personnalisé", "Pièces", "Date d'ajout pièces", "Commentaire",
+  ].join("\t");
+  const LIGNES_CDC = [
+    ["TEXP-CDC-1", "05/11/2026", "05/11/2026", "FR7600000000000000000000000", "Prélèvement", "Non", "DEFAULT", "6,65", "0,00", "-6,65", "1768,52", "Prélèvement test - ref 001", "Tiers Test A", "6,65", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "", "", ""].join("\t"),
+    ["TEXP-CDC-2", "12/11/2026", "11/11/2026", "FR7600000000000000000000000", "Carte", "Non", "Logiciels", "172,68", "0,00", "-172,68", "676,16", "MISTRAL.AI", "MISTRAL.AI", "143,90", "28,78", "28,78", "0,00", "0,00", "0,00", "0,00", "0,00", "ACH_2026-11-12_test_f3714816.pdf", "11/11/2026", ""].join("\t"),
+    ["TEXP-CDC-3", "23/11/2026", "21/11/2026", "FR7600000000000000000000000", "Carte", "Non", "Services publics", "9,33", "0,00", "-9,33", "537,23", "LAPOSTE L789280", "LAPOSTE L789280", "9,33", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "0,00", "ACH_2026-11-23_test_ad54533a.jpg", "21/11/2026", ""].join("\t"),
+  ];
+
+  it("importe un CSV tabulé à l'en-tête CDC complet, avec nom de pièce (colonne Pièces)", async () => {
+    const csv = [ENTETE_CDC, ...LIGNES_CDC].join("\n");
+    const r = await request(app)
+      .post("/api/v1/banque/import-export?nom=BANQUE_2026-11-01_2026-11-30.csv")
+      .set(H())
+      .set("Content-Type", "text/csv")
+      .send(Buffer.from(csv, "utf8"));
+    expect(r.status).toBe(201);
+    expect(r.body.format).toBe("CSV");
+    expect(r.body.importes).toBe(3);
+    expect(r.body.erreurs).toEqual([]);
+    const f2 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TEXP-CDC-2" } });
+    expect(f2.montant).toBe(-172.68);
+    expect(f2.compteIban).toBe("FR7600000000000000000000000");
+    expect(f2.pieceNom).toBe("ACH_2026-11-12_test_f3714816.pdf");
+    const f3 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TEXP-CDC-3" } });
+    expect(f3.date).toBe("23/11/2026");
+    expect(f3.pieceNom).toBe("ACH_2026-11-23_test_ad54533a.jpg");
+  });
+
+  it("importe le même export encodé en Windows-1252 (accents en 0xE9, ex. « Débit »)", async () => {
+    const lignesCp = LIGNES_CDC.map((l) =>
+      l.replace("TEXP-CDC-", "TEXP-CP1252-").replace("6,65", "6,66").replace("172,68", "173,68").replace("9,33", "9,34")
+    );
+    const csv = [ENTETE_CDC, ...lignesCp].join("\r\n");
+    const r = await request(app)
+      .post("/api/v1/banque/import-export?nom=BANQUE_2026-11-01_2026-11-30_cp1252.csv")
+      .set(H())
+      .set("Content-Type", "application/octet-stream")
+      .send(Buffer.from(csv, "latin1"));
+    expect(r.status).toBe(201);
+    expect(r.body.format).toBe("CSV");
+    expect(r.body.importes).toBe(3);
+    const f = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TEXP-CP1252-2" } });
+    expect(f.libelle).toBe("MISTRAL.AI");
+    expect(f.montant).toBe(-173.68);
   });
 });
 

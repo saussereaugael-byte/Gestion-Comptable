@@ -12,6 +12,16 @@ import { rattacherVirementsInternes } from "./banque.service";
 
 export type FormatExport = "CSV" | "OFX" | "QIF";
 
+/**
+ * Décode un fichier d'export bancaire : UTF-8 si valide, sinon repli
+ * Windows-1252 (encodage historique des exports banque FR — ex. « Débit » en 0xE9).
+ */
+export function decoderContenuExport(buf: Buffer): string {
+  const utf8 = buf.toString("utf8");
+  if (utf8.includes("\uFFFD")) return buf.toString("latin1");
+  return utf8;
+}
+
 export interface ResultatImportExport {
   format: FormatExport;
   lignes: number;

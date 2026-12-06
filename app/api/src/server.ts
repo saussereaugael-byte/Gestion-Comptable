@@ -22,7 +22,7 @@ import {
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
 import { genererPdf } from "./services/pdf.service";
 import { importerCsvBancaire } from "./services/csv-bancaire.service";
-import { importerExportBancaire } from "./services/export-bancaire.service";
+import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
 import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
 } from "./services/banque.service";
@@ -642,7 +642,7 @@ app.post("/api/v1/banque/import-export", authMiddleware, express.raw({ type: "*/
     const nom = String(req.query.nom ?? "export");
     const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
     if (contenu.length === 0) return res.status(400).json({ code: "BAD_REQUEST", message: "fichier vide" });
-    res.status(201).json(await importerExportBancaire(req.user!.societeId, nom, contenu.toString("utf8"), req.user!.id));
+    res.status(201).json(await importerExportBancaire(req.user!.societeId, nom, decoderContenuExport(contenu), req.user!.id));
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }

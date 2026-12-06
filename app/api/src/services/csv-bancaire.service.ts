@@ -39,7 +39,8 @@ const COLONNES_REQUISES = ["Transaction ID", "Date de la valeur", "IBAN", "Débi
 
 /** Parse CSV générique : guillemets doubles (avec "" échappé), séparateur détecté, retours à la ligne dans les champs. */
 export function parserCsv(texte: string, separateur?: string): string[][] {
-  const sep = separateur ?? (texte.split("\n")[0].includes(";") ? ";" : ",");
+  const premiere = texte.split("\n")[0] ?? "";
+  const sep = separateur ?? (premiere.includes("\t") ? "\t" : premiere.includes(";") ? ";" : ",");
   const rows: string[][] = [];
   let row: string[] = [];
   let cur = "";
