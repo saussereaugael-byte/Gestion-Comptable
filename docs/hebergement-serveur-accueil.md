@@ -99,6 +99,30 @@ https://compta.local {
 4. **Accès** : `http://accueil/app/compta-app/` (HTTP interne via le proxy) ou `https://<hote-vpn>:5443/` (TLS) selon la configuration retenue. Le filtrage VPN s'applique automatiquement.
 5. **Arrêt/démarrage** : boutons de la carte (API `/api/lancer/compta-app`, `/api/arreter/compta-app`) ou `docker compose stop/start`.
 
+## 3bis. Intégration de l'application comptable (front Angular + API Node)
+
+L'application est servie derrière le portail via **un seul port** (le front statique + proxy /api) :
+
+- `app/serveur_statique.py` (bibliothèque standard) : sert le build Angular `web/dist/web/browser` sur `127.0.0.1:4200` (fallback `index.html` pour le routing) et **proxifie `/api/*` vers l'API Node `127.0.0.1:5060`**.
+- `app/lancer_compta.py` : démarre l'API (sous-processus, `npx tsx src/server.ts` dans `app/api`) si elle ne répond pas, puis lance le serveur statique. L'arrêt par le portail (`taskkill /T`) tue tout l'arbre.
+- Le front utilise des **URL d'API relatives** (`api/v1/...` résolues via `<base href="/">`) : le portail réécrit automatiquement `href="/"` en `href="/app/<id>/"`, donc les appels partent en `/app/<id>/api/...` et sont dépixélisés par le proxy du portail avant d'atteindre le serveur statique.
+
+Entrée `config.json` du portail (dossier relatif au portail, port du front statique) :
+
+```json
+{
+  "id": "compta",
+  "nom": "Gestion Comptable",
+  "description": "Comptabilité TPE/PME : PCG, banque (Qonto/Shine/PSD2), TVA CA3/CA12, facturation électronique, EDI fiscal, clôture.",
+  "dossier": "..\\..\\..\\..\\<dossier-app>\\app",
+  "port": 4200,
+  "commande": ["python", "lancer_compta.py"],
+  "couleur": "#14648A"
+}
+```
+
+Vérifications : `http://accueil/api/apps` (carte « en ligne »), `http://accueil/app/compta/` (front, `<base href="/app/compta/">`), `http://accueil/app/compta/api/v1/health` (API via proxy). Démarrage/arrêt : `POST /api/lancer/compta` / `POST /api/arreter/compta`.
+
 ## 4. Réseau et accès téléphone
 
 - Le téléphone rejoint le même VPN WireGuard (app mobile WireGuard + config client) ; son navigateur ouvre `http://accueil/app/compta-app/` (résolution `accueil` → IP VPN du serveur).

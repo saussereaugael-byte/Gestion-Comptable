@@ -4,7 +4,7 @@ import { Observable, tap } from "rxjs";
 
 @Injectable({ providedIn: "root" })
 export class ApiService {
-  private base = "/api/v1";
+  private base = "api/v1"; // relatif : résolu via <base href> (le portail /app/<id>/ réécrit href="/")
   private token: string | null = localStorage.getItem("compta_token");
 
   constructor(private http: HttpClient) {}
