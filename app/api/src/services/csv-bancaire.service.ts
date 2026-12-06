@@ -203,9 +203,10 @@ export async function importerCsvBancaire(societeId: number, contenu: string): P
   return { lignes: lignes.length, importes, doublons, dejaEnComptabilite, erreurs, ids };
 }
 
-export async function listerFlux(societeId: number, statut?: string) {
+export async function listerFlux(societeId: number, statut?: string, annee?: number) {
   return prisma.fluxBancaire.findMany({
-    where: { societeId, ...(statut ? { statut } : {}) },
+    // BAN-18 : si une année est sélectionnée, seules les écritures bancaires de cette année sont listées
+    where: { societeId, ...(statut ? { statut } : {}), ...(annee ? { date: { endsWith: `/${annee}` } } : {}) },
     orderBy: [{ date: "desc" }, { id: "desc" }],
   });
 }

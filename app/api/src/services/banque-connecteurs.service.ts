@@ -2,6 +2,8 @@ import { PrismaClient } from "@prisma/client";
 import { chiffrer, dechiffrer } from "../chiffrement";
 import { audit } from "./compta.service";
 import { normaliserTiers } from "./affectation.service";
+import { LigneCsvBancaire, persisterLignesBancaires } from "./csv-bancaire.service";
+import { rattacherVirementsInternes } from "./banque.service";
 
 const prisma = new PrismaClient();
 
@@ -148,7 +150,7 @@ async function testerShine(societeId: number) {
   return { ok: true, fournisseur: "SHINE" };
 }
 
-async function synchroniserShine(societeId: number, utilisateurId?: number) {
+async function synchroniserShine(societeId: number, utilisateurId?: number, annee?: number) {
   const id = await identifiantsDe(societeId, "SHINE");
   const token = await shineToken(id);
   const resComptes = await shineFetch(token, "accounts");
@@ -161,6 +163,7 @@ async function synchroniserShine(societeId: number, utilisateurId?: number) {
     if (!resTx.ok) continue;
     const txs = (await resTx.json()) as any[];
     for (const tx of txs) {
+      if (annee && !String(tx.date ?? "").startsWith(String(annee))) continue; // BAN-18 : seule l'année sélectionnée est chargée
       const reference = String(tx.id);
       const existe = await prisma.fluxBancaire.findFirst({ where: { societeId, reference } });
       if (existe) { doublons++; continue; }
@@ -181,8 +184,66 @@ async function synchroniserShine(societeId: number, utilisateurId?: number) {
       importes++;
     }
   }
-  await audit(utilisateurId, "SYNCHRO_BANQUE", `fournisseur:SHINE importes:${importes} doublons:${doublons}`);
-  return { fournisseur: "SHINE", importes, doublons, comptes: comptes.length };
+  await audit(utilisateurId, "SYNCHRO_BANQUE", `fournisseur:SHINE mode:DIRECT importes:${importes} doublons:${doublons} annee:${annee ?? "toutes"}`);
+  return { fournisseur: "SHINE", mode: "DIRECT", annee: annee ?? null, importes, doublons, comptes: comptes.length };
+}
+
+// ---------- Repli IA : connecteur Studio Shine (BAN-17) ----------
+
+/**
+ * BAN-17 : si la connexion directe Shine n'est pas opérationnelle, chargement IA via le
+ * connecteur Shine présent sur Mistral Studio (ex. « shine_4aaf », outil bank_list_bank_lines),
+ * qui permet de rapatrier toutes les écritures (bank lines) d'une année donnée.
+ * Appel via la passerelle des connecteurs Studio (STUDIO_CONNECTORS_URL, mockable en test) ;
+ * le connecteur est identifié par CONNECTEUR_STUDIO_SHINE (désactivé si absent).
+ */
+export function connecteurStudioShineId(): string | null {
+  const id = process.env.CONNECTEUR_STUDIO_SHINE ?? "";
+  return id.trim() ? id.trim() : null;
+}
+
+export async function rapatrierViaConnecteurStudio(
+  societeId: number,
+  annee: number | undefined,
+  utilisateurId?: number
+): Promise<{ mode: "IA_CONNECTEUR"; connecteur: string; annee: number | null; importes: number; doublons: number; dejaEnComptabilite: number; virementsInternes: number }> {
+  const connecteur = connecteurStudioShineId();
+  if (!connecteur) throw Object.assign(new Error("Connecteur Studio Shine non configuré (CONNECTEUR_STUDIO_SHINE)"), { status: 422 });
+  const base = (process.env.STUDIO_CONNECTORS_URL ?? "https://connectors.mistral.ai/v1").replace(/\/$/, "");
+  const minDate = annee ? `${annee}-01-01` : "";
+  const maxDate = annee ? `${annee}-12-31` : "";
+  const res = await fetch(`${base}/${connecteur}/tools/bank_list_bank_lines`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      account_id: process.env.CONNECTEUR_STUDIO_SHINE_ACCOUNT ?? "",
+      min_entry_date: minDate,
+      max_entry_date: maxDate,
+      page_size: 1000,
+    }),
+  });
+  if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
+  const body = (await res.json()) as any;
+  const brut: any[] = body.bank_lines ?? body.result?.bank_lines ?? body.content ?? [];
+  const lignes: LigneCsvBancaire[] = [];
+  for (const l of brut) {
+    const aaaa = String(l.entry_date ?? l.date ?? "").slice(0, 4);
+    if (annee && aaaa !== String(annee)) continue; // BAN-18 : filtre année aussi côté app
+    const [a, m, j] = String(l.entry_date ?? l.date ?? "").split("-");
+    lignes.push({
+      reference: l.id ? String(l.id) : null,
+      date: `${j}/${m}/${a}`,
+      libelle: String(l.label ?? l.description ?? "Opération bancaire"),
+      montant: Number(l.amount),
+      iban: String(l.iban ?? ""),
+      pieceNom: null,
+      contrepartie: null,
+    });
+  }
+  const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
+  const virementsInternes = await rattacherVirementsInternes(societeId, ids);
+  await audit(utilisateurId, "SYNCHRO_BANQUE", `fournisseur:SHINE mode:IA_CONNECTEUR connecteur:${connecteur} annee:${annee ?? "toutes"} importes:${importes} doublons:${doublons} dejaEnComptabilite:${dejaEnComptabilite}`);
+  return { mode: "IA_CONNECTEUR", connecteur, annee: annee ?? null, importes, doublons, dejaEnComptabilite, virementsInternes };
 }
 
 // ---------- façade ----------
@@ -195,8 +256,15 @@ export async function testerConnexion(societeId: number, fournisseur: string, ut
   return r;
 }
 
-export async function synchroniserFournisseur(societeId: number, fournisseur: string, utilisateurId?: number) {
+export async function synchroniserFournisseur(societeId: number, fournisseur: string, utilisateurId?: number, annee?: number) {
   if (!fournisseurValide(fournisseur)) throw Object.assign(new Error("Fournisseur inconnu"), { status: 404 });
   const f = fournisseur.toUpperCase();
-  return f === "QONTO" ? synchroniserQonto(societeId, utilisateurId) : synchroniserShine(societeId, utilisateurId);
+  if (f === "QONTO") return synchroniserQonto(societeId, utilisateurId);
+  // BAN-17 : connexion directe Shine non opérationnelle → repli par chargement IA via le connecteur Studio
+  try {
+    return await synchroniserShine(societeId, utilisateurId, annee);
+  } catch (err) {
+    if (connecteurStudioShineId()) return rapatrierViaConnecteurStudio(societeId, annee, utilisateurId);
+    throw err;
+  }
 }

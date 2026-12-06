@@ -87,6 +87,8 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 - Écran dédié : l'utilisateur **sélectionne le compte bancaire à synchroniser** et déclenche la synchronisation manuellement (en complément du rafraîchissement automatique quotidien)
 - Mode dégradé : à défaut de connexion PSD2, chargement des **exports comptables annualisés au format CSV** (date, libellé, débit, crédit, référence) avec contrôle de doublons
+- **Repli par chargement IA** : si la connexion directe vers Shine n'est pas opérationnelle, chargement IA via le **connecteur Shine présent sur Mistral Studio**, capable de rapatrier toutes les écritures bancaires d'une année
+- **Sélection d'une année** sur l'écran de connexion bancaire : si une année est sélectionnée, seules les écritures bancaires relatives à cette année sont chargées
 - **Encart glisser-déposer de documents** sur l'écran bancaire : dépôt manuel de justificatifs (PDF, images, photo mobile), détection de doublon par empreinte, indexation OCR
 
 #### Récupération automatique des pièces justificatives

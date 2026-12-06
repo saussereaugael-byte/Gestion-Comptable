@@ -13,6 +13,11 @@ import { ApiService } from "../api.service";
 
     <section aria-labelledby="t-fournisseurs">
       <h2 id="t-fournisseurs">Fournisseurs supportés (BAN-01)</h2>
+      <label for="annee">Année à charger (BAN-18) — si sélectionnée, seules les écritures bancaires de cette année sont chargées :</label>
+      <select id="annee" name="annee" [(ngModel)]="anneeSelectionnee">
+        <option [ngValue]="''">Toutes les années</option>
+        <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
+      </select>
       <table>
         <caption class="sr-only">Fournisseurs de connexion bancaire et leur état</caption>
         <tr><th scope="col">Fournisseur</th><th scope="col">État</th><th scope="col">Identifiants</th><th scope="col">Actions</th></tr>
@@ -139,6 +144,8 @@ export class BanqueComponent implements OnInit {
   rappels: any[] = [];
   rapprochement: any[] = [];
   nouvelle = { banque: "", compteIban: "" };
+  annees: number[] = [];
+  anneeSelectionnee: number | "" = "";
   dragOver: Record<string, boolean> = {};
   statutExport = "";
   statutFactures = "";
@@ -151,6 +158,7 @@ export class BanqueComponent implements OnInit {
     this.api.connexionsBancaires().subscribe({ next: (r: any) => (this.fournisseurs = r.fournisseurs ?? []), error: () => (this.statut = "Erreur chargement fournisseurs") });
     this.api.banqueConnexions().subscribe({ next: (r: any) => (this.connexions = r.connexions ?? []) });
     this.api.rappelsSCA().subscribe({ next: (r: any) => (this.rappels = r.rappels ?? []) });
+    this.api.exercices().subscribe({ next: (r: any) => (this.annees = (r.exercices ?? []).map((e: any) => e.annee)) });
   }
 
   enregistrer(f: string): void {
@@ -173,8 +181,8 @@ export class BanqueComponent implements OnInit {
     });
   }
   synchroniser(f: string): void {
-    this.api.synchroniserBanque(f).subscribe({
-      next: (r: any) => (this.statut = `${f} : ${r.importes ?? 0} importées, ${r.doublons ?? 0} doublons`),
+    this.api.synchroniserBanque(f, this.anneeSelectionnee === "" ? undefined : this.anneeSelectionnee).subscribe({
+      next: (r: any) => (this.statut = `${f} (${r.mode ?? "OK"}${r.annee ? `, année ${r.annee}` : ""}) : ${r.importes ?? 0} importées, ${r.doublons ?? 0} doublons`),
       error: (e) => (this.statut = `Erreur synchro : ${e.error?.message ?? e.message}`),
     });
   }
@@ -191,8 +199,8 @@ export class BanqueComponent implements OnInit {
     });
   }
   synchro(id: number): void {
-    this.api.synchroniserConnexion(id).subscribe({
-      next: (r: any) => (this.statut = `Synchro : mode ${r.mode ?? "OK"}`),
+    this.api.synchroniserConnexion(id, this.anneeSelectionnee === "" ? undefined : this.anneeSelectionnee).subscribe({
+      next: (r: any) => (this.statut = `Synchro : mode ${r.mode ?? "OK"}${r.annee ? ` — année ${r.annee} uniquement` : ""}`),
       error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
     });
   }
