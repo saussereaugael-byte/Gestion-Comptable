@@ -44,7 +44,13 @@ export class ApiService {
   grandLivre(exerciceId: number) { return this.http.get(`${this.base}/etats/grand-livre?exerciceId=${exerciceId}`, { headers: this.headers() }); }
   cles() { return this.http.get(`${this.base}/configuration/cles`, { headers: this.headers() }); }
   setCle(service: string, valeur: string) { return this.http.put(`${this.base}/configuration/cles/${service}`, { valeur }, { headers: this.headers() }); }
-  flux(statut?: string) { return this.http.get(`${this.base}/flux${statut ? `?statut=${statut}` : ""}`, { headers: this.headers() }); }
+  flux(statut?: string, annee?: number) {
+    const q = new URLSearchParams();
+    if (statut) q.set("statut", statut);
+    if (annee) q.set("annee", String(annee));
+    const qs = q.toString();
+    return this.http.get(`${this.base}/flux${qs ? "?" + qs : ""}`, { headers: this.headers() });
+  }
   suggestionFlux(id: number) { return this.http.post(`${this.base}/flux/${id}/suggestion`, {}, { headers: this.headers() }); }
   validerSelection(exerciceId: number, ids: number[], lignesParFlux?: Record<number, any[]>) {
     return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids, ...(lignesParFlux ? { lignesParFlux } : {}) }, { headers: this.headers() });
@@ -105,10 +111,10 @@ export class ApiService {
   }
   supprimerConnexionBancaire(fournisseur: string) { return this.http.delete(`${this.base}/connexions-bancaires/${fournisseur}`, { headers: this.headers() }); }
   testerConnexionBanque(fournisseur: string) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/tester`, {}, { headers: this.headers() }); }
-  synchroniserBanque(fournisseur: string) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/synchroniser`, {}, { headers: this.headers() }); }
+  synchroniserBanque(fournisseur: string, annee?: number) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/synchroniser`, annee ? { annee } : {}, { headers: this.headers() }); }
   banqueConnexions() { return this.http.get(`${this.base}/banque/connexions`, { headers: this.headers() }); }
   creerBanqueConnexion(body: any) { return this.http.post(`${this.base}/banque/connexions`, body, { headers: this.headers() }); }
-  synchroniserConnexion(id: number) { return this.http.post(`${this.base}/banque/connexions/${id}/synchroniser`, {}, { headers: this.headers() }); }
+  synchroniserConnexion(id: number, annee?: number) { return this.http.post(`${this.base}/banque/connexions/${id}/synchroniser`, annee ? { annee } : {}, { headers: this.headers() }); }
   renouvelerSCA(id: number) { return this.http.post(`${this.base}/banque/connexions/${id}/renouveler-sca`, {}, { headers: this.headers() }); }
   rappelsSCA() { return this.http.get(`${this.base}/banque/rappels-sca`, { headers: this.headers() }); }
   importCsvBanque(csv: string, compteIban?: string) { return this.http.post(`${this.base}/banque/import-csv`, { csv, compteIban }, { headers: this.headers() }); }

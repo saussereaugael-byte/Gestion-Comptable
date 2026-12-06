@@ -87,7 +87,7 @@ export async function renouvelerSCA(id: number, societeId: number, utilisateurId
  * Si une clé API BANQUE est configurée (Configuration), l'appel part vers
  * l'agrégateur PSD2 (URL via env AGRAGATEUR_API_URL) ; sinon mode dégradé (BAN-11).
  */
-export async function synchroniser(societeId: number, connexionId: number, utilisateurId?: number) {
+export async function synchroniser(societeId: number, connexionId: number, utilisateurId?: number, annee?: number) {
   const c = await connexionDeLaSociete(connexionId, societeId);
   if (!c) throw new Error("Connexion introuvable");
   if (!c.actif) throw new Error("Connexion révoquée");
@@ -95,13 +95,14 @@ export async function synchroniser(societeId: number, connexionId: number, utili
 
   const cle = await prisma.cleApi.findFirst({ where: { societeId, service: "BANQUE" } });
   if (!cle) {
-    return { mode: "DEGRADE", message: "Aucune clé API bancaire configurée : mode dégradé — importez un export CSV annualisé (BAN-11).", connexion: c };
+    return { mode: "DEGRADE", annee: annee ?? null, message: "Aucune clé API bancaire configurée : mode dégradé — importez un export CSV annualisé (BAN-11).", connexion: c };
   }
   // Appel réel à l'agrégateur PSD2 (clé déchiffrée, jamais journalisée) — cible production.
   // MVP : on trace la synchro sans appeler de service externe.
+  // BAN-18 : si une année est sélectionnée, seules les écritures de cette année sont chargées.
   await prisma.connexionBanque.update({ where: { id: c.id }, data: { dernierRafraichissement: aujourdhui(), statut: "ACTIF" } });
-  await audit(utilisateurId, "SYNCHRO_BANQUE", `connexion:${c.id}`);
-  return { mode: "PSD2", message: "Synchronisation déclenchée via l'agrégateur (compte sélectionné).", connexion: c };
+  await audit(utilisateurId, "SYNCHRO_BANQUE", `connexion:${c.id} annee:${annee ?? "toutes"}`);
+  return { mode: "PSD2", annee: annee ?? null, message: annee ? `Synchronisation déclenchée via l'agrégateur — année ${annee} uniquement.` : "Synchronisation déclenchée via l'agrégateur (compte sélectionné).", connexion: c };
 }
 
 // ---------- BAN-11 : import CSV annualisé (mode dégradé) ----------

@@ -21,7 +21,7 @@ import {
 } from "./services/od.service";
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
 import { genererPdf } from "./services/pdf.service";
-import { importerCsvBancaire } from "./services/csv-bancaire.service";
+import { importerCsvBancaire, listerFlux } from "./services/csv-bancaire.service";
 import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
 import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
@@ -204,11 +204,13 @@ app.put("/api/v1/configuration/cles/:service", authMiddleware, requireRole("CLOT
 
 // ---------- Affectation bancaire (AFF) ----------
 app.get("/api/v1/flux", authMiddleware, async (req: AuthRequest, res) => {
-  const flux = await prisma.fluxBancaire.findMany({
-    where: { societeId: req.user!.societeId, ...(req.query.statut ? { statut: String(req.query.statut) } : {}) },
-    orderBy: [{ date: "desc" }, { id: "desc" }],
-  });
-  res.json({ flux });
+  const annee = req.query.annee ? Number(req.query.annee) : undefined; // BAN-18 : filtre par année sélectionnée
+  const flux = await listerFlux(
+    req.user!.societeId,
+    req.query.statut ? String(req.query.statut) : undefined,
+    annee && Number.isFinite(annee) ? annee : undefined
+  );
+  res.json({ flux, annee: annee ?? null });
 });
 
 app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) => {
@@ -605,8 +607,9 @@ app.delete("/api/v1/banque/connexions/:id", authMiddleware, requireRole("VALIDAT
 
 // BAN-10 : synchro manuelle du compte sélectionné
 app.post("/api/v1/banque/connexions/:id/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
+  const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
   try {
-    res.json(await synchroniser(req.user!.societeId, Number(req.params.id), req.user!.id));
+    res.json(await synchroniser(req.user!.societeId, Number(req.params.id), req.user!.id, annee));
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
@@ -713,7 +716,8 @@ app.post("/api/v1/connexions-bancaires/:fournisseur/tester", authMiddleware, asy
 
 app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
   try {
-    res.json(await synchroniserFournisseur(req.user!.societeId, req.params.fournisseur, req.user!.id));
+    const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
+    res.json(await synchroniserFournisseur(req.user!.societeId, req.params.fournisseur, req.user!.id, annee));
   } catch (err) {
     const st = (err as any).status ?? 422;
     res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
