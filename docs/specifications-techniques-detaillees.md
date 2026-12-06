@@ -28,7 +28,7 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
              EDI administration fiscale, API IA (assistant de saisie)
 ```
 
-- **Front** : Angular 18+ (TypeScript), composants accessibles (Angular CDK a11y), PWA installable, 4 visuels saisonniers (Hiver Iceberg / Printemps / Été / Automne, sélection auto + switch), conforme RGAA 4.1.2 AA.
+- **Front** : Angular 18+ (TypeScript, standalone), composants accessibles (skip link, focus visible, labels, `caption`/`th scope`, `aria-live`), PWA installable, **13 écrans livrés** (tableau de bord, écritures, saisie, balance, affectation, OD, états/clôture, banque, factures, FE, TVA, EDI, configuration, déclaration d'accessibilité), **4 visuels saisonniers** (Hiver Iceberg / Printemps / Été / Automne — sélection auto selon la date du jour + switch persisté en localStorage, `ThemeService` + attribut `data-theme`), conforme RGAA 4.1.2 AA.
 - **Back** : Node.js/TypeScript, API REST (Express 4 + Prisma 5), authentification JWT (hachage Argon2id) ; 2FA TOTP prévue en P2 (non livrée en MVP) ; rôles (saisie / validation / clôture).
 - **Base** : PostgreSQL 16 en production (schéma dédié par société possible) ; **SQLite en local/démo MVP** (même schéma Prisma, provider à switch) ; accès concurrent multi-utilisateurs.
 - **Conteneurisation** : Docker Compose (api, postgres, caddy, optionnellement worker).

@@ -97,4 +97,63 @@ export class ApiService {
   deverrouillerExercice(id: number, motif: string) {
     return this.http.post(`${this.base}/exercices/${id}/deverrouiller`, { motif }, { headers: this.headers() });
   }
+
+  // ---------- P2 : banque (BAN), TVA, FE, EDI, TOTP, configuration ----------
+  connexionsBancaires() { return this.http.get(`${this.base}/connexions-bancaires`, { headers: this.headers() }); }
+  enregistrerIdentifiantsBanque(fournisseur: string, identifiants: any) {
+    return this.http.put(`${this.base}/connexions-bancaires/${fournisseur}`, { identifiants }, { headers: this.headers() });
+  }
+  supprimerConnexionBancaire(fournisseur: string) { return this.http.delete(`${this.base}/connexions-bancaires/${fournisseur}`, { headers: this.headers() }); }
+  testerConnexionBanque(fournisseur: string) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/tester`, {}, { headers: this.headers() }); }
+  synchroniserBanque(fournisseur: string) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/synchroniser`, {}, { headers: this.headers() }); }
+  banqueConnexions() { return this.http.get(`${this.base}/banque/connexions`, { headers: this.headers() }); }
+  creerBanqueConnexion(body: any) { return this.http.post(`${this.base}/banque/connexions`, body, { headers: this.headers() }); }
+  synchroniserConnexion(id: number) { return this.http.post(`${this.base}/banque/connexions/${id}/synchroniser`, {}, { headers: this.headers() }); }
+  renouvelerSCA(id: number) { return this.http.post(`${this.base}/banque/connexions/${id}/renouveler-sca`, {}, { headers: this.headers() }); }
+  rappelsSCA() { return this.http.get(`${this.base}/banque/rappels-sca`, { headers: this.headers() }); }
+  importCsvBanque(csv: string, compteIban?: string) { return this.http.post(`${this.base}/banque/import-csv`, { csv, compteIban }, { headers: this.headers() }); }
+  importCsvFlux(contenu: string) {
+    return this.http.post(`${this.base}/flux/import-csv`, { contenu }, { headers: this.headers() });
+  }
+  rapprochement() { return this.http.get(`${this.base}/flux/rapprochement`, { headers: this.headers() }); }
+  recupererPieces(id: number) { return this.http.post(`${this.base}/banque/connexions/${id}/pieces`, {}, { headers: this.headers() }); }
+  lettrage(code?: string) { return this.http.get(`${this.base}/lettrage${code ? `?code=${code}` : ""}`, { headers: this.headers() }); }
+  lettrer(body: any) { return this.http.post(`${this.base}/ecritures/lettrer`, body, { headers: this.headers() }); }
+
+  tvaParametre() { return this.http.get(`${this.base}/tva/parametre`, { headers: this.headers() }); }
+  setTvaParametre(regime: string, dateEffet: string) { return this.http.put(`${this.base}/tva/parametre`, { regime, dateEffet }, { headers: this.headers() }); }
+  tvaDeclarations(exerciceId?: number) { return this.http.get(`${this.base}/tva/declarations${exerciceId ? `?exerciceId=${exerciceId}` : ""}`, { headers: this.headers() }); }
+  tvaCalculer(exerciceId: number, periode: string) { return this.http.post(`${this.base}/tva/declarations/calculer`, { exerciceId, periode }, { headers: this.headers() }); }
+  tvaValider(id: number) { return this.http.post(`${this.base}/tva/declarations/${id}/valider`, {}, { headers: this.headers() }); }
+
+  factures() { return this.http.get(`${this.base}/factures`, { headers: this.headers() }); }
+  creerFacture(body: any) { return this.http.post(`${this.base}/factures`, body, { headers: this.headers() }); }
+  emettreFacture(id: number) { return this.http.post(`${this.base}/factures/${id}/emettre`, {}, { headers: this.headers() }); }
+  cycleFacture(id: number, statut: string) { return this.http.post(`${this.base}/factures/${id}/cycle`, { statut }, { headers: this.headers() }); }
+  relancerFacture(id: number) { return this.http.post(`${this.base}/factures/${id}/relancer`, {}, { headers: this.headers() }); }
+  comptabiliserFacture(id: number) { return this.http.post(`${this.base}/factures/${id}/comptabiliser`, {}, { headers: this.headers() }); }
+  feReception(body: any) { return this.http.post(`${this.base}/fe/reception`, body, { headers: this.headers() }); }
+  feConformite() { return this.http.get(`${this.base}/fe/conformite`, { headers: this.headers() }); }
+
+  ediLiasses(exerciceId?: number) { return this.http.get(`${this.base}/edi/liasses${exerciceId ? `?exerciceId=${exerciceId}` : ""}`, { headers: this.headers() }); }
+  ediGenerer(exerciceId: number, type: string) { return this.http.post(`${this.base}/edi/liasses/generer`, { exerciceId, type }, { headers: this.headers() }); }
+  ediValider(id: number) { return this.http.post(`${this.base}/edi/liasses/${id}/valider`, {}, { headers: this.headers() }); }
+  ediEnvoyer(id: number) { return this.http.post(`${this.base}/edi/liasses/${id}/envoyer`, {}, { headers: this.headers() }); }
+  ediStatut(id: number, statut: string) { return this.http.post(`${this.base}/edi/liasses/${id}/statut`, { statut }, { headers: this.headers() }); }
+  ediExport(id: number, format: "edi" | "pdf") {
+    if (format === "pdf") {
+      return this.http.get(`${this.base}/edi/liasses/${id}/export?format=pdf`, { headers: this.headers(), responseType: "blob" });
+    }
+    return this.http.get(`${this.base}/edi/liasses/${id}/export?format=edi`, { headers: this.headers(), responseType: "text" });
+  }
+  ediCalendrier() { return this.http.get(`${this.base}/edi/calendrier`, { headers: this.headers() }); }
+
+  clesStatut() { return this.http.get(`${this.base}/configuration/cles/statut`, { headers: this.headers() }); }
+  conservation() { return this.http.get(`${this.base}/configuration/conservation`, { headers: this.headers() }); }
+  totpInit() { return this.http.post(`${this.base}/auth/totp/init`, {}, { headers: this.headers() }); }
+  totpActiver(secret: string, code: string) { return this.http.post(`${this.base}/auth/totp/activer`, { secret, code }, { headers: this.headers() }); }
+  totpDesactiver(code: string) { return this.http.post(`${this.base}/auth/totp/desactiver`, { code }, { headers: this.headers() }); }
+  loginTotp(email: string, password: string, totp?: string) {
+    return this.http.post(`${this.base}/auth/login`, { email, password, ...(totp ? { totp } : {}) });
+  }
 }

@@ -53,7 +53,7 @@
 
 ### Axe 10 — RGAA 4.1.2 AA (ACC-01…08) — transverse
 
-- Maquettes conformes (skip link, focus visible, labels, `th scope`, contrastes mesurés, 4 visuels + switch). Front Angular : tableaux `caption`/`th scope`, formulaires labellisés, `aria-live` sur les statuts, puces IA au clavier. Audit lecteur d'écran / zoom 200 % à tracer manuellement (maquette 14).
+- Maquettes conformes (skip link, focus visible, labels, `th scope`, contrastes mesurés, 4 visuels + switch). **Front Angular P2 livré : 13 écrans** (01 tableau de bord, 02 affectation, 03 OD, 04 états, 05 clôture, 06 historique, 07 banque, 08 FE, 09 TVA, 10 EDI, 11 configuration, 12 facturation clients, 14 déclaration d'accessibilité) + **4 visuels saisonniers** (sélection auto selon la date + switch persisté, `ThemeService` + `data-theme`). Tableaux `caption`/`th scope`, formulaires labellisés, `aria-live` sur les statuts, puces IA au clavier, skip link. Audit lecteur d'écran NVDA+Firefox / VoiceOver+Safari / zoom 200 % à tracer manuellement (maquette 14).
 
 ## 3. Incohérences et écarts constatés
 
@@ -106,5 +106,5 @@ npm test   # vitest run
 Résultat constaté sur `main` (sha 0a3a401) : **68 passed, 0 failed** (7 suites). Branche pièces : **76 passed** (8 suites, +8 tests pièces).
 **Vérification de cohérence du 05/12 sur `main` (sha f4476e9, 11 suites) : 99 passed, 15 skipped, 0 failed** — les 15 skippés = `tests/connexions-banques.test.ts` (ECART-BAN-QONTO/SHINE). PR #23 (AFF-09/10/12, UC-RAP-01/02) : 10 tests `uc-rap.test.ts` OK.
 **Branche banque/lettrage (BAN-01…12 + connecteurs Qonto/Shine, AFF-04 lettrage, ECART-NUM, DOC-07) : 148 passed, 0 skipped, 0 failed (14 suites)** — dont 15 tests `connexions-banques.test.ts` réintégrés (ECART-BAN-QONTO/SHINE levé).
-**Branche P2 (TVA/FE/EDI/2FA/BAN-04-05-09) : 177 passed, 0 skipped, 0 failed (18 suites)** — +29 tests (`tva/fe/edi/totp.test.ts`).
+**Branche P2 back (TVA/FE/EDI/2FA/BAN-04-05-09) : 177 passed, 0 skipped, 0 failed (18 suites)** — +29 tests (`tva/fe/edi/totp.test.ts`). **Branche P2 front** : build Angular production OK (13 écrans + thèmes saisonniers + switch).
 Commit import CSV (sha 1e6ffed) : **+13 tests** (`tests/import-csv.test.ts`, 13/13 OK en local contre `main` + route). Validation croisée sur export bancaire réel annualisé (fichier local, non commité) : 23 lignes → 23 importées / 0 doublon au 1er passage, puis 0 importée / 23 doublons au 2e passage (idempotence confirmée).

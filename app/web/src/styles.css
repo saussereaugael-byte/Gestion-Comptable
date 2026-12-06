@@ -43,3 +43,21 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .login-card .btn-primary { width: 100%; margin-top: 14px; }
 .error { color: var(--ice-danger); font-size: 12px; font-weight: 600; margin-top: 8px; }
 main, form { display: block; padding: 0 24px 40px; max-width: 1100px; }
+
+/* ---------- Visuels saisonniers (surcouches de variables — RGAA AA) ---------- */
+/* Hiver (Iceberg) = :root par défaut. Sélection auto selon la date + switch (data-theme). */
+:root[data-theme="printemps"] {
+  --ice-bg: #F3FAF1; --ice-ink: #1E3A24; --ice-muted: #4C6B57;
+  --ice-accent: #3E8E52; --ice-accent-ink: #2E6B3C; --ice-accent-2: #0F766E;
+  --ice-line: #D8E8DC; --ice-note-bg: #EAF6EC;
+}
+:root[data-theme="ete"] {
+  --ice-bg: #FDF7EC; --ice-ink: #3A2E1A; --ice-muted: #6B5B45;
+  --ice-accent: #C98A1B; --ice-accent-ink: #92610E; --ice-accent-2: #0F766E;
+  --ice-line: #EFE3CC; --ice-note-bg: #FBF3DF;
+}
+:root[data-theme="automne"] {
+  --ice-bg: #FAF3ED; --ice-ink: #3E2417; --ice-muted: #7A5C48;
+  --ice-accent: #C05621; --ice-accent-ink: #9A3412; --ice-accent-2: #0F766E;
+  --ice-line: #EDDCD0; --ice-note-bg: #F9ECE2;
+}
