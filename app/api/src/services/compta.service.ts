@@ -34,9 +34,18 @@ export async function audit(utilisateurId: number | undefined, action: string, e
 }
 
 export async function numeroEcriture(exerciceId: number, journalCode: string): Promise<string> {
-  // ECART-NUM corrigé : séquence par journal (et non par exercice global)
-  const count = await prisma.ecriture.count({ where: { exerciceId, journal: { code: journalCode } } });
-  return `${journalCode}-${String(count + 1).padStart(5, "0")}`;
+  // ECART-NUM corrigé : séquence par journal (et non par exercice global).
+  // Basée sur le MAX des numéros existants (robuste aux suppressions de jeux de test).
+  const existantes = await prisma.ecriture.findMany({
+    where: { exerciceId, numero: { startsWith: `${journalCode}-` } },
+    select: { numero: true },
+  });
+  let max = 0;
+  for (const e of existantes) {
+    const m = /([0-9]+)$/.exec(e.numero);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return `${journalCode}-${String(max + 1).padStart(5, "0")}`;
 }
 
 export async function creerEcriture(exerciceId: number, input: EcritureInput, utilisateurId?: number) {

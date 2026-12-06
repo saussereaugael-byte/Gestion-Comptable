@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 (OD récurrentes/régularisation, états financiers, clôture guidée, comparaison d'exercices, exports CSV/PDF) |
+| **Version** | 1.3 (P2 : TVA CA3/CA12, facturation électronique, EDI fiscal, 2FA TOTP, OCR, BAN-04/09) — OD récurrentes/régularisation, états financiers, clôture guidée, comparaison d'exercices, exports CSV/PDF) |
 | **Complète** | Les spécifications fonctionnelles détaillées (SFD) et le cahier des charges (CDC) du dépôt |
 | **Périmètre** | Architecture, stack, modèle de données, API, sécurité, déploiement, CI/CD, conformité |
 
@@ -51,6 +51,9 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
 | `modele_od` | OD récurrentes (OD-02) | id, societe_id, nom, frequence, prochaine_date, journal_code, lignes (JSON), actif |
 | `flux_bancaires` | Flux bancaires importés | id, societe_id, compte_iban, date, libelle, montant, devise, reference, piece_nom, statut (A_AFFECTER/AFFECTE), ecriture_id, suggestion (JSON), tiers (AFF-09), lien_interne_id (BAN-07), created_at |
 | `connexion_banque` | Connexions PSD2 (BAN-01/02) | id, societe_id, banque, compte_iban, consentement_du, consentement_expire_le (J+90 SCA), statut, dernier_rafraichissement, actif |
+| `factures / lignes_facture` | Facturation clients + FE | client, SIREN, totaux HT/TVA/TTC, mention TVA, cycle de vie (BROUILLON→DEPOSEE→REJETEE→LUE→ACCEPTEE), envoi/AR |
+| `declarations_tva` | Déclarations TVA | CA3/CA12 calculées depuis la compta (44571/44566/44551/4451/44552) |
+| `liasses_edi` | Liasse fiscale EDI | 2050/2065/2035/2044/2072 depuis exercice clôturé, contrôles, statut, accusé |
 | `cles_api` | Clés chiffrées | id, societe_id, service (ia/banque/facturation/edi), valeur_chiffree (AES-256-GCM), date_expiration |
 | `audit_log` | Piste d'audit | id, date, utilisateur_id, action, entite, empreinte_precedente (chaînage) |
 
@@ -75,9 +78,13 @@ API Node.js / TypeScript — Express 4 + Prisma 5  ── tâches planifiées (O
   - `GET/POST /api/v1/regles`, `DELETE /api/v1/regles/{id}`
   - Pièces justificatives : `POST /api/v1/pieces?nom=&fluxId=|ecritureId=` (binaire ≤ 25 Mo, 409 `DOUBLON`), `GET /api/v1/pieces`, `GET /api/v1/pieces/{id}`, `GET /api/v1/pieces/{id}/fichier`, `POST /api/v1/pieces/{id}/rattacher`, `DELETE /api/v1/pieces/{id}`
   - OD : `GET/POST /api/v1/od-modeles`, `DELETE /api/v1/od-modeles/{id}`, `POST /api/v1/od-modeles/{id}/generer`, `POST /api/v1/od-modeles/executer`, `GET /api/v1/od/regularisations`, `POST /api/v1/od/regularisation`, `POST /api/v1/od/suggestion` (OD-02/03/05)
-  - Banque : connecteurs natifs **Qonto** (API 2.0) et **Shine** (OAuth2) : `GET /api/v1/connexions-bancaires`, `PUT/DELETE /api/v1/connexions-bancaires/:fournisseur` (identifiants chiffrés AES-256-GCM, clé `BANQUE_<FOURNISSEUR>`, rôle CLOTURE), `POST .../tester`, `POST .../synchroniser` (multi-comptes, anti-doublon, 90 j) ; connexions déclaratives PSD2 : `GET/POST /api/v1/banque/connexions`, `DELETE /api/v1/banque/connexions/{id}`, `POST /api/v1/banque/connexions/{id}/synchroniser` (BAN-10), `POST .../renouveler-sca`, `GET /api/v1/banque/rappels-sca` (BAN-02), `POST /api/v1/banque/import-csv` (BAN-11), `GET/PUT/DELETE /api/v1/connexions-bancaires/:fournisseur`, `POST /api/v1/connexions-bancaires/:fournisseur/tester|synchroniser` (Qonto/Shine natifs, BAN-01/02/03/10)
+  - TVA (TVA-01…06) : `GET/PUT /api/v1/tva/parametre`, `POST /api/v1/tva/declarations/calculer`, `GET /api/v1/tva/declarations`, `POST /api/v1/tva/declarations/:id/valider`
+- Facturation électronique + clients (FE-01…06, TRV-01) : `GET/POST /api/v1/factures`, `POST /api/v1/factures/:id/emettre|cycle|relancer|comptabiliser`, `POST /api/v1/fe/reception`, `GET /api/v1/fe/conformite`
+- EDI fiscal (EDI-01…09) : `POST /api/v1/edi/liasses/generer`, `GET /api/v1/edi/liasses`, `POST /api/v1/edi/liasses/:id/valider|envoyer|statut`, `GET /api/v1/edi/liasses/:id/export?format=edi|pdf`, `GET /api/v1/edi/calendrier`
+- 2FA TOTP : `POST /api/v1/auth/totp/init|activer|desactiver` (login exige le code si `totpSecret` actif) ; BAN-04/09 : `POST /api/v1/banque/connexions/:id/pieces`, `GET /api/v1/configuration/conservation`
+- Banque : connecteurs natifs **Qonto** (API 2.0) et **Shine** (OAuth2) : `GET /api/v1/connexions-bancaires`, `PUT/DELETE /api/v1/connexions-bancaires/:fournisseur` (identifiants chiffrés AES-256-GCM, clé `BANQUE_<FOURNISSEUR>`, rôle CLOTURE), `POST .../tester`, `POST .../synchroniser` (multi-comptes, anti-doublon, 90 j) ; connexions déclaratives PSD2 : `GET/POST /api/v1/banque/connexions`, `DELETE /api/v1/banque/connexions/{id}`, `POST /api/v1/banque/connexions/{id}/synchroniser` (BAN-10), `POST .../renouveler-sca`, `GET /api/v1/banque/rappels-sca` (BAN-02), `POST /api/v1/banque/import-csv` (BAN-11), `GET/PUT/DELETE /api/v1/connexions-bancaires/:fournisseur`, `POST /api/v1/connexions-bancaires/:fournisseur/tester|synchroniser` (Qonto/Shine natifs, BAN-01/02/03/10)
   - `GET /api/v1/configuration/cles`, `PUT /api/v1/configuration/cles/{service}`, `GET /api/v1/configuration/cles/statut` (DOC-07 : clé IA requise)
-- Cibles non livrées : `factures` + PPF, `tva/declarations`, `edi/liasse`, webhooks signés (HMAC), upload S3, OCR images, 2FA TOTP.
+- Cibles non livrées : webhooks signés (HMAC), upload S3 chiffré (stockage local MVP), appel IA réel (mock déterministe sans clé).
 
 ---
 

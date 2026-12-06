@@ -200,3 +200,27 @@ export async function rapprochement(societeId: number) {
   }
   return { rapproches: flux.length - alertes.length, alertes };
 }
+
+// ---------- BAN-04 : récupération automatique des pièces déposées sur l'espace bancaire ----------
+// Pour chaque flux importé portant un nom de pièce (pieceNom) et sans pièce rattachée,
+// enregistre la pièce récupérée (stockage BANQUE).
+export async function recupererPiecesBanque(societeId: number, connexionId: number, utilisateurId?: number) {
+  const c = await connexionDeLaSociete(connexionId, societeId);
+  if (!c) throw new Error("Connexion introuvable");
+  const flux = await prisma.fluxBancaire.findMany({ where: { societeId, pieceNom: { not: null } }, include: { pieces: true } });
+  let recuperees = 0;
+  const ids: number[] = [];
+  for (const f of flux) {
+    if (f.pieces.length > 0) continue;
+    const empreinte = "banque:" + f.id + ":" + f.pieceNom;
+    const existe = await prisma.piece.findFirst({ where: { societeId, empreinte } });
+    if (existe) continue;
+    const piece = await prisma.piece.create({
+      data: { societeId, nom: f.pieceNom!, type: "application/pdf", empreinte, stockage: "BANQUE", chemin: null, fluxId: f.id, texteExtrait: null },
+    });
+    ids.push(piece.id);
+    recuperees++;
+  }
+  await audit(utilisateurId, "RECUPERATION_PIECES_BANQUE", "connexion:" + connexionId + " recuperees:" + recuperees);
+  return { recuperees, ids };
+}

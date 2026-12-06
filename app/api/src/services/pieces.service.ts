@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { PrismaClient, Piece } from "@prisma/client";
 import { audit } from "./compta.service";
+import { ocrImage } from "./ocr.service";
 
 const prisma = new PrismaClient();
 
@@ -115,7 +116,11 @@ export async function deposerPiece(args: {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, contenu);
 
-  const texteExtrait = extraireTexte(nom, type, contenu);
+  let texteExtrait = extraireTexte(nom, type, contenu);
+  if (!texteExtrait && /^image\//.test(type)) {
+    const ocr = await ocrImage(societeId, contenu, nom); // BAN-05 : OCR IA des images
+    texteExtrait = ocr.texte;
+  }
   const piece = await prisma.piece.create({
     data: {
       societeId,
