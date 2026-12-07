@@ -96,6 +96,8 @@ interface LigneEdit {
           <button class="btn-small" (click)="ouvrirEdition(f)" [attr.aria-label]="'Saisir manuellement la répartition du flux ' + f.reference">✏️ Répartition</button>
           <div *ngIf="editionOuverte[f.id]" class="ventilation">
             <p class="muted">Répartition manuelle — la contrepartie banque (512) est ajoutée automatiquement pour équilibrer l'écriture :</p>
+            <p class="muted" *ngIf="f.montant >= 0">Flux entrant (revenu) : saisir le compte de produit (classe 7) ou client (411) au <strong>crédit</strong> — la banque 512 passera au <strong>débit</strong>.</p>
+            <p class="muted" *ngIf="f.montant < 0">Flux sortant (charge) : saisir le compte de charge (classe 6) au <strong>débit</strong> — la banque 512 passera au <strong>crédit</strong>.</p>
             <div *ngFor="let l of editionManuelle[f.id]; let i = index" class="ligne-edit">
               <select [(ngModel)]="l.compteCode" [attr.aria-label]="'Compte de la ligne ' + (i + 1)">
                 <option value="">— compte —</option>
