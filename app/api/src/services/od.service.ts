@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { creerEcriture, LigneInput, audit } from "./compta.service";
+import { chatIA, extraireJson } from "./ia.service";
 
 const prisma = new PrismaClient();
 
@@ -190,4 +191,60 @@ export function suggestionOD(libelle: string, montant?: number): { lignes: Ligne
       { compteCode: "512", libelle: "Banque", debit: 0, credit: montant ?? 0 },
     ],
   };
+}
+
+/**
+ * OD-05 via l'API IA réelle (CFG-02) : suggestion de lignes pour une OD, en JSON strict.
+ * Retourne null si la réponse n'est pas parsable (l'appelant retombe sur le mock).
+ */
+export async function suggestionODia(
+  societeId: number,
+  libelle: string,
+  montant?: number
+): Promise<{ lignes: LigneInput[]; source: string; rule: string } | null> {
+  const exercice = await prisma.exercice.findFirst({ where: { societeId }, orderBy: { annee: "desc" } });
+  const comptes = exercice
+    ? await prisma.compte.findMany({
+        where: { exerciceId: exercice.id },
+        orderBy: { code: "asc" },
+        select: { code: true, libelle: true },
+      })
+    : [];
+  const extrait = comptes
+    .filter((c) => /^[4-7]/.test(c.code) || c.code === "512" || c.code === "471")
+    .slice(0, 300)
+    .map((c) => `${c.code} ${c.libelle}`)
+    .join("\n");
+  const m = montant ?? 0;
+  const rep = await chatIA(
+    societeId,
+    [
+      {
+        role: "system",
+        content:
+          "Tu es l'assistant comptable d'une SCI française (PCG). On te donne un libellé d'opération diverse (OD) et un montant. " +
+          "Propose l'écriture au journal OD en JSON STRICT, sans texte autour : " +
+          '{"lignes":[{"compteCode":"…","libelle":"…","debit":0,"credit":0}],"rule":"…"}. ' +
+          "N'utilise que des comptes de l'extrait. Si un montant est donné, équilibre l'écriture avec ce montant (débit total = crédit total = montant).",
+      },
+      {
+        role: "user",
+        content: `Libellé : ${libelle}\nMontant : ${m ? `${m} EUR` : "non précisé"}\n\nExtrait du plan comptable :\n${extrait}`,
+      },
+    ],
+    { temperature: 0.1, maxTokens: 600 }
+  );
+  const j = extraireJson<{ lignes?: LigneInput[]; rule?: string }>(rep);
+  if (!j || !Array.isArray(j.lignes) || j.lignes.length === 0) return null;
+  const lignes = j.lignes
+    .filter((l) => l && l.compteCode)
+    .map((l) => ({
+      compteCode: String(l.compteCode),
+      libelle: String(l.libelle ?? libelle),
+      debit: Number(l.debit ?? 0),
+      credit: Number(l.credit ?? 0),
+      ...(l.auxiliaire ? { auxiliaire: String(l.auxiliaire) } : {}),
+    }));
+  if (lignes.length === 0) return null;
+  return { lignes, source: "IA", rule: String(j.rule ?? "Suggestion IA") };
 }

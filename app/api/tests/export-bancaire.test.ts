@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -10,6 +11,7 @@ const prisma = new PrismaClient();
 // BAN-13/14 : encarts glisser-déposer « Factures » et « Relevés bancaires » (pièces catégorisées).
 
 let token = "";
+let socle: { societeId: number; userId: number };
 const H = () => ({ Authorization: `Bearer ${token}` });
 
 const OFX = [
@@ -61,7 +63,8 @@ const CSV_EXPORT = [
 ].join("\n");
 
 beforeAll(async () => {
-  token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
+  socle = await assurerSocleTest();
+  token = await loginTest();
   await prisma.fluxBancaire.deleteMany({ where: { OR: [{ reference: { startsWith: "TEXP" } }, { compteIban: { contains: "TEXP" } }, { compteIban: { contains: "FR760000000000" } }] } });
   await prisma.piece.deleteMany({ where: { nom: { startsWith: "TEXP-" } } });
 });
@@ -227,7 +230,7 @@ describe("BAN-11 — Export conforme au CDC (24 colonnes type banque FR, sépara
 
 describe("BAN-16 — Contrôle anti-doublon contre les écritures déjà en base", () => {
   it("réextrait une ligne déjà présente en comptabilité (écriture 512) : conservée, non réimportée, message de résultat", async () => {
-    const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+    const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
     const journal = await prisma.journal.findFirstOrThrow({ where: { societeId: ex.societeId, code: "BQ" } });
     const compte512 = await prisma.compte.findFirstOrThrow({ where: { exerciceId: ex.id, code: "512" } });
     // Écriture bancaire déjà saisie pour le 05/11/2026, débit 6,66 au compte 512 (ex. saisie des 6 premiers mois)

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -16,8 +17,9 @@ let exerciceId = 0;
 const H = () => ({ Authorization: `Bearer ${token}` });
 
 beforeAll(async () => {
-  token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
-  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   societeId = ex.societeId;
   // le seed est SCI/IS (liasse 2072) : on passe la société démo en NUMERIQUE/IS pour tester 2065/2050
   await prisma.societe.update({ where: { id: societeId }, data: { typeSociete: "NUMERIQUE", regimeFiscal: "IS" } });

@@ -3,6 +3,7 @@ import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 // Écarts connus entre le CDC/SFD et l'implémentation MVP constatés lors de la
 // conception du plan de tests (voir docs/plan-de-tests.md, §Incohérences).
@@ -20,9 +21,9 @@ let exerciceAutreSocieteId = 0;
 let autreSocieteId = 0;
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   exerciceId = ex.id;
 
   // Société B + exercice B + utilisateur B pour les tests d'isolation multi-sociétés
@@ -161,7 +162,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
       });
     expect(c.status).toBe(201);
     const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${token}`);
-    expect([403, 422]).toContain(v.status); // le demo@compta.local a créé et validé lui-même
+    expect([403, 422]).toContain(v.status); // l'utilisateur de test (TEST_EMAIL) a créé et validé lui-même
   });
 
   it("ECART-OD-04 — L'annulation d'une écriture validée doit générer une OD inverse traçable (SFD OD-04 / SOC-05)", async () => {

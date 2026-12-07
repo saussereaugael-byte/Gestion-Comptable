@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -36,7 +37,7 @@ function mockFetch(opts: { shineOk?: boolean; studioStatus?: number } = {}) {
 }
 
 beforeAll(async () => {
-  token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
+  token = await loginTest();
   process.env.CONNECTEUR_STUDIO_SHINE = "shine_4aaf";
   process.env.STUDIO_CONNECTORS_URL = "https://studio.test/v1";
   await prisma.fluxBancaire.deleteMany({ where: { reference: { startsWith: "TSTUDIO" } } });

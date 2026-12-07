@@ -5,6 +5,7 @@ import { join } from "path";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 import { parserCsv, parseMontantFr, convertirLignes } from "../src/services/csv-bancaire.service";
 
 const prisma = new PrismaClient();
@@ -20,9 +21,9 @@ let autreSocieteId = 0;
 const FIXTURE = readFileSync(join(__dirname, "fixtures", "banque-exemple.csv"), "utf8");
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   societeId = ex.societeId;
   const s = await prisma.societe.create({
     data: { denomination: "Société B Test CSV", siren: "222222222", dateOuvertureExercice: "01/01/2026" },

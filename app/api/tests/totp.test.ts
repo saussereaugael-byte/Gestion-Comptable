@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { TEST_EMAIL, TEST_PASSWORD, loginTest } from "./helpers";
 import { genererSecretBase32, totp } from "../src/services/totp.service";
 
 const prisma = new PrismaClient();
@@ -13,9 +14,8 @@ let userId = 0;
 let secret = "";
 
 beforeAll(async () => {
-  const r = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = r.body.token;
-  userId = (await prisma.utilisateur.findUniqueOrThrow({ where: { email: "demo@compta.local" } })).id;
+  token = await loginTest();
+  userId = (await prisma.utilisateur.findUniqueOrThrow({ where: { email: TEST_EMAIL } })).id;
   await prisma.utilisateur.update({ where: { id: userId }, data: { totpSecret: null } });
 });
 
@@ -44,13 +44,13 @@ describe("2FA TOTP", () => {
     const code = totp(secret);
     const r = await request(app).post("/api/v1/auth/totp/activer").set(H()).send({ secret, code });
     expect(r.status).toBe(200);
-    const sans = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
+    const sans = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: TEST_PASSWORD });
     expect(sans.status).toBe(401);
     expect(sans.body.code).toBe("TOTP_REQUIRED");
-    const mauvais = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234", totp: "999999" });
+    const mauvais = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: TEST_PASSWORD, totp: "999999" });
     expect(mauvais.status).toBe(401);
     expect(mauvais.body.code).toBe("TOTP_INVALID");
-    const bon = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234", totp: totp(secret) });
+    const bon = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: TEST_PASSWORD, totp: totp(secret) });
     expect(bon.status).toBe(200);
     expect(bon.body.token).toBeTruthy();
   });
@@ -58,7 +58,7 @@ describe("2FA TOTP", () => {
   it("désactivation avec le bon code", async () => {
     const r = await request(app).post("/api/v1/auth/totp/desactiver").set(H()).send({ code: totp(secret) });
     expect(r.status).toBe(200);
-    const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
+    const login = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: TEST_PASSWORD });
     expect(login.status).toBe(200);
   });
 

@@ -1,9 +1,14 @@
 import { PrismaClient } from "@prisma/client";
+
 import { chiffrer, dechiffrer } from "../chiffrement";
+
 import { audit } from "./compta.service";
+
 import { normaliserTiers } from "./affectation.service";
+
 import { LigneCsvBancaire, persisterLignesBancaires } from "./csv-bancaire.service";
 import { rattacherVirementsInternes } from "./banque.service";
+import { lireCleIA } from "./ia.service";
 
 const prisma = new PrismaClient();
 
@@ -191,59 +196,102 @@ async function synchroniserShine(societeId: number, utilisateurId?: number, anne
 // ---------- Repli IA : connecteur Studio Shine (BAN-17) ----------
 
 /**
- * BAN-17 : si la connexion directe Shine n'est pas opérationnelle, chargement IA via le
- * connecteur Shine présent sur Mistral Studio (ex. « shine_4aaf », outil bank_list_bank_lines),
- * qui permet de rapatrier toutes les écritures (bank lines) d'une année donnée.
- * Appel via la passerelle des connecteurs Studio (STUDIO_CONNECTORS_URL, mockable en test) ;
- * le connecteur est identifié par CONNECTEUR_STUDIO_SHINE (désactivé si absent).
+ * BAN-17 : chargement IA via le connecteur Shine présent sur Mistral Studio
+ * (ex. « shine_4aaf », outils setting_list_accounts + bank_list_bank_lines),
+ * qui permet de rapatrier les écritures (bank lines) d'une année donnée.
+ * Appel via la passerelle des connecteurs Studio (STUDIO_CONNECTORS_URL, mockable
+ * en test) ; le connecteur est identifié par CONNECTEUR_STUDIO_SHINE (désactivé
+ * si absent). La passerelle s'authentifie avec la clé API IA (service "IA")
+ * ou STUDIO_API_KEY.
  */
+
 export function connecteurStudioShineId(): string | null {
   const id = process.env.CONNECTEUR_STUDIO_SHINE ?? "";
   return id.trim() ? id.trim() : null;
+}
+
+async function studioApiKey(societeId: number): Promise<string> {
+  const env = (process.env.STUDIO_API_KEY ?? "").trim();
+  if (env) return env;
+  return (await lireCleIA(societeId))?.apiKey ?? "";
+}
+
+async function studioFetch(societeId: number, connecteur: string, outil: string, body: Record<string, unknown>) {
+  const base = (process.env.STUDIO_CONNECTORS_URL ?? "https://connectors.mistral.ai/v1").replace(/\/$/, "");
+  const apiKey = await studioApiKey(societeId);
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  return fetch(`${base}/${connecteur}/tools/${outil}`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body),
+  });
+}
+
+/** Comptes bancaires du connecteur Studio : env CONNECTEUR_STUDIO_SHINE_ACCOUNT, sinon découverte via setting_list_accounts. */
+async function comptesBancairesStudio(societeId: number, connecteur: string): Promise<string[]> {
+  const accountEnv = (process.env.CONNECTEUR_STUDIO_SHINE_ACCOUNT ?? "").trim();
+  if (accountEnv) return [accountEnv];
+  try {
+    const res = await studioFetch(societeId, connecteur, "setting_list_accounts", { is_bank_account: true, page_size: 100 });
+    if (!res.ok) return [""]; // repli : appel tel quel (account_id vide), comme en MVP
+    const body = (await res.json()) as any;
+    const comptes: any[] = body?.accounts ?? body?.result?.accounts ?? body?.content ?? [];
+    const ids = comptes.map((c) => String(c?.id ?? c?.account_id ?? "")).filter(Boolean);
+    return ids.length > 0 ? ids : [""];
+  } catch {
+    return [""];
+  }
 }
 
 export async function rapatrierViaConnecteurStudio(
   societeId: number,
   annee: number | undefined,
   utilisateurId?: number
-): Promise<{ mode: "IA_CONNECTEUR"; connecteur: string; annee: number | null; importes: number; doublons: number; dejaEnComptabilite: number; virementsInternes: number }> {
+): Promise<{ mode: "IA_CONNECTEUR"; connecteur: string; annee: number | null; importes: number; doublons: number; dejaEnComptabilite: number; virementsInternes: number; comptes: number }> {
   const connecteur = connecteurStudioShineId();
   if (!connecteur) throw Object.assign(new Error("Connecteur Studio Shine non configuré (CONNECTEUR_STUDIO_SHINE)"), { status: 422 });
-  const base = (process.env.STUDIO_CONNECTORS_URL ?? "https://connectors.mistral.ai/v1").replace(/\/$/, "");
   const minDate = annee ? `${annee}-01-01` : "";
   const maxDate = annee ? `${annee}-12-31` : "";
-  const res = await fetch(`${base}/${connecteur}/tools/bank_list_bank_lines`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      account_id: process.env.CONNECTEUR_STUDIO_SHINE_ACCOUNT ?? "",
-      min_entry_date: minDate,
-      max_entry_date: maxDate,
-      page_size: 1000,
-    }),
-  });
-  if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
-  const body = (await res.json()) as any;
-  const brut: any[] = body.bank_lines ?? body.result?.bank_lines ?? body.content ?? [];
+  const comptes = await comptesBancairesStudio(societeId, connecteur);
   const lignes: LigneCsvBancaire[] = [];
-  for (const l of brut) {
-    const aaaa = String(l.entry_date ?? l.date ?? "").slice(0, 4);
-    if (annee && aaaa !== String(annee)) continue; // BAN-18 : filtre année aussi côté app
-    const [a, m, j] = String(l.entry_date ?? l.date ?? "").split("-");
-    lignes.push({
-      reference: l.id ? String(l.id) : null,
-      date: `${j}/${m}/${a}`,
-      libelle: String(l.label ?? l.description ?? "Opération bancaire"),
-      montant: Number(l.amount),
-      iban: String(l.iban ?? ""),
-      pieceNom: null,
-      contrepartie: null,
-    });
+  for (const accountId of comptes) {
+    let page = 1;
+    for (;;) {
+      const res = await studioFetch(societeId, connecteur, "bank_list_bank_lines", {
+        account_id: accountId,
+        min_entry_date: minDate,
+        max_entry_date: maxDate,
+        page,
+        page_size: 1000,
+        status: null, // booked + pending
+      });
+      if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
+      const body = (await res.json()) as any;
+      const brut: any[] = body.bank_lines ?? body.result?.bank_lines ?? body.content ?? [];
+      for (const l of brut) {
+        const aaaa = String(l.entry_date ?? l.date ?? "").slice(0, 4);
+        if (annee && aaaa !== String(annee)) continue; // BAN-18 : filtre année aussi côté app
+        const [a, m, j] = String(l.entry_date ?? l.date ?? "").split("-");
+        lignes.push({
+          reference: l.id ? String(l.id) : null,
+          date: `${j}/${m}/${a}`,
+          libelle: String(l.label ?? l.description ?? "Opération bancaire"),
+          montant: Number(l.amount),
+          iban: String(l.iban ?? l.account_iban ?? ""),
+          pieceNom: null,
+          contrepartie: l.counterparty ?? null,
+        });
+      }
+      const pageCount = Number(body.pageCount ?? body.pagination?.pageCount ?? 1);
+      if (brut.length === 0 || page >= pageCount) break;
+      page++;
+    }
   }
   const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
   const virementsInternes = await rattacherVirementsInternes(societeId, ids);
   await audit(utilisateurId, "SYNCHRO_BANQUE", `fournisseur:SHINE mode:IA_CONNECTEUR connecteur:${connecteur} annee:${annee ?? "toutes"} importes:${importes} doublons:${doublons} dejaEnComptabilite:${dejaEnComptabilite}`);
-  return { mode: "IA_CONNECTEUR", connecteur, annee: annee ?? null, importes, doublons, dejaEnComptabilite, virementsInternes };
+  return { mode: "IA_CONNECTEUR", connecteur, annee: annee ?? null, importes, doublons, dejaEnComptabilite, virementsInternes, comptes: comptes.length };
 }
 
 // ---------- façade ----------

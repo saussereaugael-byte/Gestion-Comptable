@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { TEST_EMAIL, assurerSocleTest, loginTest } from "./helpers";
 import argon2 from "argon2";
 
 const prisma = new PrismaClient();
@@ -10,9 +11,9 @@ let tokenValidateur = "";
 let exerciceId = 0;
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   exerciceId = ex.id;
   // Second utilisateur VALIDATION : SOC-06 interdit l'auto-validation
   const hashV = await argon2.hash("valid1234");
@@ -33,7 +34,7 @@ describe("API compta MVP", () => {
   });
 
   it("login refuse un mauvais mot de passe", async () => {
-    const r = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "faux" });
+    const r = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: "faux" });
     expect(r.status).toBe(401);
   });
 

@@ -3,6 +3,7 @@ import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -16,6 +17,7 @@ let exerciceId = 0; // exercice 2027 de la société de test
 let exerciceSuivantId = 0;
 
 beforeAll(async () => {
+  const socle = await assurerSocleTest(); // socle autonome (société + exercice 2026 + PCG) même si la base est vide
   // société dédiée pour ne pas clôturer l'exercice 2026 partagé par les autres suites
   const s = await prisma.societe.create({
     data: { denomination: "Société Test Clôture", siren: "555555555", regimeFiscal: "IS", dateOuvertureExercice: "01/01/2027" },
@@ -26,7 +28,7 @@ beforeAll(async () => {
   });
   exerciceId = ex.id;
   // plan de comptes copié depuis l'exercice 2026 + journaux
-  const ex2026 = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const ex2026 = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   const comptes = await prisma.compte.findMany({ where: { exerciceId: ex2026.id } });
   await prisma.compte.createMany({
     data: comptes.map((c) => ({ exerciceId, code: c.code, libelle: c.libelle, classe: c.classe, sensUsuel: c.sensUsuel })),
@@ -122,8 +124,8 @@ describe("HIS-01 — États financiers", () => {
   });
 
   it("refuse les états d'un exercice d'une autre société (403)", async () => {
-    const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-    const r = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${login.body.token}`);
+    const tokenTest = await loginTest();
+    const r = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${tokenTest}`);
     expect(r.status).toBe(403);
   });
 });
@@ -204,8 +206,8 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
   });
 
   it("refuse la clôture d'un exercice d'une autre société (403) et la double clôture (422)", async () => {
-    const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-    const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set("Authorization", `Bearer ${login.body.token}`).send({});
+    const tokenTest = await loginTest();
+    const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set("Authorization", `Bearer ${tokenTest}`).send({});
     expect(r.status).toBe(403);
   });
 });

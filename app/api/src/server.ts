@@ -4,7 +4,7 @@ import helmet from "helmet";
 import argon2 from "argon2";
 import { PrismaClient } from "@prisma/client";
 import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
-import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, lettrerLignes, listerLettrage, EcritureInput } from "./services/compta.service";
+import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
 import {
@@ -17,7 +17,7 @@ import {
 } from "./services/pieces.service";
 import {
   creerModele, listerModeles, supprimerModele, genererDepuisModele, executerModelesDus,
-  odRegularisation, suggestionOD, REGULARISATIONS,
+  odRegularisation, suggestionOD, suggestionODia, REGULARISATIONS,
 } from "./services/od.service";
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
 import { genererPdf } from "./services/pdf.service";
@@ -27,17 +27,14 @@ import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
 } from "./services/banque.service";
 import {
-  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, FOURNISSEURS,
+  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, fournisseurValide, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
 import { parametreTva, setParametreTva, calculerDeclaration, validerDeclaration, listerDeclarations } from "./services/tva.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { genererLiasse, validerLiasse, envoyerLiasse, suivreLiasse, listerLiasses, exportEdiTexte, exportEdiPdf, calendrierFiscal } from "./services/edi.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "./services/totp.service";
 import { ocrImage } from "./services/ocr.service";
-
-async function aCleIA(societeId: number): Promise<boolean> {
-  return !!(await prisma.cleApi.findFirst({ where: { societeId, service: "IA" } }));
-}
+import { aCleIA } from "./services/ia.service";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -65,6 +62,21 @@ app.post("/api/v1/auth/login", async (req, res) => {
 
 app.get("/api/v1/moi", authMiddleware, async (req: AuthRequest, res) => {
   res.json({ user: req.user });
+});
+
+// Changement de mot de passe (ex. compte créé avec un mot de passe temporaire à remplacer)
+app.post("/api/v1/auth/changer-mot-de-passe", authMiddleware, async (req: AuthRequest, res) => {
+  const { ancien, nouveau } = req.body ?? {};
+  if (!ancien || !nouveau) return res.status(400).json({ code: "BAD_REQUEST", message: "ancien et nouveau requis" });
+  if (String(nouveau).length < 12) return res.status(422).json({ code: "UNPROCESSABLE", message: "Nouveau mot de passe : 12 caractères minimum" });
+  const user = await prisma.utilisateur.findUnique({ where: { id: req.user!.id } });
+  if (!user) return res.status(401).json({ code: "UNAUTHORIZED", message: "Utilisateur introuvable" });
+  const ok = await argon2.verify(user.passwordHash, String(ancien));
+  if (!ok) return res.status(401).json({ code: "UNAUTHORIZED", message: "Ancien mot de passe incorrect" });
+  const hash = await argon2.hash(String(nouveau));
+  await prisma.utilisateur.update({ where: { id: user.id }, data: { passwordHash: hash } });
+  await audit(req.user!.id, "CHANGEMENT_MOT_DE_PASSE", "compte");
+  res.json({ ok: true });
 });
 
 // ---------- Référentiels ----------
@@ -578,7 +590,16 @@ app.post("/api/v1/od/regularisation", authMiddleware, async (req: AuthRequest, r
 app.post("/api/v1/od/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   const { libelle, montant } = req.body ?? {};
   if (!libelle) return res.status(400).json({ code: "BAD_REQUEST", message: "libelle requis" });
-  res.json({ suggestion: suggestionOD(String(libelle), montant ? Number(montant) : undefined), ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
+  const m = montant ? Number(montant) : undefined;
+  if (await aCleIA(req.user!.societeId)) {
+    try {
+      const sug = await suggestionODia(req.user!.societeId, String(libelle), m);
+      if (sug) return res.json({ suggestion: sug, ia: "api" });
+    } catch {
+      // appel IA indisponible → repli sur le mock déterministe
+    }
+  }
+  res.json({ suggestion: suggestionOD(String(libelle), m), ia: "mock" });
 });
 
 // ---------- Banque : connexions PSD2, SCA, synchro, CSV, rapprochement (BAN-01…12) ----------
@@ -721,6 +742,23 @@ app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddlewar
   } catch (err) {
     const st = (err as any).status ?? 422;
     res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
+  }
+});
+
+// BAN-17 : chargement IA direct via le connecteur Studio Shine (sans tenter la connexion directe Shine)
+app.post("/api/v1/connexions-bancaires/:fournisseur/charger-ia", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    if (!fournisseurValide(req.params.fournisseur)) {
+      return res.status(404).json({ code: "INCONNU", message: "Fournisseur inconnu" });
+    }
+    if (req.params.fournisseur.toUpperCase() !== "SHINE") {
+      return res.status(422).json({ code: "UNPROCESSABLE", message: "Le chargement IA par connecteur Studio n'est prévu que pour SHINE" });
+    }
+    const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
+    res.json(await rapatrierViaConnecteurStudio(req.user!.societeId, annee, req.user!.id));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 404 ? "INCONNU" : "ECHEC_CHARGEMENT_IA", message: (err as Error).message });
   }
 });
 

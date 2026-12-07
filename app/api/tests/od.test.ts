@@ -3,6 +3,7 @@ import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -26,9 +27,9 @@ const LIGNES_MODELE = [
 ];
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } })).id;
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } })).id;
   const hashV = await argon2.hash("valid1234");
   await prisma.utilisateur.upsert({
     where: { email: "validateur@compta.local" },

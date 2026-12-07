@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -18,8 +19,9 @@ const HV = () => ({ Authorization: `Bearer ${tokenValidateur}` });
 const H = () => ({ Authorization: `Bearer ${token}` });
 
 beforeAll(async () => {
-  token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
-  const ex26 = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  const ex26 = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   societeId = ex26.societeId;
   // exercice 2027 dédié + plan de comptes copié (les comptes sont par exercice)
   const ancien = await prisma.exercice.findUnique({ where: { societeId_annee: { societeId, annee: 2027 } } });

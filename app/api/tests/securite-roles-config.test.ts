@@ -3,6 +3,7 @@ import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { TEST_EMAIL, TEST_PASSWORD, assurerSocleTest, loginTest } from "./helpers";
 import { dechiffrer } from "../src/chiffrement";
 
 const prisma = new PrismaClient();
@@ -15,9 +16,9 @@ let saisieUserId = 0;
 let societeId = 0;
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } });
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  const ex = await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } });
   societeId = ex.societeId;
   const hash = await argon2.hash("saisie1234");
   const u = await prisma.utilisateur.upsert({
@@ -38,17 +39,17 @@ afterAll(async () => {
 
 describe("Authentification", () => {
   it("login nominal renvoie un token JWT et l'utilisateur", async () => {
-    const r = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
+    const r = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: TEST_PASSWORD });
     expect(r.status).toBe(200);
     expect(r.body.token).toMatch(/^eyJ/);
-    expect(r.body.user.email).toBe("demo@compta.local");
+    expect(r.body.user.email).toBe(TEST_EMAIL);
     expect(r.body.user.role).toBe("CLOTURE");
   });
 
   it("refuse un mauvais mot de passe (401) et un email inconnu (401)", async () => {
-    const mauvais = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "faux" });
+    const mauvais = await request(app).post("/api/v1/auth/login").send({ email: TEST_EMAIL, password: "faux" });
     expect(mauvais.status).toBe(401);
-    const inconnu = await request(app).post("/api/v1/auth/login").send({ email: "nobody@compta.local", password: "demo1234" });
+    const inconnu = await request(app).post("/api/v1/auth/login").send({ email: "nobody@compta.local", password: TEST_PASSWORD });
     expect(inconnu.status).toBe(401);
   });
 
@@ -69,7 +70,7 @@ describe("Authentification", () => {
   it("/moi renvoie le profil de l'utilisateur authentifié", async () => {
     const r = await request(app).get("/api/v1/moi").set("Authorization", `Bearer ${token}`);
     expect(r.status).toBe(200);
-    expect(r.body.user.email).toBe("demo@compta.local");
+    expect(r.body.user.email).toBe(TEST_EMAIL);
   });
 });
 

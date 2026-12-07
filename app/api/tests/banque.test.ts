@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 
@@ -24,8 +25,9 @@ const aujourdhui = () => new Date();
 const fmt = (d: Date) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
 
 beforeAll(async () => {
-  token = (await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" })).body.token;
-  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } })).id;
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } })).id;
   const hashV = await argon2.hash("valid1234");
   const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
   await prisma.utilisateur.upsert({
@@ -226,8 +228,17 @@ describe("DOC-07 — Statut des clés API (clé IA requise, CFG-02)", () => {
     const r1 = await request(app).post("/api/v1/od/suggestion").set(HA()).send({ libelle: "Paie test" });
     expect(r1.body.ia).toBe("mock");
     await request(app).put("/api/v1/configuration/cles/IA").set(HA()).send({ valeur: "cle-ia-b" });
+    // Appel IA réel mocké (même approche que connecteur-studio/connexions-banques) :
+    // la route renvoie ia="api" quand la clé IA existe ET l'appel chat/completions réussit.
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ choices: [{ message: { content: '{"lignes":[{"compteCode":"6411","libelle":"Paie","debit":3000,"credit":0},{"compteCode":"421","libelle":"Salaires nets","debit":0,"credit":3000}],"rule":"IA test"}' } }] }),
+      text: async () => "",
+    })));
     const r2 = await request(app).post("/api/v1/od/suggestion").set(HA()).send({ libelle: "Paie test" });
     expect(r2.body.ia).toBe("api");
+    vi.unstubAllGlobals();
     await prisma.cleApi.deleteMany({ where: { service: "IA", societeId: autreSocieteId } });
   });
 });

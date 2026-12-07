@@ -3,6 +3,7 @@ import request from "supertest";
 import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 import { parserTableauAmortissement, normaliserTiers } from "../src/services/affectation.service";
 
 const prisma = new PrismaClient();
@@ -24,9 +25,9 @@ const HA = () => ({ Authorization: `Bearer ${tokenAutre}` });
 const MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } })).id;
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } })).id;
 
   await prisma.fluxBancaire.deleteMany({ where: { reference: { startsWith: "TRAP" } } });
   const lignes = MOIS.map((m, i) => ({

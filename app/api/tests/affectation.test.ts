@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 
 const prisma = new PrismaClient();
 let token = "";
@@ -11,9 +12,9 @@ let fluxIds: number[] = [];
 const H = () => ({ Authorization: `Bearer ${token}` });
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } })).id;
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } })).id;
   // nettoie les flux de test d'un run précédent, puis importe des flux propres à cette suite
   await prisma.fluxBancaire.deleteMany({ where: { reference: { startsWith: "T" } } });
   const r = await request(app).post("/api/v1/flux/import").set(H()).send([

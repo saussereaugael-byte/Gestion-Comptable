@@ -4,6 +4,7 @@ import * as fs from "fs";
 import * as path from "path";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
+import { assurerSocleTest, loginTest } from "./helpers";
 import { dossierPieces, cheminAbsolu } from "../src/services/pieces.service";
 
 const prisma = new PrismaClient();
@@ -22,9 +23,9 @@ const H = () => ({ Authorization: `Bearer ${token}` });
 const HA = () => ({ Authorization: `Bearer ${tokenAutre}` });
 
 beforeAll(async () => {
-  const login = await request(app).post("/api/v1/auth/login").send({ email: "demo@compta.local", password: "demo1234" });
-  token = login.body.token;
-  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026 } })).id;
+  const socle = await assurerSocleTest();
+  token = await loginTest();
+  exerciceId = (await prisma.exercice.findFirstOrThrow({ where: { annee: 2026, societeId: socle.societeId } })).id;
   await prisma.fluxBancaire.deleteMany({ where: { reference: { startsWith: "TP" } } });
   await request(app).post("/api/v1/flux/import").set(H()).send([
     { date: "06/12/2026", libelle: "PRLV TESTPIECE", montant: -42, reference: "TP1" },

@@ -1,6 +1,8 @@
 import { PrismaClient } from "@prisma/client";
 import { creerEcriture, LigneInput } from "./compta.service";
 
+import { aCleIA, suggestionAffectationIA } from "./ia.service";
+
 const prisma = new PrismaClient();
 
 /**
@@ -25,7 +27,30 @@ export async function suggestionPourFlux(fluxId: number, societeId: number): Pro
     }
   }
 
-  // 2. Mock IA par mots-clés (remplacé par l'appel API IA en production)
+  // 2. IA réelle si une clé API IA est configurée (CFG-02) — sinon repli sur le mock ci-dessous
+  if (await aCleIA(societeId)) {
+    try {
+      const exercice = await prisma.exercice.findFirst({ where: { societeId }, orderBy: { annee: "desc" } });
+      const comptes = exercice
+        ? await prisma.compte.findMany({
+            where: { exerciceId: exercice.id },
+            orderBy: { code: "asc" },
+            select: { code: true, libelle: true },
+          })
+        : [];
+      const extrait = comptes.filter((c) => /^[4-7]/.test(c.code) || c.code === "512" || c.code === "471").slice(0, 300);
+      const sug = await suggestionAffectationIA(
+        societeId,
+        { libelle: flux.libelle, montant: flux.montant, date: flux.date, reference: flux.reference, tiers: flux.tiers },
+        extrait
+      );
+      if (sug) return { lignes: sug.lignes as LigneInput[], source: "IA", rule: sug.rule };
+    } catch {
+      // appel IA indisponible → repli déterministe ci-dessous
+    }
+  }
+
+  // 3. Mock IA par mots-clés (mode dégradé quand aucune clé API IA n'est configurée)
   const motsCles: [RegExp, string, string][] = [
     [/ABONNEMENT|SAAS|LOGICIEL/i, "6511", "Redevance informatique (mock IA)"],
     [/ASSURANCE|PRIME/i, "616", "Prime d'assurance (mock IA)"],
