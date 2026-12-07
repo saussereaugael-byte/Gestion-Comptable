@@ -18,6 +18,7 @@ import { ApiService } from "../api.service";
       </nav>
     </header>
     <p class="muted">Exercice {{ exerciceId }} — {{ ecritures.length }} écriture(s)</p>
+    <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
     <table>
       <caption class="sr-only">Liste des écritures de l'exercice</caption>
       <tr><th scope="col">N°</th><th scope="col">Date</th><th scope="col">Journal</th><th scope="col">Libellé</th><th scope="col">Statut</th><th scope="col">Montant</th><th scope="col"></th></tr>
@@ -38,6 +39,7 @@ import { ApiService } from "../api.service";
 export class EcrituresComponent implements OnInit {
   ecritures: any[] = [];
   exerciceId = 0;
+  statut = "";
 
   constructor(private api: ApiService) {}
 
@@ -53,6 +55,16 @@ export class EcrituresComponent implements OnInit {
   }
 
   valider(id: number): void {
-    this.api.validerEcriture(id).subscribe(() => this.ngOnInit());
+    this.statut = "Validation en cours…";
+    this.api.validerEcriture(id).subscribe({
+      next: (r: any) => {
+        this.statut = `Écriture ${r?.ecriture?.numero ?? id} validée.`;
+        this.ngOnInit();
+      },
+      error: (err) => {
+        // ex. SOC-06 : un utilisateur ne peut pas valider sa propre écriture
+        this.statut = "Validation refusée : " + (err?.error?.message ?? err?.message ?? err.status);
+      },
+    });
   }
 }
