@@ -108,7 +108,8 @@ export async function validerEcriture(id: number, utilisateurId?: number) {
   if (!e) throw new Error("Écriture introuvable");
   if (e.statut === "VALIDEE") throw new Error("Écriture déjà validée");
   if (e.statut === "ANNULEE") throw new Error("Écriture annulée");
-  if (utilisateurId && e.createdBy === utilisateurId) throw new Error("Un utilisateur ne peut pas valider sa propre écriture (SOC-06)");
+  // SOC-06 assoupli (décision produit) : un utilisateur ayant le droit de validation
+  // PEUT valider sa propre écriture — la piste d'audit trace qui a validé quoi.
   const totalDebit = e.lignes.reduce((s, l) => s + l.debit, 0);
   const totalCredit = e.lignes.reduce((s, l) => s + l.credit, 0);
   if (Math.abs(totalDebit - totalCredit) > 0.005) throw new Error("Écriture déséquilibrée : validation refusée");

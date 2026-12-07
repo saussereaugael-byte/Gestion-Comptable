@@ -148,7 +148,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | SOC-03 | États comptables consultables et exportables : balance générale, balance auxiliaire, grand livre, livre-journal, brouillard. |
 | SOC-04 | **Piste d'audit** : origine de chaque écriture tracée (saisie manuelle, règle automatique, flux bancaire, OD, EDI), horodatage, empreinte (hash) chaînée. |
 | SOC-05 | Écriture validée **non modifiable** ; seule correction possible : OD inverse (traçabilité complète). |
-| SOC-06 | Droits et rôles : **saisie** / **validation** / **clôture** ; un utilisateur « saisie » ne peut pas valider ses propres écritures. |
+| SOC-06 | Droits et rôles : **saisie** / **validation** / **clôture** ; un utilisateur « saisie » ne peut ni valider ni annuler (403). **Assoupli (décision produit 12/2026)** : l'auto-validation est autorisée — un utilisateur ayant le droit de validation peut valider sa propre écriture (tracé dans la piste d'audit). |
 | SOC-07 | Affectation analytique éventuelle par ligne d'écriture. |
 
 ### 6.2 Affectation des écritures bancaires et aide à la saisie (Priorité 1)

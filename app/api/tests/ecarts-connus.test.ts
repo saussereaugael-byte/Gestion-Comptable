@@ -145,8 +145,7 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
     expect(dates).toEqual(chrono);
   });
 
-  it("ECART-SOC-06 — Un utilisateur ayant le droit de validation ne peut pas valider sa propre écriture (SFD §6.1 SOC-06)", async () => {
-    // exigé : 403/422 si créateur == validateur ; le MVP ne fait pas ce contrôle
+  it("ECART-SOC-06 — L'auto-validation est autorisée : un utilisateur avec droit de validation peut valider sa propre écriture (SOC-06 assoupli, décision produit)", async () => {
     const c = await request(app)
       .post("/api/v1/ecritures")
       .set("Authorization", `Bearer ${token}`)
@@ -161,8 +160,10 @@ describe("Écarts connus (tests désactivés tant que l'écart n'est pas corrig�
         ],
       });
     expect(c.status).toBe(201);
+    // l'utilisateur de test (TEST_EMAIL, CLOTURE) a créé et valide lui-même : accepté, tracé dans la piste d'audit
     const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${token}`);
-    expect([403, 422]).toContain(v.status); // l'utilisateur de test (TEST_EMAIL) a créé et validé lui-même
+    expect(v.status).toBe(200);
+    expect(v.body.ecriture.statut).toBe("VALIDEE");
   });
 
   it("ECART-OD-04 — L'annulation d'une écriture validée doit générer une OD inverse traçable (SFD OD-04 / SOC-05)", async () => {

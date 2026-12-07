@@ -20,7 +20,7 @@
 
 - Nominaux : création OD multi-lignes équilibrée (201 BROUILLARD), validation (VALIDEE + empreinte), annulation (ANNULEE + OD inverse traçable), filtres, piste d'audit chaînée, auxiliaire/analytique.
 - Limites : déséquilibre → 422, compte/journal/exercice inconnu → 422, exercice verrouillé → 422, ligne négative ou D+C → 422, double validation → 422, écriture validée non modifiable (PUT/PATCH → 404).
-- Rôles (SOC-06) : SAISIE → 403 sur valider/annuler ; anti auto-validation (créateur ≠ validateur).
+- Rôles (SOC-06) : SAISIE → 403 sur valider/annuler ; auto-validation autorisée pour VALIDATION/CLOTURE (décision produit 12/2026, tracé dans l'audit).
 - **ECART-NUM corrigé** : numérotation par journal (séquences OD-xxxxx / BQ-xxxxx indépendantes) — testé dans `tests/banque.test.ts`.
 
 ### Axe 2 — Affectation bancaire (AFF-01…12, UC-RAP-01/02) → `tests/affectation.test.ts`, `tests/uc-rap.test.ts`
@@ -89,7 +89,7 @@
 | ECART-ISO-01…04 | Filtrage multi-sociétés | **CORRIGÉ** (403 cross-société), tests réactivés. |
 | ECART-FEC-01/02 | FEC : date AAAAMMJJ + 18 colonnes NF Z 42-020 | **CORRIGÉ**, tests réactivés. |
 | ECART-TRI-01 | Grand livre trié chronologiquement | **CORRIGÉ**, test réactivé. |
-| ECART-SOC-06 | Anti auto-validation (créateur ≠ validateur) | **CORRIGÉ**, test réactivé. |
+| ECART-SOC-06 | Auto-validation désormais autorisée (créateur = validateur accepté) | **ASSOUPLI** (décision produit 12/2026), test inversé. |
 | ECART-OD-04 | Annulation par OD inverse traçable | **CORRIGÉ**, test réactivé. |
 | ECART-CFG | Clés API AES-256-GCM au repos, JWT_SECRET sans fallback | **CORRIGÉ**, test ajouté. |
 | ECART-NUM | Numérotation par exercice global, pas de séquence **par journal** | **CORRIGÉ** — séquence par journal (count filtré par code journal), testé dans `tests/banque.test.ts`. |
