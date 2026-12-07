@@ -21,6 +21,19 @@ export function dossierPieces(): string {
   return process.env.DOSSIER_PIECES ?? path.join(process.cwd(), "data", "pieces");
 }
 
+/** Taille maximale d'une pièce justificative déposée (25 Mo par défaut, surchargeable via TAILLE_MAX_PIECE_OCTETS). */
+export const TAILLE_MAX_PIECE = Number(process.env.TAILLE_MAX_PIECE_OCTETS ?? 25 * 1024 * 1024);
+
+/** Erreur levée quand une pièce dépasse TAILLE_MAX_PIECE. */
+export class ErreurTaille extends Error {
+  code = "TROP_GROS";
+  status = 413;
+  constructor(public taille: number) {
+    super(`Pièce trop volumineuse : ${(taille / 1024 / 1024).toFixed(1)} Mo déposés, maximum ${(TAILLE_MAX_PIECE / 1024 / 1024).toFixed(0)} Mo`);
+    this.name = "TROP_GROS";
+  }
+}
+
 export function empreinteContenu(buf: Buffer): string {
   return createHash("sha256").update(buf).digest("hex");
 }
@@ -100,6 +113,7 @@ export async function deposerPiece(args: {
   categorie?: string;
 }): Promise<Piece> {
   const { societeId, utilisateurId, nom, type, contenu } = args;
+  if (contenu.length > TAILLE_MAX_PIECE) throw new ErreurTaille(contenu.length);
   if (args.fluxId) {
     const f = await prisma.fluxBancaire.findUnique({ where: { id: args.fluxId } });
     if (!f || f.societeId !== societeId) throw new Error("Flux introuvable");

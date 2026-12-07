@@ -13,7 +13,7 @@ import {
 } from "./services/affectation.service";
 import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
-  metaPiece, cheminAbsolu, ErreurDoublon,
+  metaPiece, cheminAbsolu, ErreurDoublon, ErreurTaille, TAILLE_MAX_PIECE,
 } from "./services/pieces.service";
 import {
   creerModele, listerModeles, supprimerModele, genererDepuisModele, executerModelesDus,
@@ -40,7 +40,16 @@ const prisma = new PrismaClient();
 const app = express();
 app.use(helmet());
 app.use(cors());
-app.use(express.json());
+// Routes d'upload binaire (pièces, exports bancaires) : gérées par express.raw,
+// jamais par express.json (limite 100 Ko par défaut qui bloquerait les gros dépôts).
+const EST_UPLOAD_BINAIRE = (req: express.Request) =>
+  req.path === "/api/v1/pieces" || req.path === "/api/v1/banque/import-export";
+app.use(
+  express.json({
+    limit: "100kb",
+    type: (req) => !EST_UPLOAD_BINAIRE(req) && (req.headers["content-type"] ?? "").includes("json"),
+  })
+);
 
 // ---------- Auth ----------
 app.post("/api/v1/auth/login", async (req, res) => {
@@ -343,7 +352,7 @@ app.delete("/api/v1/regles/:id", authMiddleware, requireRole("VALIDATION", "CLOT
 });
 
 // ---------- Pièces justificatives (AFF-06/08/11, BAN-08/12) ----------
-app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25mb" }), async (req: AuthRequest, res) => {
+app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: `${Math.ceil(TAILLE_MAX_PIECE / 1024 / 1024) + 1}mb` }), async (req: AuthRequest, res) => {
   try {
     const nom = String(req.query.nom ?? "document");
     const type = String(req.headers["content-type"] ?? "application/octet-stream");
@@ -375,6 +384,9 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: "25
         message: err.message,
         piece: { id: err.piece.id, nom: err.piece.nom, empreinte: err.piece.empreinte },
       });
+    }
+    if (err instanceof ErreurTaille) {
+      return res.status(413).json({ code: "TROP_GROS", message: err.message, maxOctets: TAILLE_MAX_PIECE });
     }
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }

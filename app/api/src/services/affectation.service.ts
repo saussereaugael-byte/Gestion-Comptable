@@ -9,7 +9,11 @@ const prisma = new PrismaClient();
  * Suggestion d'affectation (MVP : déterministe, fondée sur les règles de la société
  * + un mock « IA » par mots-clés ; la vraie IA sera branchée via la clé API en Configuration).
  */
-export async function suggestionPourFlux(fluxId: number, societeId: number): Promise<{ lignes: LigneInput[]; source: string; rule: string }> {
+export async function suggestionPourFlux(
+  fluxId: number,
+  societeId: number,
+  opts: { ia?: boolean } = {}
+): Promise<{ lignes: LigneInput[]; source: string; rule: string }> {
   const flux = await prisma.fluxBancaire.findUnique({ where: { id: fluxId } });
   if (!flux || flux.societeId !== societeId) throw new Error("Flux introuvable");
 
@@ -27,8 +31,9 @@ export async function suggestionPourFlux(fluxId: number, societeId: number): Pro
     }
   }
 
-  // 2. IA réelle si une clé API IA est configurée (CFG-02) — sinon repli sur le mock ci-dessous
-  if (await aCleIA(societeId)) {
+  // 2. IA réelle si une clé API IA est configurée (CFG-02) ET demandée (bouton « IA » à la demande) —
+  //    jamais sur le chemin critique de la validation (AFF-03 : l'IA est optionnelle et non bloquante).
+  if (opts.ia !== false && (await aCleIA(societeId))) {
     try {
       const exercice = await prisma.exercice.findFirst({ where: { societeId }, orderBy: { annee: "desc" } });
       const comptes = exercice
@@ -111,7 +116,9 @@ export async function affecterFlux(fluxId: number, societeId: number, exerciceId
 /**
  * Validation groupée (AFF-10) : applique la suggestion enregistrée à chaque flux
  * sélectionné, en un seul acte. `lignesParFlux` permet de surcharger la suggestion
- * d'un flux (ventilation modifiée manuellement mois par mois — AFF-12).
+ * d'un flux (répartition choisie manuellement — AFF-12).
+ * L'IA n'est JAMAIS appelée ici : sans suggestion enregistrée ni lignes manuelles,
+ * on retombe sur le déterministe (règles + mock), jamais sur un appel IA bloquant.
  */
 export async function validerSelection(
   societeId: number,
@@ -124,9 +131,11 @@ export async function validerSelection(
   for (const id of ids) {
     const flux = await prisma.fluxBancaire.findUnique({ where: { id } });
     if (!flux || flux.societeId !== societeId || flux.statut === "AFFECTE") continue;
-    const lignes = lignesParFlux?.[id] ?? (flux.suggestion ? JSON.parse(flux.suggestion).lignes : (await suggestionPourFlux(id, societeId)).lignes);
+    const lignes =
+      lignesParFlux?.[id] ??
+      (flux.suggestion ? JSON.parse(flux.suggestion).lignes : (await suggestionPourFlux(id, societeId, { ia: false })).lignes);
     const r = await affecterFlux(id, societeId, exerciceId, lignes, utilisateurId);
-    results.push({ fluxId: id, ecritureId: r.ecriture.id, source: flux.suggestion ? JSON.parse(flux.suggestion).source : "IA_MOCK" });
+    results.push({ fluxId: id, ecritureId: r.ecriture.id, source: lignesParFlux?.[id] ? "MANUEL" : flux.suggestion ? JSON.parse(flux.suggestion).source : "REGLES_MOCK" });
   }
   return { valides: results.length, details: results };
 }
