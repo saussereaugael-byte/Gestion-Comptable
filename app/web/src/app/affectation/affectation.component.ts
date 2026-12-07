@@ -99,10 +99,10 @@ interface LigneEdit {
             <p class="muted" *ngIf="f.montant >= 0">Flux entrant (revenu) : saisir le compte de produit (classe 7) ou client (411) au <strong>crédit</strong> — la banque 512 passera au <strong>débit</strong>.</p>
             <p class="muted" *ngIf="f.montant < 0">Flux sortant (charge) : saisir le compte de charge (classe 6) au <strong>débit</strong> — la banque 512 passera au <strong>crédit</strong>.</p>
             <div *ngFor="let l of editionManuelle[f.id]; let i = index" class="ligne-edit">
-              <select [(ngModel)]="l.compteCode" [attr.aria-label]="'Compte de la ligne ' + (i + 1)">
-                <option value="">— compte —</option>
-                <option *ngFor="let c of comptes" [value]="c.code">{{ c.code }} — {{ c.libelle }}</option>
-              </select>
+              <button type="button" class="btn-small compte-btn" (click)="ouvrirSelecteur(f, i)"
+                [attr.aria-label]="'Choisir le compte de la ligne ' + (i + 1)">
+                {{ l.compteCode ? l.compteCode + ' — ' + libelleCompte(l.compteCode) : '— choisir un compte —' }}
+              </button>
               <input type="text" [(ngModel)]="l.libelle" placeholder="libellé" [attr.aria-label]="'Libellé de la ligne ' + (i + 1)" />
               <input type="number" step="0.01" min="0" [(ngModel)]="l.debit" placeholder="débit" [attr.aria-label]="'Débit de la ligne ' + (i + 1)" />
               <input type="number" step="0.01" min="0" [(ngModel)]="l.credit" placeholder="crédit" [attr.aria-label]="'Crédit de la ligne ' + (i + 1)" />
@@ -113,12 +113,36 @@ interface LigneEdit {
         </td>
       </tr>
     </table>
+
+    <div class="modale-fond" *ngIf="selecteur" role="dialog" aria-modal="true" aria-label="Choisir un compte comptable">
+      <div class="modale">
+        <h2>Choisir un compte</h2>
+        <input type="text" [(ngModel)]="selecteur.recherche" placeholder="Rechercher par n° ou libellé (ex. 7611, dividende, loyer…)"
+          aria-label="Rechercher un compte" class="recherche-compte" />
+        <ul class="resultats">
+          <li *ngFor="let c of comptesFiltres()">
+            <button type="button" (click)="choisirCompte(c)">{{ c.code }} — {{ c.libelle }}</button>
+          </li>
+          <li *ngIf="comptesFiltres().length === 0" class="muted">Aucun compte ne correspond.</li>
+        </ul>
+        <p class="muted">{{ comptesFiltres().length }} compte(s) affiché(s) (max 50) sur {{ comptes.length }}</p>
+        <button type="button" class="btn-small" (click)="selecteur = null">Annuler</button>
+      </div>
+    </div>
   `,
   styles: [`
     .sous-tableau { border-collapse: collapse; margin-top: 4px; font-size: 12px; }
     .sous-tableau th, .sous-tableau td { border: 1px solid var(--ice-border, #d0d7de); padding: 2px 6px; text-align: left; }
     .sous-tableau .num { text-align: right; font-family: Consolas, monospace; }
     .sous-tableau thead th { font-weight: 600; }
+    .compte-btn { min-width: 220px; text-align: left; }
+    .modale-fond { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modale { background: var(--ice-bg, #fff); color: var(--ice-text, #111); border-radius: 8px; padding: 16px; width: min(640px, 92vw); max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+    .modale h2 { margin: 0 0 8px; font-size: 18px; }
+    .recherche-compte { width: 100%; padding: 8px; font-size: 15px; margin-bottom: 8px; }
+    .resultats { list-style: none; margin: 0 0 8px; padding: 0; overflow-y: auto; }
+    .resultats li button { display: block; width: 100%; text-align: left; padding: 6px 8px; background: none; border: none; cursor: pointer; font-size: 14px; }
+    .resultats li button:hover, .resultats li button:focus { background: var(--ice-hover, #eef2f5); }
   `],
 })
 export class AffectationComponent implements OnInit {
@@ -132,6 +156,8 @@ export class AffectationComponent implements OnInit {
   statutDepot = "";
   editionOuverte: Record<number, boolean> = {};
   editionManuelle: Record<number, LigneEdit[]> = {};
+  /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche } ou null si fermée. */
+  selecteur: { fluxId: number; index: number; recherche: string } | null = null;
 
   constructor(private api: ApiService) {}
 
@@ -266,6 +292,29 @@ export class AffectationComponent implements OnInit {
   /** Libellé PCG d'un compte à partir du plan de l'exercice. */
   libelleCompte(code: string): string {
     return this.comptes.find((c) => c.code === code)?.libelle ?? "";
+  }
+
+  /** Ouvre la pop-up de recherche de compte pour la ligne i du flux f. */
+  ouvrirSelecteur(f: any, i: number): void {
+    const courant = this.editionManuelle[f.id]?.[i]?.compteCode ?? "";
+    this.selecteur = { fluxId: f.id, index: i, recherche: courant };
+  }
+
+  /** Comptes filtrés par le texte de recherche (n° ou libellé), max 50. */
+  comptesFiltres(): any[] {
+    const q = (this.selecteur?.recherche ?? "").trim().toLowerCase();
+    if (!q) return this.comptes.slice(0, 50);
+    return this.comptes
+      .filter((c) => c.code.toLowerCase().includes(q) || (c.libelle ?? "").toLowerCase().includes(q))
+      .slice(0, 50);
+  }
+
+  /** Affecte le compte choisi à la ligne en cours et ferme la pop-up. */
+  choisirCompte(c: any): void {
+    if (!this.selecteur) return;
+    const ligne = this.editionManuelle[this.selecteur.fluxId]?.[this.selecteur.index];
+    if (ligne) ligne.compteCode = c.code;
+    this.selecteur = null;
   }
 
   /** Contrepartie banque (512) qui équilibre une liste de lignes — null si déjà équilibré (ex. reprise PCA 487/7611). */
