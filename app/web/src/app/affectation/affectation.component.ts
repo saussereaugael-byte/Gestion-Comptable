@@ -237,7 +237,10 @@ export class AffectationComponent implements OnInit {
                 debit: Number(l.debit ?? 0),
                 credit: Number(l.credit ?? 0),
               }))
-          : [{ compteCode: "", libelle: f.libelle, debit: Math.abs(f.montant), credit: 0 }];
+          : f.montant >= 0
+            // flux entrant = revenu : produit (classe 7) au crédit, banque 512 au débit
+            ? [{ compteCode: this.comptes.find((c) => c.code.startsWith("7"))?.code ?? "", libelle: f.libelle, debit: 0, credit: Math.abs(f.montant) }]
+            : [{ compteCode: "", libelle: f.libelle, debit: Math.abs(f.montant), credit: 0 }];
       this.editionManuelle[f.id] = lignes;
     }
     this.editionOuverte[f.id] = !this.editionOuverte[f.id];
