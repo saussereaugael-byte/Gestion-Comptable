@@ -35,6 +35,8 @@ beforeAll(async () => {
     { date: "06/12/2026", libelle: "PRLV QUELCONQUE TESTMANUEL", montant: -250, reference: "TM1" },
     { date: "07/12/2026", libelle: "PRLV AUTRE TESTMANUEL", montant: -80, reference: "TM2" },
     { date: "08/12/2026", libelle: "PRLV ENCORE TESTMANUEL", montant: -60, reference: "TM3" },
+    { date: "27/04/2026", libelle: "SCPI DISTRIBUTION 2026 TRIM. 1 TESTMANUEL", montant: 1404, reference: "TM5" },
+    { date: "27/01/2026", libelle: "SCPI DISTRIBUTION 2025 TRIM. 4 TESTMANUEL", montant: 552, reference: "TM6" },
   ]);
   fluxId = (await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM1" } })).id;
 });
@@ -110,6 +112,31 @@ describe("Affectation manuelle — répartition choisie par l'utilisateur", () =
     expect(r.status).toBe(200);
     expect(r.body.valides).toBe(1);
     expect(["REGLES_MOCK", "REGLE"]).toContain(r.body.details[0].source);
+  });
+});
+
+describe("Préremplissage des produits — 7611 au crédit, PCA en janvier", () => {
+  it("produit hors janvier : suggestion = 512 au débit / 7611 au crédit", async () => {
+    const f5 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM5" } });
+    const r = await request(app).post(`/api/v1/flux/${f5.id}/suggestion`).set(H());
+    expect(r.status).toBe(200);
+    const lignes = r.body.suggestion.lignes;
+    expect(lignes).toEqual([
+      expect.objectContaining({ compteCode: "512", debit: 1404, credit: 0 }),
+      expect.objectContaining({ compteCode: "7611", debit: 0, credit: 1404 }),
+    ]);
+  });
+
+  it("produit de janvier = encaissement d'un PCA constaté en N-1 : 512 au débit / 487 au crédit", async () => {
+    const f6 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM6" } });
+    const r = await request(app).post(`/api/v1/flux/${f6.id}/suggestion`).set(H());
+    expect(r.status).toBe(200);
+    const lignes = r.body.suggestion.lignes;
+    expect(lignes).toEqual([
+      expect.objectContaining({ compteCode: "512", debit: 552, credit: 0 }),
+      expect.objectContaining({ compteCode: "487", debit: 0, credit: 552 }),
+    ]);
+    expect(r.body.suggestion.rule).toMatch(/PCA/i);
   });
 });
 

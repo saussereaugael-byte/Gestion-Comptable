@@ -55,36 +55,51 @@ export async function suggestionPourFlux(
     }
   }
 
-  // 3. Mock IA par mots-clés (mode dégradé quand aucune clé API IA n'est configurée)
+  // 3. Produits (crédit bancaire, montant > 0) : préremplissage 7611 au crédit, banque 512 au débit.
+  //    Exception : un produit de JANVIER = encaissement d'un PCA constaté à la clôture N-1
+  //    (constaté en N-1 par OD : D 487 / C 7611) → ici l'écriture bancaire 2026 est D 512 / C 487.
+  const montantAbs = Math.abs(flux.montant);
+  if (flux.montant > 0) {
+    const estJanvier = (flux.date ?? "").split("/")[1] === "01"; // date au format JJ/MM/AAAA
+    const lignes: LigneInput[] = estJanvier
+      ? [
+          { compteCode: "512", libelle: "Banque", debit: montantAbs, credit: 0 },
+          { compteCode: "487", libelle: `${flux.libelle} — solde du PCA constaté en N-1`, debit: 0, credit: montantAbs },
+        ]
+      : [
+          { compteCode: "512", libelle: "Banque", debit: montantAbs, credit: 0 },
+          { compteCode: "7611", libelle: flux.libelle, debit: 0, credit: montantAbs },
+        ];
+    return {
+      lignes,
+      source: "IA_MOCK",
+      rule: estJanvier ? "Produit de janvier = encaissement PCA N-1 : 512 D / 487 C" : "Produit : 7611 au crédit, 512 au débit (mock IA)",
+    };
+  }
+
+  // 4. Mock IA par mots-clés pour les débits bancaires (charges)
   const motsCles: [RegExp, string, string][] = [
     [/ABONNEMENT|SAAS|LOGICIEL/i, "6511", "Redevance informatique (mock IA)"],
     [/ASSURANCE|PRIME/i, "616", "Prime d'assurance (mock IA)"],
     [/FRAIS BANCAIRE|COMMISSION/i, "627", "Services bancaires (mock IA)"],
     [/TELECOM|INTERNET/i, "6155", "Fournitures d'entretien (mock IA)"],
     [/HONORAIRE|COMPTABLE|NOTAIRE/i, "6226", "Honoraires (mock IA)"],
-    [/VIREMENT RECU|VIR INST/i, "411", "Client (mock IA)"],
     [/CREDIT|EMPRUNT|ECH\s*EAN/i, "164", "Remboursement d'emprunt (mock IA)"],
   ];
   for (const [re, compte, label] of motsCles) {
     if (re.test(flux.libelle)) {
-      const lignes: LigneInput[] =
-        flux.montant < 0
-          ? [
-              { compteCode: compte, libelle: flux.libelle, debit: Math.abs(flux.montant), credit: 0 },
-              { compteCode: "512", libelle: "Banque", debit: 0, credit: Math.abs(flux.montant) },
-            ]
-          : [
-              { compteCode: "512", libelle: "Banque", debit: Math.abs(flux.montant), credit: 0 },
-              { compteCode: compte, auxiliaire: compte === "411" ? "411CLIENT" : undefined, libelle: flux.libelle, debit: 0, credit: Math.abs(flux.montant) },
-            ];
+      const lignes: LigneInput[] = [
+        { compteCode: compte, libelle: flux.libelle, debit: montantAbs, credit: 0 },
+        { compteCode: "512", libelle: "Banque", debit: 0, credit: montantAbs },
+      ];
       return { lignes, source: "IA_MOCK", rule: label };
     }
   }
 
-  // 3. Défaut : compte d'attente
+  // 5. Défaut : compte d'attente
   const lignes: LigneInput[] = [
-    { compteCode: "471", libelle: flux.libelle + " (en attente de qualification)", debit: Math.abs(flux.montant), credit: 0 },
-    { compteCode: "512", libelle: "Banque", debit: 0, credit: Math.abs(flux.montant) },
+    { compteCode: "471", libelle: flux.libelle + " (en attente de qualification)", debit: montantAbs, credit: 0 },
+    { compteCode: "512", libelle: "Banque", debit: 0, credit: montantAbs },
   ];
   return { lignes, source: "ATTENTE", rule: "Aucune règle ni mot-clé reconnu — compte d'attente 471" };
 }

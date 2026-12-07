@@ -227,20 +227,29 @@ export class AffectationComponent implements OnInit {
   ouvrirEdition(f: any): void {
     if (!this.editionManuelle[f.id]) {
       const sug = f.suggestion ? this.parseSug(f.suggestion) : null;
-      const lignes: LigneEdit[] =
-        Array.isArray(sug?.lignes) && sug.lignes.length
-          ? sug.lignes
-              .filter((l: any) => l.compteCode !== "512") // la contrepartie banque est recalculée à la validation
-              .map((l: any) => ({
-                compteCode: String(l.compteCode ?? ""),
-                libelle: String(l.libelle ?? f.libelle),
-                debit: Number(l.debit ?? 0),
-                credit: Number(l.credit ?? 0),
-              }))
-          : f.montant >= 0
-            // flux entrant = revenu : produit (classe 7) au crédit, banque 512 au débit
-            ? [{ compteCode: this.comptes.find((c) => c.code.startsWith("7"))?.code ?? "", libelle: f.libelle, debit: 0, credit: Math.abs(f.montant) }]
-            : [{ compteCode: "", libelle: f.libelle, debit: Math.abs(f.montant), credit: 0 }];
+      let lignes: LigneEdit[];
+      if (Array.isArray(sug?.lignes) && sug.lignes.length) {
+        lignes = sug.lignes
+          .filter((l: any) => l.compteCode !== "512") // la contrepartie banque est recalculée à la validation
+          .map((l: any) => ({
+            compteCode: String(l.compteCode ?? ""),
+            libelle: String(l.libelle ?? f.libelle),
+            debit: Number(l.debit ?? 0),
+            credit: Number(l.credit ?? 0),
+          }));
+      } else {
+        const montantAbs = Math.abs(f.montant);
+        const estJanvier = (f.date ?? "").split("/")[1] === "01"; // date au format JJ/MM/AAAA
+        if (f.montant >= 0) {
+          // produit : 7611 au crédit, banque 512 au débit — sauf en janvier : encaissement d'un PCA
+          // constaté en N-1 (OD D 487 / C 7611 à la clôture) → écriture bancaire 2026 = D 512 / C 487
+          lignes = estJanvier
+            ? [{ compteCode: "487", libelle: `${f.libelle} — solde du PCA constaté en N-1`, debit: 0, credit: montantAbs }]
+            : [{ compteCode: "7611", libelle: f.libelle, debit: 0, credit: montantAbs }];
+        } else {
+          lignes = [{ compteCode: "", libelle: f.libelle, debit: montantAbs, credit: 0 }];
+        }
+      }
       this.editionManuelle[f.id] = lignes;
     }
     this.editionOuverte[f.id] = !this.editionOuverte[f.id];
@@ -259,12 +268,13 @@ export class AffectationComponent implements OnInit {
     return this.comptes.find((c) => c.code === code)?.libelle ?? "";
   }
 
-  /** Contrepartie banque (512) qui équilibre une liste de lignes. */
-  private ligneBanque(lignes: LigneEdit[]): LigneEdit {
+  /** Contrepartie banque (512) qui équilibre une liste de lignes — null si déjà équilibré (ex. reprise PCA 487/7611). */
+  private ligneBanque(lignes: LigneEdit[]): LigneEdit | null {
     const totalD = lignes.reduce((a, l) => a + Number(l.debit || 0), 0);
     const totalC = lignes.reduce((a, l) => a + Number(l.credit || 0), 0);
     const diff = totalD - totalC;
-    return diff >= 0
+    if (Math.abs(diff) < 0.005) return null;
+    return diff > 0
       ? { compteCode: "512", libelle: "Banque", debit: 0, credit: Number(diff.toFixed(2)) }
       : { compteCode: "512", libelle: "Banque", debit: Number((-diff).toFixed(2)), credit: 0 };
   }
@@ -273,7 +283,8 @@ export class AffectationComponent implements OnInit {
   lignesAffichees(f: any): LigneEdit[] {
     if (this.editionOuverte[f.id] && this.editionManuelle[f.id]?.length) {
       const lignes = this.editionManuelle[f.id].filter((l) => l.compteCode);
-      return [...lignes, this.ligneBanque(lignes)];
+      const banque = this.ligneBanque(lignes);
+      return banque ? [...lignes, banque] : lignes;
     }
     const s = f.suggestion ? this.parseSug(f.suggestion) : null;
     return Array.isArray(s?.lignes) ? s.lignes : [];
@@ -321,8 +332,9 @@ export class AffectationComponent implements OnInit {
           debit: Number(l.debit || 0),
           credit: Number(l.credit || 0),
         }));
-      // contrepartie banque 512 qui équilibre l'écriture
-      lignesParFlux[id] = [...lignesFiltrees, this.ligneBanque(lignesFiltrees)];
+      // contrepartie banque 512 qui équilibre l'écriture (null si déjà équilibré, ex. reprise PCA)
+      const banque = this.ligneBanque(lignesFiltrees);
+      lignesParFlux[id] = banque ? [...lignesFiltrees, banque] : lignesFiltrees;
     }
     this.api
       .validerSelection(this.exerciceId, ids, Object.keys(lignesParFlux).length ? lignesParFlux : undefined)
