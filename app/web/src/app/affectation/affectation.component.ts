@@ -77,6 +77,19 @@ interface LigneEdit {
         <td>
           <span *ngIf="f.suggestion" class="badge ok">{{ parseSug(f.suggestion).source }}</span>
           <span *ngIf="!f.suggestion" class="muted">—</span>
+          <table class="sous-tableau" *ngIf="lignesAffichees(f).length > 0">
+            <thead>
+              <tr><th scope="col">Compte</th><th scope="col">Libellé</th><th scope="col" class="num">Débit</th><th scope="col" class="num">Crédit</th></tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let l of lignesAffichees(f)">
+                <td>{{ l.compteCode }} — {{ libelleCompte(l.compteCode) }}</td>
+                <td>{{ l.libelle }}</td>
+                <td class="num">{{ l.debit > 0 ? (l.debit | number: '1.2-2') : '' }}</td>
+                <td class="num">{{ l.credit > 0 ? (l.credit | number: '1.2-2') : '' }}</td>
+              </tr>
+            </tbody>
+          </table>
         </td>
         <td>
           <button class="btn-small" (click)="suggerer(f.id)" [attr.aria-label]="'Suggestion IA à la demande pour le flux ' + f.reference">IA</button>
@@ -99,6 +112,12 @@ interface LigneEdit {
       </tr>
     </table>
   `,
+  styles: [`
+    .sous-tableau { border-collapse: collapse; margin-top: 4px; font-size: 12px; }
+    .sous-tableau th, .sous-tableau td { border: 1px solid var(--ice-border, #d0d7de); padding: 2px 6px; text-align: left; }
+    .sous-tableau .num { text-align: right; font-family: Consolas, monospace; }
+    .sous-tableau thead th { font-weight: 600; }
+  `],
 })
 export class AffectationComponent implements OnInit {
   flux: any[] = [];
@@ -230,6 +249,31 @@ export class AffectationComponent implements OnInit {
     this.editionManuelle[f.id].splice(i, 1);
   }
 
+  /** Libellé PCG d'un compte à partir du plan de l'exercice. */
+  libelleCompte(code: string): string {
+    return this.comptes.find((c) => c.code === code)?.libelle ?? "";
+  }
+
+  /** Contrepartie banque (512) qui équilibre une liste de lignes. */
+  private ligneBanque(lignes: LigneEdit[]): LigneEdit {
+    const totalD = lignes.reduce((a, l) => a + Number(l.debit || 0), 0);
+    const totalC = lignes.reduce((a, l) => a + Number(l.credit || 0), 0);
+    const diff = totalD - totalC;
+    return diff >= 0
+      ? { compteCode: "512", libelle: "Banque", debit: 0, credit: Number(diff.toFixed(2)) }
+      : { compteCode: "512", libelle: "Banque", debit: Number((-diff).toFixed(2)), credit: 0 };
+  }
+
+  /** Lignes affichées dans la colonne Suggestion : édition manuelle en cours si ouverte, sinon la suggestion enregistrée. */
+  lignesAffichees(f: any): LigneEdit[] {
+    if (this.editionOuverte[f.id] && this.editionManuelle[f.id]?.length) {
+      const lignes = this.editionManuelle[f.id].filter((l) => l.compteCode);
+      return [...lignes, this.ligneBanque(lignes)];
+    }
+    const s = f.suggestion ? this.parseSug(f.suggestion) : null;
+    return Array.isArray(s?.lignes) ? s.lignes : [];
+  }
+
   /** AFF-09 : sélectionne toutes les lignes du même fournisseur / créancier / client. */
   memeTiers(): void {
     this.api.memesTiers(this.contexteId).subscribe((r: any) => {
@@ -264,25 +308,16 @@ export class AffectationComponent implements OnInit {
       const lignes = this.editionManuelle[id];
       if (!lignes || !lignes.length) continue;
       const f = this.flux.find((x) => x.id === id);
-      const totalD = lignes.reduce((a, l) => a + Number(l.debit || 0), 0);
-      const totalC = lignes.reduce((a, l) => a + Number(l.credit || 0), 0);
-      const diff = totalD - totalC;
+      const lignesFiltrees = lignes
+        .filter((l) => l.compteCode)
+        .map((l) => ({
+          compteCode: l.compteCode,
+          libelle: l.libelle || f?.libelle || "",
+          debit: Number(l.debit || 0),
+          credit: Number(l.credit || 0),
+        }));
       // contrepartie banque 512 qui équilibre l'écriture
-      const ligneBanque =
-        diff >= 0
-          ? { compteCode: "512", libelle: "Banque", debit: 0, credit: Number(diff.toFixed(2)) }
-          : { compteCode: "512", libelle: "Banque", debit: Number((-diff).toFixed(2)), credit: 0 };
-      lignesParFlux[id] = [
-        ...lignes
-          .filter((l) => l.compteCode)
-          .map((l) => ({
-            compteCode: l.compteCode,
-            libelle: l.libelle || f?.libelle || "",
-            debit: Number(l.debit || 0),
-            credit: Number(l.credit || 0),
-          })),
-        ligneBanque,
-      ];
+      lignesParFlux[id] = [...lignesFiltrees, this.ligneBanque(lignesFiltrees)];
     }
     this.api
       .validerSelection(this.exerciceId, ids, Object.keys(lignesParFlux).length ? lignesParFlux : undefined)
