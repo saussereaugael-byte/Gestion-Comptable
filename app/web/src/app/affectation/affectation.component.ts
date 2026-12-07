@@ -4,6 +4,13 @@ import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { ApiService } from "../api.service";
 
+interface LigneEdit {
+  compteCode: string;
+  libelle: string;
+  debit: number;
+  credit: number;
+}
+
 @Component({
   selector: "app-affectation",
   standalone: true,
@@ -15,23 +22,23 @@ import { ApiService } from "../api.service";
         <a routerLink="/ecritures">Écritures</a>
         <a routerLink="/balance">Balance</a>
         <button class="btn-primary" (click)="validerSelection()" [disabled]="selection.size === 0">
-          Suggérer + valider la sélection ({{ selection.size }})
+          Valider la sélection ({{ selection.size }})
         </button>
         <button class="btn-ia" (click)="memeTiers()" [disabled]="!contexteId"
           aria-label="IA — Même fournisseur, créancier ou client : sélectionner toutes les lignes du même tiers">
           IA — Même fournisseur, créancier ou client
         </button>
         <button class="btn-ia" (click)="suggererDocument()" [disabled]="selection.size === 0"
-          aria-label="Suggérer l'affectation à partir des justificatifs déposés">
+          aria-label="Suggérer l'affectation à partir des justificatifs déposés (à la demande, non bloquant)">
           Suggérer l'affectation (document)
         </button>
       </nav>
     </header>
-    <p class="muted">Flux importés à affecter — l'assistant applique les règles puis le mock IA ; rien n'est pré-rempli automatiquement (SFD AFF-03).</p>
+    <p class="muted">Flux importés à affecter — cliquez « ✏️ Répartition » pour choisir vous-même les comptes et la répartition de chaque flux, puis « Valider la sélection ». L'assistant (règles + IA) n'est sollicité qu'à la demande, jamais automatiquement (SFD AFF-03).</p>
 
     <fieldset class="justificatifs">
       <legend>Justificatif(s)</legend>
-      <p class="muted">Déposez un ou plusieurs documents (PDF, images, CSV) — ils seront lus par l'assistant IA pour proposer les affectations. Pièces rattachées au flux sélectionné (bouton « Contexte ») ci-dessous.</p>
+      <p class="muted">Déposez un ou plusieurs documents (PDF, images, CSV, JSON — jusqu'à 25 Mo) — lus par l'assistant IA uniquement si vous cliquez « Suggérer l'affectation (document) ». Pièces rattachées au flux sélectionné (bouton « Contexte ») ci-dessous.</p>
       <div
         class="dropzone"
         [class.dragover]="dragOver"
@@ -58,7 +65,7 @@ import { ApiService } from "../api.service";
         <th scope="col"><input type="checkbox" aria-label="Tout sélectionner" (change)="toggleAll($event)"></th>
         <th scope="col">Contexte</th>
         <th scope="col">Date</th><th scope="col">Libellé</th><th scope="col" class="num">Montant</th>
-        <th scope="col">Pièce</th><th scope="col">Suggestion</th><th scope="col"></th>
+        <th scope="col">Pièce</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
       </tr>
       <tr *ngFor="let f of flux" [class.selected]="contexteId === f.id">
         <td><input type="checkbox" [checked]="selection.has(f.id)" (change)="toggle(f.id)" [attr.aria-label]="'Sélectionner le flux ' + f.reference"></td>
@@ -70,16 +77,25 @@ import { ApiService } from "../api.service";
         <td>
           <span *ngIf="f.suggestion" class="badge ok">{{ parseSug(f.suggestion).source }}</span>
           <span *ngIf="!f.suggestion" class="muted">—</span>
-          <div *ngIf="ventilationDe(f) as v" class="ventilation">
-            <label [attr.for]="'princ-' + f.id">Principal {{ v.mois }} (€)</label>
-            <input [id]="'princ-' + f.id" type="number" step="0.01" [ngModel]="editions[f.id]?.principal ?? v.principal"
-              (ngModelChange)="setEdition(f.id, 'principal', $event)" />
-            <label [attr.for]="'inter-' + f.id">Intérêts {{ v.mois }} (€)</label>
-            <input [id]="'inter-' + f.id" type="number" step="0.01" [ngModel]="editions[f.id]?.interets ?? v.interets"
-              (ngModelChange)="setEdition(f.id, 'interets', $event)" />
+        </td>
+        <td>
+          <button class="btn-small" (click)="suggerer(f.id)" [attr.aria-label]="'Suggestion IA à la demande pour le flux ' + f.reference">IA</button>
+          <button class="btn-small" (click)="ouvrirEdition(f)" [attr.aria-label]="'Saisir manuellement la répartition du flux ' + f.reference">✏️ Répartition</button>
+          <div *ngIf="editionOuverte[f.id]" class="ventilation">
+            <p class="muted">Répartition manuelle — la contrepartie banque (512) est ajoutée automatiquement pour équilibrer l'écriture :</p>
+            <div *ngFor="let l of editionManuelle[f.id]; let i = index" class="ligne-edit">
+              <select [(ngModel)]="l.compteCode" [attr.aria-label]="'Compte de la ligne ' + (i + 1)">
+                <option value="">— compte —</option>
+                <option *ngFor="let c of comptes" [value]="c.code">{{ c.code }} — {{ c.libelle }}</option>
+              </select>
+              <input type="text" [(ngModel)]="l.libelle" placeholder="libellé" [attr.aria-label]="'Libellé de la ligne ' + (i + 1)" />
+              <input type="number" step="0.01" min="0" [(ngModel)]="l.debit" placeholder="débit" [attr.aria-label]="'Débit de la ligne ' + (i + 1)" />
+              <input type="number" step="0.01" min="0" [(ngModel)]="l.credit" placeholder="crédit" [attr.aria-label]="'Crédit de la ligne ' + (i + 1)" />
+              <button class="btn-small" (click)="supprimerLigne(f, i)" [attr.aria-label]="'Supprimer la ligne ' + (i + 1)">✕</button>
+            </div>
+            <button class="btn-small" (click)="ajouterLigne(f)">+ Ajouter une ligne</button>
           </div>
         </td>
-        <td><button class="btn-small" (click)="suggerer(f.id)">IA</button></td>
       </tr>
     </table>
   `,
@@ -90,15 +106,18 @@ export class AffectationComponent implements OnInit {
   exerciceId = 0;
   contexteId = 0;
   pieces: any[] = [];
+  comptes: any[] = [];
   dragOver = false;
   statutDepot = "";
-  editions: Record<number, { principal: number; interets: number }> = {};
+  editionOuverte: Record<number, boolean> = {};
+  editionManuelle: Record<number, LigneEdit[]> = {};
 
   constructor(private api: ApiService) {}
 
   ngOnInit(): void {
     this.api.exercices().subscribe((r: any) => {
       this.exerciceId = r.exercices[0]?.id ?? 0;
+      this.api.comptes(this.exerciceId).subscribe((c: any) => (this.comptes = c.comptes ?? c));
       this.api.flux("A_AFFECTER").subscribe((x: any) => {
         this.flux = x.flux;
         if (!this.contexteId && this.flux.length > 0) this.choisirContexte(this.flux[0].id);
@@ -152,7 +171,9 @@ export class AffectationComponent implements OnInit {
           faits++;
           this.statutDepot = err?.error?.code === "DOUBLON"
             ? `${f.name} : déjà déposé (empreinte identique)`
-            : `${f.name} : erreur (${err?.error?.message ?? err.status})`;
+            : err?.error?.code === "TROP_GROS"
+              ? `${f.name} : trop volumineux (${err?.error?.message ?? "seuil dépassé"})`
+              : `${f.name} : erreur (${err?.error?.message ?? err.status})`;
         },
       });
     }
@@ -173,19 +194,40 @@ export class AffectationComponent implements OnInit {
     this.api.supprimerPiece(id).subscribe(() => this.choisirContexte(this.contexteId));
   }
 
+  /** IA à la demande, jamais bloquante : enregistre juste la suggestion du flux. */
   suggerer(id: number): void {
-    this.api.suggestionFlux(id).subscribe(() => this.ngOnInit());
+    this.api.suggestionFlux(id).subscribe({
+      next: () => this.ngOnInit(),
+      error: (err) => (this.statutDepot = "Suggestion IA indisponible (repli déterministe à la validation) : " + (err?.error?.message ?? err.status)),
+    });
   }
 
-  ventilationDe(f: any): any {
-    const s = f.suggestion ? this.parseSug(f.suggestion) : null;
-    return s?.ventilation ?? null;
+  /** Ouvre l'éditeur de répartition manuelle (pré-rempli depuis la suggestion si présente). */
+  ouvrirEdition(f: any): void {
+    if (!this.editionManuelle[f.id]) {
+      const sug = f.suggestion ? this.parseSug(f.suggestion) : null;
+      const lignes: LigneEdit[] =
+        Array.isArray(sug?.lignes) && sug.lignes.length
+          ? sug.lignes
+              .filter((l: any) => l.compteCode !== "512") // la contrepartie banque est recalculée à la validation
+              .map((l: any) => ({
+                compteCode: String(l.compteCode ?? ""),
+                libelle: String(l.libelle ?? f.libelle),
+                debit: Number(l.debit ?? 0),
+                credit: Number(l.credit ?? 0),
+              }))
+          : [{ compteCode: "", libelle: f.libelle, debit: Math.abs(f.montant), credit: 0 }];
+      this.editionManuelle[f.id] = lignes;
+    }
+    this.editionOuverte[f.id] = !this.editionOuverte[f.id];
   }
 
-  setEdition(fluxId: number, champ: "principal" | "interets", valeur: number): void {
-    const v = this.ventilationDe(this.flux.find((f) => f.id === fluxId));
-    const courant = this.editions[fluxId] ?? { principal: v?.principal ?? 0, interets: v?.interets ?? 0 };
-    this.editions[fluxId] = { ...courant, [champ]: Number(valeur) };
+  ajouterLigne(f: any): void {
+    this.editionManuelle[f.id].push({ compteCode: "", libelle: "", debit: 0, credit: 0 });
+  }
+
+  supprimerLigne(f: any, i: number): void {
+    this.editionManuelle[f.id].splice(i, 1);
   }
 
   /** AFF-09 : sélectionne toutes les lignes du même fournisseur / créancier / client. */
@@ -196,7 +238,7 @@ export class AffectationComponent implements OnInit {
     });
   }
 
-  /** AFF-10/12 : suggestion depuis les justificatifs déposés (un ou N documents). */
+  /** AFF-10/12 : suggestion depuis les justificatifs déposés (un ou N documents) — à la demande. */
   suggererDocument(): void {
     const ids = [...this.selection];
     const pieceIds = this.pieces.map((p: any) => p.id);
@@ -210,28 +252,50 @@ export class AffectationComponent implements OnInit {
     });
   }
 
+  /**
+   * Validation directe de la sélection : les répartitions saisies manuellement
+   * (lignesParFlux) priment ; sinon la suggestion enregistrée, sinon le repli
+   * déterministe serveur (règles + mock). Aucun appel IA dans ce chemin.
+   */
   validerSelection(): void {
     const ids = [...this.selection];
-    // AFF-12 : ventilations modifiées mois par mois → lignesParFlux
     const lignesParFlux: Record<number, any[]> = {};
     for (const id of ids) {
-      const e = this.editions[id];
-      if (!e) continue;
+      const lignes = this.editionManuelle[id];
+      if (!lignes || !lignes.length) continue;
       const f = this.flux.find((x) => x.id === id);
-      const montant = Math.abs(f?.montant ?? (e.principal + e.interets));
+      const totalD = lignes.reduce((a, l) => a + Number(l.debit || 0), 0);
+      const totalC = lignes.reduce((a, l) => a + Number(l.credit || 0), 0);
+      const diff = totalD - totalC;
+      // contrepartie banque 512 qui équilibre l'écriture
+      const ligneBanque =
+        diff >= 0
+          ? { compteCode: "512", libelle: "Banque", debit: 0, credit: Number(diff.toFixed(2)) }
+          : { compteCode: "512", libelle: "Banque", debit: Number((-diff).toFixed(2)), credit: 0 };
       lignesParFlux[id] = [
-        { compteCode: "164", libelle: `${f?.libelle ?? ""} — principal (modifié)`, debit: e.principal, credit: 0 },
-        { compteCode: "6611", libelle: `${f?.libelle ?? ""} — intérêts (modifié)`, debit: e.interets, credit: 0 },
-        { compteCode: "512", libelle: "Banque", debit: 0, credit: montant },
+        ...lignes
+          .filter((l) => l.compteCode)
+          .map((l) => ({
+            compteCode: l.compteCode,
+            libelle: l.libelle || f?.libelle || "",
+            debit: Number(l.debit || 0),
+            credit: Number(l.credit || 0),
+          })),
+        ligneBanque,
       ];
     }
-    Promise.all(ids.map((id) => this.api.suggestionFlux(id).toPromise())).then(() => {
-      this.api.validerSelection(this.exerciceId, ids, Object.keys(lignesParFlux).length ? lignesParFlux : undefined)
-        .subscribe(() => {
+    this.api
+      .validerSelection(this.exerciceId, ids, Object.keys(lignesParFlux).length ? lignesParFlux : undefined)
+      .subscribe({
+        next: (r: any) => {
+          this.statutDepot = `${r.valides} flux affecté(s) — sources : ` +
+            (r.details ?? []).map((d: any) => `${d.fluxId}:${d.source}`).join(", ");
           this.selection.clear();
-          this.editions = {};
+          this.editionManuelle = {};
+          this.editionOuverte = {};
           this.ngOnInit();
-        });
-    });
+        },
+        error: (err) => (this.statutDepot = "Validation impossible : " + (err?.error?.message ?? err.status)),
+      });
   }
 }
