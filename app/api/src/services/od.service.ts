@@ -153,6 +153,10 @@ export async function odRegularisation(
 // ---------- OD-05 : puce IA à la demande sur le formulaire OD ----------
 
 const MOTS_OD: [RegExp, LigneInput[], string][] = [
+  [/PCA|PRODUIT CONSTAT[EÉ]|487|REPRISE/i, [
+    { compteCode: "487", libelle: "Reprise PCA — produit constaté d'avance N-1", debit: 1, credit: 0 },
+    { compteCode: "706", libelle: "Produit de l'exercice (au crédit)", debit: 0, credit: 1 },
+  ], "Reprise de PCA (mock IA : 487 au débit / 706 au crédit — le produit est au crédit)"],
   [/SALAIRE|PAIE/i, [
     { compteCode: "6411", libelle: "Salaires", debit: 1, credit: 0 },
     { compteCode: "421", libelle: "Personnel — rémunérations dues", debit: 0, credit: 1 },
