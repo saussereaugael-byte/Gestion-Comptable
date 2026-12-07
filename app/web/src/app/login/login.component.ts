@@ -1,7 +1,7 @@
 import { Component } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { Router } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { ApiService } from "../api.service";
 
 @Component({
@@ -12,11 +12,12 @@ import { ApiService } from "../api.service";
     <div class="login-card">
       <h1>Compta TPE/PME</h1>
       <p class="muted">Connexion (compte démo : demo&#64;compta.local / demo1234)</p>
+      <p class="muted" *ngIf="message">{{ message }}</p>
       <label for="email">Email</label>
       <input id="email" type="email" [(ngModel)]="email" autocomplete="username">
       <label for="password">Mot de passe</label>
       <input id="password" type="password" [(ngModel)]="password" autocomplete="current-password">
-      <button class="btn-primary" (click)="submit()" [disabled]="loading">Se connecter</button>
+      <button class="btn-primary" (click)="submit()" [disabled]="loading">{{ deconnecte ? "Se reconnecter" : "Se connecter" }}</button>
       <p class="error" *ngIf="error">{{ error }}</p>
     </div>
   `,
@@ -26,8 +27,18 @@ export class LoginComponent {
   password = "demo1234";
   error = "";
   loading = false;
+  deconnecte = false;
+  message = "";
 
-  constructor(private api: ApiService, private router: Router) {}
+  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {
+    // Après une déconnexion manuelle (ou un token devenu invalide), on revient ici pour se reconnecter.
+    this.route.queryParamMap.subscribe((q) => {
+      this.deconnecte = q.get("deconnecte") === "1";
+      this.message = this.deconnecte ? "Session fermée — veuillez vous reconnecter." : "";
+    });
+    const email = localStorage.getItem("compta_email");
+    if (email) this.email = email;
+  }
 
   submit(): void {
     this.loading = true;

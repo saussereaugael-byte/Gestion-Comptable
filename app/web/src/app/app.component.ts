@@ -1,7 +1,8 @@
 import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
-import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { ThemeService, SAISONS, Saison } from "./theme.service";
+import { ApiService } from "./api.service";
 
 @Component({
   selector: "app-root",
@@ -24,6 +25,10 @@ import { ThemeService, SAISONS, Saison } from "./theme.service";
         <a routerLink="/configuration" routerLinkActive="active">Configuration</a>
         <a routerLink="/accessibilite" routerLinkActive="active">Accessibilité</a>
       </nav>
+      <div class="compte" *ngIf="connecte">
+        <span class="email">{{ api.emailUtilisateur }}</span>
+        <button type="button" class="btn-deconnexion" (click)="seDeconnecter()">Se déconnecter</button>
+      </div>
       <div class="theme-switch">
         <label for="theme-select" class="sr-only">Choisir le visuel (saisonnier)</label>
         <select id="theme-select" [value]="choix" (change)="changer($event)" aria-label="Visuel saisonnier">
@@ -45,6 +50,11 @@ import { ThemeService, SAISONS, Saison } from "./theme.service";
     .appbar-nav a.active { background: var(--ice-note-bg); text-decoration: underline; }
     .appbar-nav a:focus-visible, .theme-switch select:focus-visible { outline: 3px solid var(--ice-accent); outline-offset: 2px; }
     .theme-switch select { padding: 6px 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--ice-line); border-radius: 999px; background: var(--ice-surface); color: var(--ice-ink); cursor: pointer; }
+    .compte { display: flex; align-items: center; gap: 8px; }
+    .compte .email { font-size: 12px; font-weight: 600; color: var(--ice-muted); }
+    .btn-deconnexion { padding: 6px 12px; font-size: 12px; font-weight: 600; border: 1px solid var(--ice-line); border-radius: 999px; background: var(--ice-surface); color: var(--ice-danger); cursor: pointer; }
+    .btn-deconnexion:hover { border-color: var(--ice-danger); }
+    .btn-deconnexion:focus-visible { outline: 3px solid var(--ice-accent); outline-offset: 2px; }
     main { padding: 0 20px 40px; max-width: 1200px; }
   `]
 })
@@ -53,7 +63,17 @@ export class AppComponent implements OnInit {
   choix: Saison | "auto" = "auto";
   saisonActuelle: string = "";
 
-  constructor(private theme: ThemeService) {}
+  constructor(private theme: ThemeService, public api: ApiService, private router: Router) {}
+
+  get connecte(): boolean {
+    return this.api.isLoggedIn;
+  }
+
+  /** Déconnexion manuelle : purge le token puis retour à l'écran de connexion (reconnexion). */
+  seDeconnecter(): void {
+    this.api.logout();
+    this.router.navigate(["/login"], { queryParams: { deconnecte: "1" } });
+  }
 
   ngOnInit(): void {
     this.choix = this.theme.themeChoisi();

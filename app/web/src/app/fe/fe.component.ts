@@ -41,7 +41,7 @@ import { ApiService } from "../api.service";
           </td>
         </tr>
       </table>
-      <p class="muted">Voir aussi <a href="/factures">Facturation clients</a> pour créer des factures.</p>
+      <p class="muted">Voir aussi <a href="factures">Facturation clients</a> pour créer des factures.</p>
     </section>
 
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>

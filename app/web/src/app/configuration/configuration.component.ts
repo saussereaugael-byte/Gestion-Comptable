@@ -48,6 +48,20 @@ import { ApiService } from "../api.service";
       </div>
     </section>
 
+    <section aria-labelledby="t-mdp">
+      <h2 id="t-mdp">Mon mot de passe</h2>
+      <p class="muted">Compte créé avec un mot de passe temporaire : définissez le vôtre ici (12 caractères minimum).</p>
+      <form (ngSubmit)="changerMdp()">
+        <label for="mdp-ancien">Mot de passe actuel</label>
+        <input id="mdp-ancien" name="mdp-ancien" type="password" [(ngModel)]="mdp.ancien" autocomplete="current-password" required />
+        <label for="mdp-nouveau">Nouveau mot de passe</label>
+        <input id="mdp-nouveau" name="mdp-nouveau" type="password" [(ngModel)]="mdp.nouveau" autocomplete="new-password" required minlength="12" />
+        <label for="mdp-confirm">Confirmer le nouveau mot de passe</label>
+        <input id="mdp-confirm" name="mdp-confirm" type="password" [(ngModel)]="mdp.confirm" autocomplete="new-password" required />
+        <button type="submit" class="btn-primary">Changer mon mot de passe</button>
+      </form>
+    </section>
+
     <section aria-labelledby="t-conservation">
       <h2 id="t-conservation">Conservation des données (BAN-09)</h2>
       <p *ngIf="conservation">Durée de conservation : {{ conservation.dureeConservationAnnees }} ans — conforme : {{ conservation.conforme ? "oui" : "non" }}.</p>
@@ -64,6 +78,7 @@ export class ConfigurationComponent implements OnInit {
   totpSecret = "";
   totpOtpauth = "";
   code2fa = "";
+  mdp = { ancien: "", nouveau: "", confirm: "" };
   statut = "";
 
   constructor(private api: ApiService) {}
@@ -78,6 +93,16 @@ export class ConfigurationComponent implements OnInit {
     this.api.conservation().subscribe({ next: (r: any) => (this.conservation = r) });
   }
 
+  changerMdp(): void {
+    if (this.mdp.nouveau !== this.mdp.confirm) {
+      this.statut = "Les deux nouveaux mots de passe ne correspondent pas";
+      return;
+    }
+    this.api.changerMotDePasse(this.mdp.ancien, this.mdp.nouveau).subscribe({
+      next: () => { this.statut = "Mot de passe changé"; this.mdp = { ancien: "", nouveau: "", confirm: "" }; },
+      error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
+    });
+  }
   enregistrerCle(): void {
     this.api.setCle(this.cle.service, this.cle.valeur).subscribe({
       next: () => { this.statut = `Clé ${this.cle.service} enregistrée (chiffrée au repos)`; this.cle.valeur = ""; this.ngOnInit(); },

@@ -26,9 +26,9 @@ import { ApiService } from "../api.service";
         <option *ngFor="let e of exercices" [value]="e.id">{{ e.annee }} {{ e.verrouille ? '(clôturé le ' + e.dateCloture + ')' : '(en cours)' }}</option>
       </select>
       <p class="muted">Exports :
-        <a [href]="'/api/v1/exports/fec?exerciceId=' + exerciceId">FEC</a> ·
-        <a [href]="'/api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=csv'">Compte de résultat (CSV)</a> ·
-        <a [href]="'/api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=pdf'">Compte de résultat (PDF)</a>
+        <a [href]="'api/v1/exports/fec?exerciceId=' + exerciceId">FEC</a> ·
+        <a [href]="'api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=csv'">Compte de résultat (CSV)</a> ·
+        <a [href]="'api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=pdf'">Compte de résultat (PDF)</a>
       </p>
     </section>
 

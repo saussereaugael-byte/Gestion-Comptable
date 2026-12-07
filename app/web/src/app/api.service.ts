@@ -4,13 +4,20 @@ import { Observable, tap } from "rxjs";
 
 @Injectable({ providedIn: "root" })
 export class ApiService {
-  private base = "/api/v1";
+  // URL relative : résolue via <base href> (fonctionne en direct sur :4200
+  // comme derrière le portail sous /app/compta/)
+  private base = "api/v1";
   private token: string | null = localStorage.getItem("compta_token");
 
   constructor(private http: HttpClient) {}
 
   get isLoggedIn(): boolean {
     return !!this.token;
+  }
+
+  /** Email du dernier compte connecté (conservé après déconnexion pour pré-remplir le formulaire). */
+  get emailUtilisateur(): string | null {
+    return localStorage.getItem("compta_email");
   }
 
   private headers(): HttpHeaders {
@@ -23,6 +30,7 @@ export class ApiService {
       .pipe(tap((r: any) => {
         this.token = r.token;
         localStorage.setItem("compta_token", r.token);
+        localStorage.setItem("compta_email", r.user?.email ?? email);
       }));
   }
 
@@ -167,6 +175,12 @@ export class ApiService {
   totpInit() { return this.http.post(`${this.base}/auth/totp/init`, {}, { headers: this.headers() }); }
   totpActiver(secret: string, code: string) { return this.http.post(`${this.base}/auth/totp/activer`, { secret, code }, { headers: this.headers() }); }
   totpDesactiver(code: string) { return this.http.post(`${this.base}/auth/totp/desactiver`, { code }, { headers: this.headers() }); }
+  chargerIaBanque(fournisseur: string, annee?: number) {
+    return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/charger-ia`, annee ? { annee } : {}, { headers: this.headers() });
+  }
+  changerMotDePasse(ancien: string, nouveau: string) {
+    return this.http.post(`${this.base}/auth/changer-mot-de-passe`, { ancien, nouveau }, { headers: this.headers() });
+  }
   loginTotp(email: string, password: string, totp?: string) {
     return this.http.post(`${this.base}/auth/login`, { email, password, ...(totp ? { totp } : {}) });
   }

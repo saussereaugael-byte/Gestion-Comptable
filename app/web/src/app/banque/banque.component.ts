@@ -32,6 +32,7 @@ import { ApiService } from "../api.service";
             <button class="btn-small" (click)="enregistrer(f.id)">Enregistrer</button>
             <button class="btn-small" (click)="tester(f.id)">Tester</button>
             <button class="btn-small" (click)="synchroniser(f.id)">Synchroniser</button>
+            <button class="btn-small" *ngIf="f.id === 'SHINE'" (click)="chargerIa(f.id)" [attr.aria-label]="'Charger les écritures via l’IA (connecteur Studio Shine) pour ' + f.nom">Charger via l’IA (Studio Shine)</button>
             <button class="btn-small danger" (click)="supprimer(f.id)" [attr.aria-label]="'Supprimer la connexion ' + f.nom">Supprimer</button>
           </td>
         </tr>
@@ -184,6 +185,14 @@ export class BanqueComponent implements OnInit {
     this.api.synchroniserBanque(f, this.anneeSelectionnee === "" ? undefined : this.anneeSelectionnee).subscribe({
       next: (r: any) => (this.statut = `${f} (${r.mode ?? "OK"}${r.annee ? `, année ${r.annee}` : ""}) : ${r.importes ?? 0} importées, ${r.doublons ?? 0} doublons`),
       error: (e) => (this.statut = `Erreur synchro : ${e.error?.message ?? e.message}`),
+    });
+  }
+  /** BAN-17 : chargement IA direct via le connecteur Studio Shine (sans connexion directe). */
+  chargerIa(f: string): void {
+    this.statut = `${f} : chargement IA via le connecteur Studio Shine…`;
+    this.api.chargerIaBanque(f, this.anneeSelectionnee === "" ? undefined : this.anneeSelectionnee).subscribe({
+      next: (r: any) => (this.statut = `${f} (${r.mode ?? "IA_CONNECTEUR"}${r.connecteur ? `, connecteur ${r.connecteur}` : ""}${r.annee ? `, année ${r.annee}` : ""}) : ${r.importes ?? 0} importées, ${r.doublons ?? 0} doublons, ${r.dejaEnComptabilite ?? 0} déjà en comptabilité`),
+      error: (e) => (this.statut = `Erreur chargement IA : ${e.error?.message ?? e.message}`),
     });
   }
   supprimer(f: string): void {
