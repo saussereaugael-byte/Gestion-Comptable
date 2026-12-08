@@ -43,10 +43,11 @@ export class ApiService {
   exercices() { return this.http.get(`${this.base}/exercices`, { headers: this.headers() }); }
   journaux() { return this.http.get(`${this.base}/journaux`, { headers: this.headers() }); }
   comptes(exerciceId: number) { return this.http.get(`${this.base}/comptes?exerciceId=${exerciceId}`, { headers: this.headers() }); }
-  ecritures(exerciceId: number, statut?: string, compte?: string) {
+  ecritures(exerciceId: number, statut?: string, compte?: string, annee?: number) {
     const q = new URLSearchParams({ exerciceId: String(exerciceId) });
     if (statut) q.set("statut", statut);
     if (compte) q.set("compte", compte);
+    if (annee) q.set("annee", String(annee));
     return this.http.get(`${this.base}/ecritures?${q.toString()}`, { headers: this.headers() });
   }
   getEcriture(id: number) { return this.http.get(`${this.base}/ecritures/${id}`, { headers: this.headers() }); }

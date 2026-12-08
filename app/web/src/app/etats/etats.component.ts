@@ -42,7 +42,7 @@ import { ApiService } from "../api.service";
         <tr *ngFor="let l of cr.lignes">
           <td>{{ l.code }}</td><td>{{ l.libelle }}</td>
           <td class="num">
-            <a [routerLink]="['/ecritures']" [queryParams]="{ compte: l.code, exerciceId: exerciceId }"
+            <a [routerLink]="['/ecritures']" [queryParams]="anneeFiltre ? { compte: l.code, exerciceId: exerciceId, annee: anneeFiltre } : { compte: l.code, exerciceId: exerciceId }"
                [attr.aria-label]="'Voir les écritures du compte ' + l.code" title="Voir les écritures de ce poste">{{ l.montant | number: '1.2-2' }}</a>
           </td>
         </tr>

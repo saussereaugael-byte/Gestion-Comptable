@@ -155,6 +155,24 @@ describe("API compta MVP", () => {
     }
   });
 
+  it("filtre les écritures par année de la date (?annee=2022)", async () => {
+    const c = await request(app).post("/api/v1/ecritures").set("Authorization", `Bearer ${token}`).send({
+      exerciceId, journalCode: "OD", date: "15/03/2022", libelle: "ZZ filtre annee 2022",
+      lignes: [
+        { compteCode: "6226", libelle: "x", debit: 5, credit: 0 },
+        { compteCode: "512", libelle: "y", debit: 0, credit: 5 },
+      ],
+    });
+    expect(c.status).toBe(201);
+    const r2022 = await request(app).get(`/api/v1/ecritures?exerciceId=${exerciceId}&annee=2022`).set("Authorization", `Bearer ${token}`);
+    expect(r2022.body.ecritures.map((e: any) => e.libelle)).toContain("ZZ filtre annee 2022");
+    const r2026 = await request(app).get(`/api/v1/ecritures?exerciceId=${exerciceId}&annee=2026`).set("Authorization", `Bearer ${token}`);
+    expect(r2026.body.ecritures.map((e: any) => e.libelle)).not.toContain("ZZ filtre annee 2022");
+    // nettoyage
+    await prisma.ligneEcriture.deleteMany({ where: { ecritureId: c.body.ecriture.id } });
+    await prisma.ecriture.delete({ where: { id: c.body.ecriture.id } });
+  });
+
   it("configuration : enregistre une clé sans jamais la renvoyer en clair", async () => {
     const put = await request(app)
       .put("/api/v1/configuration/cles/IA")

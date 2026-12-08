@@ -134,7 +134,7 @@ app.get("/api/v1/journaux", authMiddleware, async (req: AuthRequest, res) => {
 
 // ---------- Écritures ----------
 app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
-  const { exerciceId, statut, compte } = req.query;
+  const { exerciceId, statut, compte, annee } = req.query;
   const ecritures = await prisma.ecriture.findMany({
     where: {
       exercice: { societeId: req.user!.societeId },
@@ -142,6 +142,8 @@ app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
       ...(statut ? { statut: String(statut) } : {}),
       // filtre par compte (préfixe, ex. "62" → toutes les écritures avec une ligne en 62xx)
       ...(compte ? { lignes: { some: { compte: { code: { startsWith: String(compte) } } } } } : {}),
+      // filtre par année de la date d'écriture (JJ/MM/AAAA)
+      ...(annee && Number.isFinite(Number(annee)) ? { date: { endsWith: `/${Number(annee)}` } } : {}),
     },
     include: { lignes: { include: { compte: true } }, journal: true },
     orderBy: [{ date: "desc" }, { id: "desc" }],

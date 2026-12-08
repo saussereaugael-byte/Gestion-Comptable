@@ -34,6 +34,12 @@ import { ApiService } from "../api.service";
         aria-label="Filtrer les écritures par compte (préfixe)" />
       <button *ngIf="filtreCompte" type="button" class="btn-small" (click)="effacerFiltreCompte()">✕ effacer</button>
       <span *ngIf="filtreCompte" class="badge warn">Filtre compte « {{ filtreCompte }} » actif</span>
+      <label for="filtre-annee">Année :</label>
+      <select id="filtre-annee" [(ngModel)]="filtreAnnee" (ngModelChange)="chargerEcritures()">
+        <option [ngValue]="null">Toutes</option>
+        <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
+      </select>
+      <span *ngIf="filtreAnnee" class="badge warn">Année {{ filtreAnnee }} active</span>
     </p>
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
     <table>
@@ -76,23 +82,30 @@ export class EcrituresComponent implements OnInit {
   selection = new Set<number>();
   filtreTiers = "";
   filtreCompte = "";
+  filtreAnnee: number | null = null;
+  annees: number[] = [];
 
   constructor(private api: ApiService, private route: ActivatedRoute) {}
 
   ngOnInit(): void {
-    // préfiltres éventuels depuis l'URL (ex. clic sur un montant du compte de résultat : ?compte=62)
+    // préfiltres éventuels depuis l'URL (ex. clic sur un montant du compte de résultat : ?compte=62&annee=2022)
     this.route.queryParamMap.subscribe((qp) => {
       this.filtreCompte = qp.get("compte") ?? this.filtreCompte;
       this.filtreTiers = qp.get("aux") ?? this.filtreTiers;
+      const a = qp.get("annee");
+      if (a) this.filtreAnnee = Number(a);
     });
     this.api.exercices().subscribe((r: any) => {
       this.exerciceId = r.exercices[0]?.id ?? 0;
+      this.annees = r.anneesEcritures ?? [];
       this.chargerEcritures();
     });
   }
 
   chargerEcritures(): void {
-    this.api.ecritures(this.exerciceId, undefined, this.filtreCompte.trim() || undefined).subscribe((x: any) => (this.ecritures = x.ecritures));
+    this.api
+      .ecritures(this.exerciceId, undefined, this.filtreCompte.trim() || undefined, this.filtreAnnee ?? undefined)
+      .subscribe((x: any) => (this.ecritures = x.ecritures));
   }
 
   effacerFiltreCompte(): void {

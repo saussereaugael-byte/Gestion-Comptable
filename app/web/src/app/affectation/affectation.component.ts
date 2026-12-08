@@ -44,6 +44,11 @@ interface LigneEdit {
       </select>
       <label for="filtre-tiers">Fournisseur / client :</label>
       <input id="filtre-tiers" type="text" [(ngModel)]="filtreTiers" placeholder="Filtrer par tiers (ex. SCPI, FEDERAL…)" aria-label="Filtrer les flux par fournisseur ou client" />
+      <label for="filtre-annee">Année :</label>
+      <select id="filtre-annee" [(ngModel)]="filtreAnnee" (ngModelChange)="chargerFlux()">
+        <option [ngValue]="null">Toutes</option>
+        <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
+      </select>
     </p>
 
     <fieldset class="justificatifs">
@@ -175,6 +180,8 @@ export class AffectationComponent implements OnInit {
   statutDepot = "";
   filtreStatut = "A_AFFECTER";
   filtreTiers = "";
+  filtreAnnee: number | null = null;
+  annees: number[] = [];
   editionOuverte: Record<number, boolean> = {};
   editionManuelle: Record<number, LigneEdit[]> = {};
   /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche, presel } ou null si fermée. */
@@ -185,13 +192,14 @@ export class AffectationComponent implements OnInit {
   ngOnInit(): void {
     this.api.exercices().subscribe((r: any) => {
       this.exerciceId = r.exercices[0]?.id ?? 0;
+      this.annees = r.anneesEcritures ?? [];
       this.api.comptes(this.exerciceId).subscribe((c: any) => (this.comptes = c.comptes ?? c));
       this.chargerFlux();
     });
   }
 
   chargerFlux(): void {
-    this.api.flux(this.filtreStatut || undefined).subscribe((x: any) => {
+    this.api.flux(this.filtreStatut || undefined, this.filtreAnnee ?? undefined).subscribe((x: any) => {
       this.flux = x.flux;
       if (!this.contexteId && this.flux.length > 0) this.choisirContexte(this.flux[0].id);
     });
