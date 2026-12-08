@@ -68,6 +68,13 @@ import { ApiService } from "../api.service";
       <button class="btn-primary" (click)="regulariser()">Créer l'OD de régularisation (brouillard)</button>
     </section>
   `,
+  styles: [`
+    /* Boutons d'action OD : couleurs épinglées (fond sombre + texte blanc) pour garantir
+       la lisibilité quel que soit le thème saisonnier actif. */
+    .btn-primary { background: #14648A; color: #FFFFFF; }
+    .btn-primary:hover { background: #0F4C6E; color: #FFFFFF; }
+    .btn-ia { background: #FFFFFF; color: #0F766E; border: 1px solid #0F766E; border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+  `],
 })
 export class OdComponent implements OnInit {
   modeles: any[] = [];

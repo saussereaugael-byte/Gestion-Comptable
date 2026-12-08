@@ -221,6 +221,49 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
     await prisma.ecriture.delete({ where: { id: c.body.ecriture.id } });
   });
 
+  it("HIS-01 : une écriture d'une année passée (ex. 2022) n'est PAS comptabilisée dans l'exercice par défaut, seulement via annee=2022", async () => {
+    // CR de l'exercice ouvert (2028) avant ajout
+    const crAvant = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceSuivantId}`).set(H());
+    expect(crAvant.status).toBe(200);
+    const produitsAvant = crAvant.body.compteDeResultat.totalProduits;
+    const balAvant = await request(app).get(`/api/v1/etats/balance?exerciceId=${exerciceSuivantId}`).set(H());
+    const credit707Avant = balAvant.body.balance.find((x: any) => x.code === "707")?.credit ?? 0;
+
+    // écriture validée datée de 2022 dans l'exercice 2028
+    const c = await request(app).post("/api/v1/ecritures").set(H()).send({
+      exerciceId: exerciceSuivantId,
+      journalCode: "OD",
+      date: "15/03/2022",
+      libelle: "Écriture datée de 2022 (hors exercice)",
+      lignes: [
+        { compteCode: "411", libelle: "client", debit: 100, credit: 0 },
+        { compteCode: "707", libelle: "vente 2022", debit: 0, credit: 100 },
+      ],
+    });
+    expect(c.status).toBe(201);
+    const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set(HV());
+    expect(v.status).toBe(200);
+
+    // par défaut (sans annee) : la balance et le CR de l'exercice 2028 excluent l'écriture de 2022
+    const balDef = await request(app).get(`/api/v1/etats/balance?exerciceId=${exerciceSuivantId}`).set(H());
+    expect(balDef.status).toBe(200);
+    const c707def = balDef.body.balance.find((x: any) => x.code === "707");
+    expect(c707def?.credit ?? 0).toBeCloseTo(credit707Avant, 2); // montant 2022 non inclus par défaut
+    const crApres = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceSuivantId}`).set(H());
+    expect(crApres.body.compteDeResultat.totalProduits).toBeCloseTo(produitsAvant, 2);
+
+    // avec annee=2022 : l'écriture de 2022 est bien comptabilisée
+    const cr2022 = await request(app).get(`/api/v1/etats/compte-de-resultat?exerciceId=${exerciceSuivantId}&annee=2022`).set(H());
+    expect(cr2022.body.compteDeResultat.totalProduits).toBeCloseTo(100, 2);
+    const bal2022 = await request(app).get(`/api/v1/etats/balance?exerciceId=${exerciceSuivantId}&annee=2022`).set(H());
+    const c7072022 = bal2022.body.balance.find((x: any) => x.code === "707");
+    expect(c7072022?.credit).toBeCloseTo(100, 2);
+
+    // nettoyage
+    await prisma.ligneEcriture.deleteMany({ where: { ecritureId: c.body.ecriture.id } });
+    await prisma.ecriture.delete({ where: { id: c.body.ecriture.id } });
+  });
+
   it("HIS-04 : dérogation tracée au verrouillage (motif requis + audit)", async () => {
     const r1 = await request(app).post(`/api/v1/exercices/${exerciceId}/deverrouiller`).set(H()).send({ motif: "" });
     expect(r1.status).toBe(422);

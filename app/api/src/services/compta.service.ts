@@ -206,13 +206,18 @@ export async function annulerEcriture(id: number, utilisateurId?: number) {
 }
 
 export async function balance(exerciceId: number, annee?: number) {
+  // Par défaut, la balance d'un exercice ne retient que les écritures datées de son année :
+  // une écriture d'une année passée (ex. 2022) rattachée à l'exercice en cours reste consultable
+  // via le filtre `annee`, mais ne doit pas être comptabilisée dans les états de l'exercice (ex. 2026).
+  const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
+  const anneeEff = annee ?? ex?.annee;
   const lignes = await prisma.ligneEcriture.findMany({
     where: {
       ecriture: {
         exerciceId,
         statut: "VALIDEE",
-        // filtre optionnel par année de la date d'écriture (JJ/MM/AAAA) — permet de consulter une année passée
-        ...(annee ? { date: { endsWith: `/${annee}` } } : {}),
+        // filtre par année de la date d'écriture (JJ/MM/AAAA) — par défaut : année de l'exercice
+        ...(anneeEff ? { date: { endsWith: `/${anneeEff}` } } : {}),
       },
     },
     include: { compte: true },

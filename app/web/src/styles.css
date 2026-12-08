@@ -34,6 +34,7 @@ code { font-family: Consolas, monospace; background: var(--ice-note-bg); color: 
 .btn-primary { background: var(--ice-accent-ink); color: #fff; border: none; border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; }
 .btn-small { background: var(--ice-surface); border: 1px solid var(--ice-line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .btn-small.danger { color: var(--ice-danger); border-color: var(--ice-danger); }
+.btn-ia { background: var(--ice-surface); color: var(--ice-accent-2); border: 1px solid var(--ice-accent-2); border-radius: 8px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
 label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; }
 input, select { width: 100%; padding: 8px 10px; border: 1px solid #9FB8C9; border-radius: 8px; font: inherit; background: #fff; color: var(--ice-ink); }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #0B5FFF; outline-offset: 2px; }

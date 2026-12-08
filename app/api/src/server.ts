@@ -259,7 +259,8 @@ app.get("/api/v1/etats/balance", authMiddleware, async (req: AuthRequest, res) =
   if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
     return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
   }
-  res.json({ balance: await balance(exerciceId) });
+  const annee = req.query.annee ? Number(req.query.annee) : undefined; // défaut : année de l'exercice
+  res.json({ balance: await balance(exerciceId, annee) });
 });
 
 app.get("/api/v1/etats/grand-livre", authMiddleware, async (req: AuthRequest, res) => {
