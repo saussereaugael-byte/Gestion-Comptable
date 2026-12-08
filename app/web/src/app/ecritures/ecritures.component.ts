@@ -1,7 +1,7 @@
 import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { RouterLink } from "@angular/router";
+import { RouterLink, ActivatedRoute } from "@angular/router";
 import { ApiService } from "../api.service";
 
 @Component({
@@ -29,6 +29,11 @@ import { ApiService } from "../api.service";
       <label for="filtre-tiers">Fournisseur / client :</label>
       <input id="filtre-tiers" type="text" [(ngModel)]="filtreTiers" placeholder="Filtrer par auxiliaire (ex. 401FOURN, 411CLIENT…) ou libellé"
         aria-label="Filtrer les écritures par fournisseur, client ou libellé" />
+      <label for="filtre-compte">Compte :</label>
+      <input id="filtre-compte" type="text" [(ngModel)]="filtreCompte" (change)="chargerEcritures()" placeholder="Préfixe de compte (ex. 62, 6226)"
+        aria-label="Filtrer les écritures par compte (préfixe)" />
+      <button *ngIf="filtreCompte" type="button" class="btn-small" (click)="effacerFiltreCompte()">✕ effacer</button>
+      <span *ngIf="filtreCompte" class="badge warn">Filtre compte « {{ filtreCompte }} » actif</span>
     </p>
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
     <table>
@@ -70,14 +75,29 @@ export class EcrituresComponent implements OnInit {
   statut = "";
   selection = new Set<number>();
   filtreTiers = "";
+  filtreCompte = "";
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private route: ActivatedRoute) {}
 
   ngOnInit(): void {
+    // préfiltres éventuels depuis l'URL (ex. clic sur un montant du compte de résultat : ?compte=62)
+    this.route.queryParamMap.subscribe((qp) => {
+      this.filtreCompte = qp.get("compte") ?? this.filtreCompte;
+      this.filtreTiers = qp.get("aux") ?? this.filtreTiers;
+    });
     this.api.exercices().subscribe((r: any) => {
       this.exerciceId = r.exercices[0]?.id ?? 0;
-      this.api.ecritures(this.exerciceId).subscribe((x: any) => (this.ecritures = x.ecritures));
+      this.chargerEcritures();
     });
+  }
+
+  chargerEcritures(): void {
+    this.api.ecritures(this.exerciceId, undefined, this.filtreCompte.trim() || undefined).subscribe((x: any) => (this.ecritures = x.ecritures));
+  }
+
+  effacerFiltreCompte(): void {
+    this.filtreCompte = "";
+    this.chargerEcritures();
   }
 
   total(e: any): number {

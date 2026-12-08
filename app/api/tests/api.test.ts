@@ -123,6 +123,38 @@ describe("API compta MVP", () => {
     expect(r.text).toContain("OD-");
   });
 
+  it("filtre les écritures par préfixe de compte (?compte=62 → lignes en 62xx)", async () => {
+    // deux écritures de test : une avec 627, une avec 6226 (préfixe 62 vs 622)
+    const mk = (compte: string, libelle: string) => ({
+      exerciceId, journalCode: "OD", date: "09/12/2026", libelle,
+      lignes: [
+        { compteCode: compte, libelle: "x", debit: 5, credit: 0 },
+        { compteCode: "512", libelle: "y", debit: 0, credit: 5 },
+      ],
+    });
+    const c1 = await request(app).post("/api/v1/ecritures").set("Authorization", `Bearer ${token}`).send(mk("627", "ZZ filtre 627"));
+    const c2 = await request(app).post("/api/v1/ecritures").set("Authorization", `Bearer ${token}`).send(mk("6226", "ZZ filtre 6226"));
+    expect(c1.status).toBe(201);
+    expect(c2.status).toBe(201);
+
+    const r62 = await request(app).get(`/api/v1/ecritures?exerciceId=${exerciceId}&compte=62`).set("Authorization", `Bearer ${token}`);
+    expect(r62.status).toBe(200);
+    const libelles62 = r62.body.ecritures.map((e: any) => e.libelle);
+    expect(libelles62).toContain("ZZ filtre 627");
+    expect(libelles62).toContain("ZZ filtre 6226");
+
+    const r622 = await request(app).get(`/api/v1/ecritures?exerciceId=${exerciceId}&compte=622`).set("Authorization", `Bearer ${token}`);
+    const libelles622 = r622.body.ecritures.map((e: any) => e.libelle);
+    expect(libelles622).toContain("ZZ filtre 6226");
+    expect(libelles622).not.toContain("ZZ filtre 627");
+
+    // nettoyage
+    for (const c of [c1, c2]) {
+      await prisma.ligneEcriture.deleteMany({ where: { ecritureId: c.body.ecriture.id } });
+      await prisma.ecriture.delete({ where: { id: c.body.ecriture.id } });
+    }
+  });
+
   it("configuration : enregistre une clé sans jamais la renvoyer en clair", async () => {
     const put = await request(app)
       .put("/api/v1/configuration/cles/IA")

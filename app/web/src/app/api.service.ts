@@ -43,8 +43,11 @@ export class ApiService {
   exercices() { return this.http.get(`${this.base}/exercices`, { headers: this.headers() }); }
   journaux() { return this.http.get(`${this.base}/journaux`, { headers: this.headers() }); }
   comptes(exerciceId: number) { return this.http.get(`${this.base}/comptes?exerciceId=${exerciceId}`, { headers: this.headers() }); }
-  ecritures(exerciceId: number, statut?: string) {
-    return this.http.get(`${this.base}/ecritures?exerciceId=${exerciceId}${statut ? `&statut=${statut}` : ""}`, { headers: this.headers() });
+  ecritures(exerciceId: number, statut?: string, compte?: string) {
+    const q = new URLSearchParams({ exerciceId: String(exerciceId) });
+    if (statut) q.set("statut", statut);
+    if (compte) q.set("compte", compte);
+    return this.http.get(`${this.base}/ecritures?${q.toString()}`, { headers: this.headers() });
   }
   getEcriture(id: number) { return this.http.get(`${this.base}/ecritures/${id}`, { headers: this.headers() }); }
   creerEcriture(body: any) { return this.http.post(`${this.base}/ecritures`, body, { headers: this.headers() }); }

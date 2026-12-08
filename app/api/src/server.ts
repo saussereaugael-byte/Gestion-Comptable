@@ -134,12 +134,14 @@ app.get("/api/v1/journaux", authMiddleware, async (req: AuthRequest, res) => {
 
 // ---------- Écritures ----------
 app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
-  const { exerciceId, statut } = req.query;
+  const { exerciceId, statut, compte } = req.query;
   const ecritures = await prisma.ecriture.findMany({
     where: {
       exercice: { societeId: req.user!.societeId },
       ...(exerciceId ? { exerciceId: Number(exerciceId) } : {}),
       ...(statut ? { statut: String(statut) } : {}),
+      // filtre par compte (préfixe, ex. "62" → toutes les écritures avec une ligne en 62xx)
+      ...(compte ? { lignes: { some: { compte: { code: { startsWith: String(compte) } } } } } : {}),
     },
     include: { lignes: { include: { compte: true } }, journal: true },
     orderBy: [{ date: "desc" }, { id: "desc" }],

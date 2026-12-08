@@ -39,7 +39,13 @@ import { ApiService } from "../api.service";
       <table>
         <caption class="sr-only">Compte de résultat de l'exercice sélectionné</caption>
         <tr><th scope="col">Compte</th><th scope="col">Libellé</th><th scope="col" class="num">Montant (€)</th></tr>
-        <tr *ngFor="let l of cr.lignes"><td>{{ l.code }}</td><td>{{ l.libelle }}</td><td class="num">{{ l.montant | number: '1.2-2' }}</td></tr>
+        <tr *ngFor="let l of cr.lignes">
+          <td>{{ l.code }}</td><td>{{ l.libelle }}</td>
+          <td class="num">
+            <a [routerLink]="['/ecritures']" [queryParams]="{ compte: l.code, exerciceId: exerciceId }"
+               [attr.aria-label]="'Voir les écritures du compte ' + l.code" title="Voir les écritures de ce poste">{{ l.montant | number: '1.2-2' }}</a>
+          </td>
+        </tr>
         <tr><td colspan="2"><strong>Total produits</strong></td><td class="num"><strong>{{ cr.totalProduits | number: '1.2-2' }}</strong></td></tr>
         <tr><td colspan="2"><strong>Total charges</strong></td><td class="num"><strong>{{ cr.totalCharges | number: '1.2-2' }}</strong></td></tr>
         <tr><td colspan="2"><strong>Résultat</strong></td><td class="num"><strong>{{ cr.resultat | number: '1.2-2' }}</strong></td></tr>
