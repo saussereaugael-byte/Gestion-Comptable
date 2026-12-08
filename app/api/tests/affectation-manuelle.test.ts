@@ -214,6 +214,35 @@ describe("Correction d'une affectation en erreur", () => {
   });
 });
 
+describe("Validation en masse des écritures (écran Écritures)", () => {
+  it("POST /ecritures/valider-masse valide les brouillards sélectionnés, liste les erreurs sans bloquer", async () => {
+    const mk = () => ({
+      exerciceId, journalCode: "OD", date: "12/12/2026", libelle: "ZZ masse",
+      lignes: [
+        { compteCode: "6226", libelle: "x", debit: 10, credit: 0 },
+        { compteCode: "512", libelle: "y", debit: 0, credit: 10 },
+      ],
+    });
+    const c1 = await request(app).post("/api/v1/ecritures").set(H()).send(mk());
+    const c2 = await request(app).post("/api/v1/ecritures").set(H()).send(mk());
+    expect(c1.status).toBe(201);
+    expect(c2.status).toBe(201);
+    const r = await request(app).post("/api/v1/ecritures/valider-masse").set(H())
+      .send({ ids: [c1.body.ecriture.id, c2.body.ecriture.id, 999999] });
+    expect(r.status).toBe(200);
+    expect(r.body.valides.length).toBe(2);
+    expect(r.body.erreurs.length).toBe(1); // id inexistant listé, sans bloquer les 2 autres
+    // nettoyage
+    for (const v of r.body.valides) {
+      const e = await prisma.ecriture.findUnique({ where: { id: v.id } });
+      if (e) {
+        await prisma.ligneEcriture.deleteMany({ where: { ecritureId: e.id } });
+        await prisma.ecriture.delete({ where: { id: e.id } });
+      }
+    }
+  });
+});
+
 describe("IA optionnelle — jamais sur le chemin critique de l'affectation", () => {
   it("avec une clé IA configurée mais en panne, valider-selection réussit quand même (repli déterministe)", async () => {
     // clé IA enregistrée mais baseUrl injoignable → tout appel IA échoue

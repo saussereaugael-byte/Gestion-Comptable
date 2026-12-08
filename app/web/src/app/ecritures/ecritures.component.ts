@@ -15,18 +15,38 @@ import { ApiService } from "../api.service";
         <a routerLink="/ecritures" class="active">Écritures</a>
         <a routerLink="/balance">Balance</a>
         <a routerLink="/ecritures/nouvelle" class="btn-primary">+ Nouvelle écriture</a>
+        <button class="btn-small" (click)="memeAuxiliaire()" [disabled]="selection.size === 0">
+          ☑ Même fournisseur / client
+        </button>
+        <button class="btn-primary" (click)="validerMasse()" [disabled]="selection.size === 0">
+          Valider la sélection ({{ selection.size }})
+        </button>
       </nav>
     </header>
     <p class="muted">Exercice {{ exerciceId }} — {{ ecritures.length }} écriture(s)</p>
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
     <table>
       <caption class="sr-only">Liste des écritures de l'exercice</caption>
-      <tr><th scope="col">N°</th><th scope="col">Date</th><th scope="col">Journal</th><th scope="col">Libellé</th><th scope="col">Statut</th><th scope="col">Montant</th><th scope="col"></th></tr>
+      <tr>
+        <th scope="col"><input type="checkbox" aria-label="Tout sélectionner" (change)="toggleAll($event)"></th>
+        <th scope="col">N°</th><th scope="col">Date</th><th scope="col">Journal</th><th scope="col">Libellé</th>
+        <th scope="col">Compte affecté (hors banque)</th><th scope="col">Tiers</th>
+        <th scope="col">Statut</th><th scope="col" class="num">Montant</th><th scope="col"></th>
+      </tr>
       <tr *ngFor="let e of ecritures">
+        <td><input type="checkbox" [checked]="selection.has(e.id)" (change)="toggle(e.id)" [attr.aria-label]="'Sélectionner ' + e.numero"></td>
         <td>{{ e.numero }}</td>
         <td>{{ e.date }}</td>
         <td>{{ e.journal.code }}</td>
         <td>{{ e.libelle }}</td>
+        <td>
+          <ng-container *ngIf="comptePrincipal(e) as cp">
+            {{ cp.compte.code }} — {{ cp.compte.libelle }}
+            <span class="badge" [class.ok]="cp.credit > 0" [class.warn]="cp.debit > 0">{{ cp.debit > 0 ? 'D' : 'C' }} {{ (cp.debit || cp.credit) | number: '1.2-2' }}</span>
+          </ng-container>
+          <span *ngIf="!comptePrincipal(e)" class="muted">—</span>
+        </td>
+        <td>{{ auxiliaireDe(e) || '—' }}</td>
         <td><span class="badge" [class.ok]="e.statut === 'VALIDEE'" [class.warn]="e.statut === 'BROUILLARD'">{{ e.statut }}</span></td>
         <td class="num">{{ total(e) | number: '1.2-2' }} €</td>
         <td>
@@ -42,6 +62,7 @@ export class EcrituresComponent implements OnInit {
   ecritures: any[] = [];
   exerciceId = 0;
   statut = "";
+  selection = new Set<number>();
 
   constructor(private api: ApiService) {}
 
@@ -54,6 +75,53 @@ export class EcrituresComponent implements OnInit {
 
   total(e: any): number {
     return (e.lignes ?? []).reduce((s: number, l: any) => s + l.debit, 0);
+  }
+
+  /** Ligne principale de l'écriture : premier compte autre que la banque 512, avec son sens. */
+  comptePrincipal(e: any): any | null {
+    const l = (e.lignes ?? []).find((x: any) => x.compte?.code !== "512");
+    return l ?? null;
+  }
+
+  /** Auxiliaire fournisseur/client (401xxx / 411xxx…) de l'écriture, s'il y en a un. */
+  auxiliaireDe(e: any): string {
+    const l = (e.lignes ?? []).find((x: any) => x.auxiliaire);
+    return l?.auxiliaire ?? "";
+  }
+
+  toggle(id: number): void {
+    this.selection.has(id) ? this.selection.delete(id) : this.selection.add(id);
+  }
+
+  toggleAll(e: any): void {
+    if (e.target.checked) this.ecritures.forEach((x) => this.selection.add(x.id));
+    else this.selection.clear();
+  }
+
+  /** Sélectionne toutes les écritures qui ont le même auxiliaire (fournisseur/client) que la sélection courante. */
+  memeAuxiliaire(): void {
+    const aux = [...this.selection].map((id) => this.ecritures.find((e) => e.id === id)).map((e) => (e ? this.auxiliaireDe(e) : "")).find((a) => !!a);
+    if (!aux) {
+      this.statut = "Sélectionnez d'abord une écriture avec un auxiliaire fournisseur/client (401xxx / 411xxx).";
+      return;
+    }
+    for (const e of this.ecritures) if (this.auxiliaireDe(e) === aux) this.selection.add(e.id);
+    this.statut = `${this.selection.size} écriture(s) du même tiers « ${aux} » sélectionnée(s).`;
+  }
+
+  /** Validation en masse des écritures sélectionnées (une erreur n'empêche pas les autres). */
+  validerMasse(): void {
+    const ids = [...this.selection];
+    this.statut = `Validation de ${ids.length} écriture(s)…`;
+    this.api.validerMasse(ids).subscribe({
+      next: (r: any) => {
+        const errs = (r.erreurs ?? []).map((x: any) => `${x.id}: ${x.message}`).join(" | ");
+        this.statut = `${r.valides.length} validée(s)` + (errs ? ` — refus : ${errs}` : "");
+        this.selection.clear();
+        this.ngOnInit();
+      },
+      error: (err) => (this.statut = "Validation refusée : " + (err?.error?.message ?? err?.message ?? err.status)),
+    });
   }
 
   valider(id: number): void {

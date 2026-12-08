@@ -50,6 +50,7 @@ export class ApiService {
   creerEcriture(body: any) { return this.http.post(`${this.base}/ecritures`, body, { headers: this.headers() }); }
   modifierEcriture(id: number, body: any) { return this.http.put(`${this.base}/ecritures/${id}`, body, { headers: this.headers() }); }
   validerEcriture(id: number) { return this.http.post(`${this.base}/ecritures/${id}/valider`, {}, { headers: this.headers() }); }
+  validerMasse(ids: number[]) { return this.http.post(`${this.base}/ecritures/valider-masse`, { ids }, { headers: this.headers() }); }
   devaliderEcriture(id: number) { return this.http.post(`${this.base}/ecritures/${id}/devalider`, {}, { headers: this.headers() }); }
   balance(exerciceId: number) { return this.http.get(`${this.base}/etats/balance?exerciceId=${exerciceId}`, { headers: this.headers() }); }
   grandLivre(exerciceId: number) { return this.http.get(`${this.base}/etats/grand-livre?exerciceId=${exerciceId}`, { headers: this.headers() }); }

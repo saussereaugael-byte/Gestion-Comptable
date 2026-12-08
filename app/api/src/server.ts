@@ -163,6 +163,29 @@ app.post("/api/v1/ecritures/:id/valider", authMiddleware, requireRole("VALIDATIO
   }
 });
 
+// Validation en masse : plusieurs écritures brouillard validées en un seul clic.
+// Les écritures en erreur (déjà validée, déséquilibrée, autre société) sont listées sans bloquer les autres.
+app.post("/api/v1/ecritures/valider-masse", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  const ids: number[] = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((n: number) => Number.isFinite(n)) : [];
+  if (!ids.length) return res.status(400).json({ code: "BAD_REQUEST", message: "ids (tableau non vide) requis" });
+  const valides: { id: number; numero: string }[] = [];
+  const erreurs: { id: number; message: string }[] = [];
+  for (const id of ids) {
+    try {
+      const e0 = await prisma.ecriture.findUnique({ where: { id }, include: { exercice: true } });
+      if (!e0 || e0.exercice.societeId !== req.user!.societeId) {
+        erreurs.push({ id, message: "Écriture introuvable ou d'une autre société" });
+        continue;
+      }
+      const e = await validerEcriture(id, req.user!.id);
+      valides.push({ id, numero: e.numero });
+    } catch (err) {
+      erreurs.push({ id, message: (err as Error).message });
+    }
+  }
+  res.json({ valides, erreurs });
+});
+
 app.get("/api/v1/ecritures/:id", authMiddleware, async (req: AuthRequest, res) => {
   const e = await prisma.ecriture.findUnique({
     where: { id: Number(req.params.id) },
