@@ -1,12 +1,13 @@
 import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { ApiService } from "../api.service";
 
 @Component({
   selector: "app-ecritures",
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <header class="topbar">
       <h1>Écritures</h1>
@@ -24,6 +25,11 @@ import { ApiService } from "../api.service";
       </nav>
     </header>
     <p class="muted">Exercice {{ exerciceId }} — {{ ecritures.length }} écriture(s)</p>
+    <p>
+      <label for="filtre-tiers">Fournisseur / client :</label>
+      <input id="filtre-tiers" type="text" [(ngModel)]="filtreTiers" placeholder="Filtrer par auxiliaire (ex. 401FOURN, 411CLIENT…) ou libellé"
+        aria-label="Filtrer les écritures par fournisseur, client ou libellé" />
+    </p>
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
     <table>
       <caption class="sr-only">Liste des écritures de l'exercice</caption>
@@ -33,7 +39,7 @@ import { ApiService } from "../api.service";
         <th scope="col">Compte affecté (hors banque)</th><th scope="col">Tiers</th>
         <th scope="col">Statut</th><th scope="col" class="num">Montant</th><th scope="col"></th>
       </tr>
-      <tr *ngFor="let e of ecritures">
+      <tr *ngFor="let e of ecrituresAffichees()">
         <td><input type="checkbox" [checked]="selection.has(e.id)" (change)="toggle(e.id)" [attr.aria-label]="'Sélectionner ' + e.numero"></td>
         <td>{{ e.numero }}</td>
         <td>{{ e.date }}</td>
@@ -63,6 +69,7 @@ export class EcrituresComponent implements OnInit {
   exerciceId = 0;
   statut = "";
   selection = new Set<number>();
+  filtreTiers = "";
 
   constructor(private api: ApiService) {}
 
@@ -89,12 +96,21 @@ export class EcrituresComponent implements OnInit {
     return l?.auxiliaire ?? "";
   }
 
+  /** Écritures filtrées par le texte fournisseur/client (auxiliaire ou libellé), insensible à la casse. */
+  ecrituresAffichees(): any[] {
+    const q = this.filtreTiers.trim().toLowerCase();
+    if (!q) return this.ecritures;
+    return this.ecritures.filter((e) =>
+      this.auxiliaireDe(e).toLowerCase().includes(q) || (e.libelle ?? "").toLowerCase().includes(q)
+    );
+  }
+
   toggle(id: number): void {
     this.selection.has(id) ? this.selection.delete(id) : this.selection.add(id);
   }
 
   toggleAll(e: any): void {
-    if (e.target.checked) this.ecritures.forEach((x) => this.selection.add(x.id));
+    if (e.target.checked) this.ecrituresAffichees().forEach((x) => this.selection.add(x.id));
     else this.selection.clear();
   }
 
@@ -105,7 +121,7 @@ export class EcrituresComponent implements OnInit {
       this.statut = "Sélectionnez d'abord une écriture avec un auxiliaire fournisseur/client (401xxx / 411xxx).";
       return;
     }
-    for (const e of this.ecritures) if (this.auxiliaireDe(e) === aux) this.selection.add(e.id);
+    for (const e of this.ecrituresAffichees()) if (this.auxiliaireDe(e) === aux) this.selection.add(e.id);
     this.statut = `${this.selection.size} écriture(s) du même tiers « ${aux} » sélectionnée(s).`;
   }
 
