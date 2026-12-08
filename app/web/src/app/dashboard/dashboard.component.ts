@@ -12,6 +12,7 @@ import { ApiService } from "../api.service";
     <header class="topbar">
       <h1>Tableau de bord</h1>
       <p class="muted" *ngIf="exercice">Exercice {{ exercice.annee }} — société {{ societe?.denomination }}</p>
+      <button class="btn-small" (click)="charger()">↻ Rafraîchir</button>
     </header>
 
     <div class="cards" role="list">
@@ -69,21 +70,30 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.api.moi().subscribe({ next: (r: any) => (this.societe = r.user), error: () => {} });
+    this.charger();
+  }
+
+  /** (Re)charge toutes les cartes du tableau de bord. */
+  charger(): void {
+    this.statut = "";
+    this.alertes = [];
     this.api.exercices().subscribe({
       next: (r: any) => {
         this.exercice = (r.exercices ?? [])[0];
         if (!this.exercice) return;
         const id = this.exercice.id;
         this.api.compteDeResultat(id).subscribe({
-          next: (cr: any) => {
+          next: (r: any) => {
+            const cr = r.compteDeResultat ?? r; // l'API enveloppe dans { compteDeResultat }
             this.ca = cr.totalProduits ?? 0;
             this.resultat = cr.resultat ?? 0;
           },
         });
         this.api.balance(id).subscribe({
-          next: (b: any) => {
+          next: (r: any) => {
+            const lignes: any[] = r.balance ?? r.soldes ?? (Array.isArray(r) ? r : []); // l'API enveloppe dans { balance }
             const solde = (prefix: string) =>
-              (b.soldes ?? b ?? [])
+              lignes
                 .filter((c: any) => String(c.code).startsWith(prefix))
                 .reduce((s: number, c: any) => s + (c.debit - c.credit), 0);
             this.creances = solde("411");
