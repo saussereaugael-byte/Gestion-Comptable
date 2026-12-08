@@ -1,9 +1,12 @@
 import { Component, OnInit } from "@angular/core";
+
 import { CommonModule } from "@angular/common";
+
 import { RouterLink } from "@angular/router";
+
 import { ApiService } from "../api.service";
 
-/** Maquette 01 — Tableau de bord : trésorerie, CA, créances/dettes, alertes (TRV-05). */
+/** Maquette 01 — Tableau de bord : trésorerie, CA, créances/dettes, alertes + 3 graphiques SVG (TRV-05). */
 @Component({
   selector: "app-dashboard",
   standalone: true,
@@ -36,6 +39,62 @@ import { ApiService } from "../api.service";
       </div>
     </div>
 
+    <!-- Graphique 1 : trésorerie mensuelle (compte 512), courbe cumulée -->
+    <section aria-labelledby="t-tresorerie" class="graphique">
+      <h2 id="t-tresorerie">Trésorerie mensuelle (compte 512) — exercice {{ exercice?.annee }}</h2>
+      <svg *ngIf="courbe.length" viewBox="0 0 640 240" role="img" aria-label="Courbe du solde cumulé du compte 512 par mois de l'exercice" class="svg-chart">
+        <title>Trésorerie mensuelle</title>
+        <path [attr.d]="airePath" fill="var(--ice-accent-ink)" opacity="0.12" />
+        <path [attr.d]="lignePath" fill="none" stroke="var(--ice-accent-ink)" stroke-width="2.5" />
+        <line [attr.x1]="30" [attr.y1]="yZero" [attr.x2]="610" [attr.y2]="yZero" stroke="var(--ice-line)" stroke-width="1" />
+        <g *ngFor="let p of courbe">
+          <circle [attr.cx]="p.x" [attr.cy]="p.y" r="3.5" fill="var(--ice-accent-ink)" />
+          <text [attr.x]="p.x" [attr.y]="228" text-anchor="middle" class="axe">{{ p.label }}</text>
+          <text [attr.x]="p.x" [attr.y]="p.y - 8" text-anchor="middle" class="valeur">{{ p.solde | number:'1.0-0' }} €</text>
+        </g>
+      </svg>
+      <p *ngIf="!courbe.length" class="muted">Aucune écriture bancaire validée sur l'exercice.</p>
+    </section>
+
+    <!-- Graphique 2 : répartition des charges par poste (donut) -->
+    <section aria-labelledby="t-charges" class="graphique">
+      <h2 id="t-charges">Répartition des charges par poste — exercice {{ exercice?.annee }}</h2>
+      <div class="donut-legende" *ngIf="chargesPostes.length">
+        <svg viewBox="0 0 140 140" role="img" aria-label="Donut de la répartition des charges par poste" class="svg-donut">
+          <title>Répartition des charges par poste</title>
+          <circle cx="70" cy="70" r="50" fill="none" stroke="var(--ice-line)" stroke-width="22" />
+          <circle *ngFor="let s of segmentsDonut" cx="70" cy="70" r="50" fill="none" [attr.stroke]="s.couleur"
+                  stroke-width="22" [attr.stroke-dasharray]="s.dash" [attr.stroke-dashoffset]="s.offset"
+                  transform="rotate(-90 70 70)" />
+        </svg>
+        <ul class="legende">
+          <li *ngFor="let s of segmentsDonut">
+            <span class="pastille" [style.background]="s.couleur"></span>
+            <strong>{{ s.code }}</strong> {{ s.libelle }} — {{ s.montant | number:'1.2-2' }} € ({{ s.pct | number:'1.0-0' }} %)
+          </li>
+        </ul>
+      </div>
+      <p *ngIf="!chargesPostes.length" class="muted">Aucune charge validée sur l'exercice.</p>
+    </section>
+
+    <!-- Graphique 3 : comparaison exercice N vs N-1 (barres groupées) -->
+    <section aria-labelledby="t-comp" class="graphique">
+      <h2 id="t-comp">Comparaison {{ anneeN }} vs {{ anneeN1 || '—' }}</h2>
+      <svg *ngIf="barres.length" viewBox="0 0 640 240" role="img" aria-label="Barres comparatives CA, charges et résultat entre l'exercice et l'exercice précédent" class="svg-chart">
+        <title>Comparaison d'exercices</title>
+        <line x1="30" [attr.y1]="yZeroComp" x2="610" [attr.y2]="yZeroComp" stroke="var(--ice-line)" stroke-width="1" />
+        <g *ngFor="let b of barres">
+          <text [attr.x]="b.xCentre" y="232" text-anchor="middle" class="axe">{{ b.label }}</text>
+          <rect [attr.x]="b.xN" [attr.y]="b.yN" [attr.width]="36" [attr.height]="b.hN" fill="var(--ice-accent-ink)" />
+          <rect [attr.x]="b.xN1" [attr.y]="b.yN1" [attr.width]="36" [attr.height]="b.hN1" fill="var(--ice-muted)" />
+          <text [attr.x]="b.xN + 18" [attr.y]="b.yN - 6" text-anchor="middle" class="valeur">{{ b.vN | number:'1.0-0' }}</text>
+          <text [attr.x]="b.xN1 + 18" [attr.y]="b.yN1 - 6" text-anchor="middle" class="valeur">{{ b.vN1 | number:'1.0-0' }}</text>
+        </g>
+        <text x="610" y="14" text-anchor="end" class="axe">{{ anneeN }} : bleu — {{ anneeN1 }} : gris</text>
+      </svg>
+      <p *ngIf="!barres.length" class="muted">Pas d'exercice précédent à comparer.</p>
+    </section>
+
     <section aria-labelledby="t-alertes">
       <h2 id="t-alertes">Alertes</h2>
       <ul>
@@ -52,6 +111,16 @@ import { ApiService } from "../api.service";
     .card { background: var(--ice-surface); border: 1px solid var(--ice-line); border-radius: 10px; padding: 14px 16px; }
     .card h2 { font-size: 13px; margin: 0 0 6px; color: var(--ice-muted); text-transform: uppercase; letter-spacing: .05em; }
     .big { font-size: 22px; font-weight: 700; margin: 0; font-family: Consolas, monospace; }
+    .graphique { background: var(--ice-surface); border: 1px solid var(--ice-line); border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; }
+    .graphique h2 { font-size: 14px; margin: 0 0 10px; }
+    .svg-chart { width: 100%; height: auto; display: block; }
+    .svg-donut { width: 180px; height: 180px; flex: none; }
+    .axe { font-size: 10px; fill: var(--ice-muted); }
+    .valeur { font-size: 10px; fill: var(--ice-ink); font-family: Consolas, monospace; }
+    .donut-legende { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+    .legende { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+    .legende li { margin: 3px 0; }
+    .pastille { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
   `]
 })
 export class DashboardComponent implements OnInit {
@@ -66,6 +135,29 @@ export class DashboardComponent implements OnInit {
   alertes: string[] = [];
   statut = "";
 
+  // Graphique 1 : courbe mensuelle du compte 512
+  courbe: { x: number; y: number; solde: number; label: string }[] = [];
+  lignePath = "";
+  airePath = "";
+  yZero = 200;
+
+  // Graphique 2 : donut des charges
+  chargesPostes: { code: string; libelle: string; montant: number; pct: number; couleur: string }[] = [];
+  segmentsDonut: { couleur: string; dash: string; offset: number; code: string; libelle: string; montant: number; pct: number }[] = [];
+
+  // Graphique 3 : barres N vs N-1
+  anneeN = 0;
+  anneeN1 = 0;
+  barres: { label: string; xCentre: number; xN: number; xN1: number; yN: number; yN1: number; hN: number; hN1: number; vN: number; vN1: number }[] = [];
+  yZeroComp = 200;
+
+  private readonly PALETTE = ["#14648A", "#0F766E", "#C98A1B", "#9A3412", "#7C3AED", "#B91C1C", "#2E6B3C", "#0B5FFF", "#DB2777", "#6B7280"];
+  private readonly MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+  private readonly POSTES: Record<string, string> = {
+    "60": "Achats", "61": "Services extérieurs (1)", "62": "Services extérieurs (2)", "63": "Impôts et taxes",
+    "64": "Charges de personnel", "65": "Autres charges", "66": "Charges financières", "67": "Charges exceptionnelles", "68": "Dotations",
+  };
+
   constructor(private api: ApiService) {}
 
   ngOnInit(): void {
@@ -73,7 +165,7 @@ export class DashboardComponent implements OnInit {
     this.charger();
   }
 
-  /** (Re)charge toutes les cartes du tableau de bord. */
+  /** (Re)charge toutes les cartes et graphiques du tableau de bord. */
   charger(): void {
     this.statut = "";
     this.alertes = [];
@@ -87,6 +179,7 @@ export class DashboardComponent implements OnInit {
             const cr = r.compteDeResultat ?? r; // l'API enveloppe dans { compteDeResultat }
             this.ca = cr.totalProduits ?? 0;
             this.resultat = cr.resultat ?? 0;
+            this.calculerChargesPostes(cr.lignes ?? []);
           },
         });
         this.api.balance(id).subscribe({
@@ -104,6 +197,16 @@ export class DashboardComponent implements OnInit {
         this.api.flux("A_AFFECTER").subscribe({
           next: (r: any) => (this.fluxEnAttente = (r.flux ?? []).length),
         });
+        this.api.grandLivre(id, "512").subscribe({
+          next: (r: any) => this.calculerCourbeTresorerie((r.grandLivre ?? r ?? []) as any[]),
+          error: () => (this.courbe = []),
+        });
+        // comparaison N vs première année passée constatée dans les écritures (ex. 2022)
+        const anneesPassees = ((r.anneesEcritures ?? []) as number[]).filter((a) => a !== this.exercice.annee);
+        this.api.comparaison([], anneesPassees).subscribe({
+          next: (r: any) => this.calculerBarresComparaison(r.etats ?? []),
+          error: () => (this.barres = []),
+        });
         this.api.rappelsSCA().subscribe({
           next: (r: any) => {
             for (const rap of r.rappels ?? []) this.alertes.push(`SCA à renouveler (${rap.banque}, compte ${rap.compteIban}) : expire le ${rap.expireLe}`);
@@ -112,6 +215,101 @@ export class DashboardComponent implements OnInit {
         });
       },
       error: () => (this.statut = "Erreur de chargement"),
+    });
+  }
+
+  /** Graphique 1 : solde cumulé du 512 par mois de l'année de l'exercice (dernier solde du mois, reporté). */
+  private calculerCourbeTresorerie(lignes: any[]): void {
+    const annee = this.exercice?.annee;
+    if (!annee) return;
+    const parMois = new Map<number, number>();
+    for (const l of lignes) {
+      if (!String(l.date ?? "").endsWith(`/${annee}`)) continue; // cohérent avec la comptabilisation limitée à l'année de l'exercice
+      const m = Number(String(l.date).split("/")[1]);
+      parMois.set(m, Number(l.solde ?? 0)); // lignes triées chronologiquement : le dernier solde du mois l'emporte
+    }
+    const soldes: number[] = [];
+    let courant = 0;
+    const pts: { x: number; y: number; solde: number; label: string }[] = [];
+    for (let m = 1; m <= 12; m++) {
+      if (parMois.has(m)) courant = parMois.get(m)!;
+      soldes.push(courant);
+      pts.push({ x: 0, y: 0, solde: courant, label: this.MOIS[m - 1] });
+    }
+    const min = Math.min(0, ...soldes);
+    const max = Math.max(0, ...soldes);
+    const span = max - min || 1;
+    const y = (v: number) => 200 - ((v - min) / span) * 170; // zone 20..190
+    this.yZero = y(0);
+    pts.forEach((p, i) => {
+      p.x = 30 + i * (580 / 11);
+      p.y = y(p.solde);
+    });
+    this.courbe = pts;
+    this.lignePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    this.airePath = `${this.lignePath} L${pts[11].x.toFixed(1)},${this.yZero.toFixed(1)} L${pts[0].x.toFixed(1)},${this.yZero.toFixed(1)} Z`;
+  }
+
+  /** Graphique 2 : donut des charges par poste (2 premiers chiffres du compte). */
+  private calculerChargesPostes(lignesCR: any[]): void {
+    const parPoste = new Map<string, { montant: number; libelle: string }>();
+    let total = 0;
+    for (const l of lignesCR) {
+      const code = String(l.code ?? "");
+      if (code[0] !== "6") continue;
+      const g = code.slice(0, 2);
+      const cur = parPoste.get(g) ?? { montant: 0, libelle: this.POSTES[g] ?? l.libelle ?? g };
+      cur.montant += Number(l.montant ?? 0);
+      parPoste.set(g, cur);
+      total += Number(l.montant ?? 0);
+    }
+    const postes = [...parPoste.entries()]
+      .map(([code, v], i) => ({ code, libelle: v.libelle, montant: v.montant, pct: total ? (v.montant / total) * 100 : 0, couleur: this.PALETTE[i % this.PALETTE.length] }))
+      .filter((p) => p.montant > 0)
+      .sort((a, b) => b.montant - a.montant);
+    this.chargesPostes = postes;
+    const C = 2 * Math.PI * 50;
+    let offset = 0;
+    this.segmentsDonut = postes.map((p) => {
+      const dash = `${(p.pct / 100) * C} ${C}`;
+      const seg = { couleur: p.couleur, dash, offset: -offset, code: p.code, libelle: p.libelle, montant: p.montant, pct: p.pct };
+      offset += (p.pct / 100) * C;
+      return seg;
+    });
+  }
+
+  /** Graphique 3 : barres groupées CA / charges / résultat, exercice N vs N-1. */
+  private calculerBarresComparaison(etats: any[]): void {
+    if (!etats.length) { this.barres = []; return; }
+    const n = etats[0];
+    const n1 = etats[1] ?? null;
+    this.anneeN = n.annee;
+    this.anneeN1 = n1?.annee ?? 0;
+    const lignes = [
+      { label: "CA", vN: n.totalProduits ?? 0, vN1: n1?.totalProduits ?? 0 },
+      { label: "Charges", vN: n.totalCharges ?? 0, vN1: n1?.totalCharges ?? 0 },
+      { label: "Résultat", vN: n.resultat ?? 0, vN1: n1?.resultat ?? 0 },
+    ];
+    const maxAbs = Math.max(1, ...lignes.flatMap((l) => [Math.abs(l.vN), Math.abs(l.vN1)]));
+    const yZero = 200;
+    this.yZeroComp = yZero;
+    const echelle = 170 / maxAbs;
+    this.barres = lignes.map((l, i) => {
+      const xCentre = 90 + i * 200;
+      const hN = Math.abs(l.vN) * echelle;
+      const hN1 = Math.abs(l.vN1) * echelle;
+      return {
+        label: l.label,
+        xCentre,
+        xN: xCentre - 42,
+        xN1: xCentre + 6,
+        yN: l.vN >= 0 ? yZero - hN : yZero,
+        yN1: l.vN1 >= 0 ? yZero - hN1 : yZero,
+        hN,
+        hN1,
+        vN: l.vN,
+        vN1: l.vN1,
+      };
     });
   }
 }
