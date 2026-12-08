@@ -17,7 +17,7 @@ interface LigneForm {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <header class="topbar"><h1>{{ ecritureId ? 'Corriger l\'écriture ' + numero : 'Nouvelle écriture' }}</h1><nav><a routerLink="/ecritures">← Retour</a></nav></header>
+    <header class="topbar"><h1>{{ titre }}</h1><nav><a routerLink="/ecritures">← Retour</a></nav></header>
     <form (ngSubmit)="submit()">
       <div class="grid3">
         <div><label for="journal">Journal</label>
@@ -59,6 +59,12 @@ export class EcritureFormComponent implements OnInit {
   numero = "";
 
   constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {}
+
+  /** Titre de la page : en édition, le n° d'écriture arrive en asynchrone — ne pas afficher un titre vide. */
+  get titre(): string {
+    if (!this.ecritureId) return `Nouvelle écriture (journal ${this.journalCode})`;
+    return this.numero ? `Corriger l'écriture ${this.numero}` : "Corriger l'écriture…";
+  }
 
   ngOnInit(): void {
     this.api.exercices().subscribe((r: any) => (this.exerciceId = r.exercices[0]?.id ?? 0));
