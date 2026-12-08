@@ -13,8 +13,8 @@ const parseDate = (d: string) => {
 interface PosteCR { code: string; libelle: string; montant: number }
 
 /** Compte de résultat par nature (liasse 2052 simplifiée) depuis la balance validée. */
-export async function compteDeResultat(exerciceId: number): Promise<{ lignes: PosteCR[]; totalProduits: number; totalCharges: number; resultat: number }> {
-  const b = await balance(exerciceId);
+export async function compteDeResultat(exerciceId: number, annee?: number): Promise<{ lignes: PosteCR[]; totalProduits: number; totalCharges: number; resultat: number }> {
+  const b = await balance(exerciceId, annee);
   const groupes = new Map<string, PosteCR>();
   let totalProduits = 0;
   let totalCharges = 0;
@@ -41,8 +41,8 @@ export async function compteDeResultat(exerciceId: number): Promise<{ lignes: Po
 }
 
 /** Bilan simplifié : actif (classes 2,3,4D,5D) / passif (classe 1, 4C, résultat si non clôturé). */
-export async function bilan(exerciceId: number) {
-  const b = await balance(exerciceId);
+export async function bilan(exerciceId: number, annee?: number) {
+  const b = await balance(exerciceId, annee);
   const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
   let actif = 0;
   let passif = 0;
@@ -61,7 +61,7 @@ export async function bilan(exerciceId: number) {
   }
   // exercice non clôturé : le résultat de l'exercice figure au passif (compte 120)
   if (!ex.verrouille) {
-    const cr = await compteDeResultat(exerciceId);
+    const cr = await compteDeResultat(exerciceId, annee);
     if (cr.resultat !== 0) {
       passif += cr.resultat;
       postesPassif.push({ code: "120", libelle: "Résultat de l'exercice", montant: cr.resultat });
@@ -71,8 +71,8 @@ export async function bilan(exerciceId: number) {
 }
 
 /** Soldes intermédiaires de gestion (SIG, liasse 2052 simplifiée). */
-export async function sig(exerciceId: number) {
-  const b = await balance(exerciceId);
+export async function sig(exerciceId: number, annee?: number) {
+  const b = await balance(exerciceId, annee);
   const solde = (prefix: string) =>
     b.filter((c) => c.code.startsWith(prefix)).reduce((s, c) => s + (c.debit - c.credit), 0);
   const credit = (prefix: string) =>

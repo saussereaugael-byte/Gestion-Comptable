@@ -21,10 +21,12 @@ import { ApiService } from "../api.service";
 
     <section aria-labelledby="t-exo">
       <h2 id="t-exo">Exercice</h2>
-      <label for="exo">Exercice</label>
-      <select id="exo" [(ngModel)]="exerciceId" (change)="charger()">
+      <label for="exo">Exercice / année</label>
+      <select id="exo" [ngModel]="valeurSelect" (ngModelChange)="onSelectExercice($event)">
         <option *ngFor="let e of exercices" [value]="e.id">{{ e.annee }} {{ e.verrouille ? '(clôturé le ' + e.dateCloture + ')' : '(en cours)' }}</option>
+        <option *ngFor="let a of anneesSansExercice()" [value]="'annee:' + a">{{ a }} (écritures de {{ a }})</option>
       </select>
+      <p class="muted" *ngIf="anneeFiltre">États filtrés sur l'année {{ anneeFiltre }} (écritures datées de {{ anneeFiltre }}, exercice {{ exerciceId }})</p>
       <p class="muted">Exports :
         <a [href]="'api/v1/exports/fec?exerciceId=' + exerciceId">FEC</a> ·
         <a [href]="'api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=csv'">Compte de résultat (CSV)</a> ·
@@ -101,7 +103,9 @@ import { ApiService } from "../api.service";
 })
 export class EtatsComponent implements OnInit {
   exercices: any[] = [];
+  anneesEcritures: number[] = [];
   exerciceId = 0;
+  anneeFiltre: number | null = null; // année passée sélectionnée (écritures) — ex. 2022
   cr: any = null;
   sig: any[] = [];
   bl: any = null;
@@ -113,9 +117,31 @@ export class EtatsComponent implements OnInit {
 
   constructor(private api: ApiService) {}
 
+  /** Valeur du select : id d'exercice, ou "annee:<aaaa>" pour une année passée avec écritures. */
+  get valeurSelect(): any {
+    return this.anneeFiltre ? `annee:${this.anneeFiltre}` : this.exerciceId;
+  }
+
+  /** Années constatées dans les écritures mais sans exercice formel dédié (ex. 2022). */
+  anneesSansExercice(): number[] {
+    const anneesExos = new Set(this.exercices.map((e) => Number(e.annee)));
+    return this.anneesEcritures.filter((a) => !anneesExos.has(a));
+  }
+
+  onSelectExercice(v: any): void {
+    if (typeof v === "string" && v.startsWith("annee:")) {
+      this.anneeFiltre = Number(v.slice(6));
+    } else {
+      this.exerciceId = Number(v);
+      this.anneeFiltre = null;
+    }
+    this.charger();
+  }
+
   ngOnInit(): void {
     this.api.exercices().subscribe((r: any) => {
       this.exercices = r.exercices;
+      this.anneesEcritures = r.anneesEcritures ?? [];
       this.exerciceId = this.exercices[0]?.id ?? 0;
       this.comparaisonIds = this.exercices.slice(0, 3).map((e: any) => e.id);
       this.charger();
@@ -124,9 +150,10 @@ export class EtatsComponent implements OnInit {
 
   charger(): void {
     if (!this.exerciceId) return;
-    this.api.compteDeResultat(this.exerciceId).subscribe((r: any) => (this.cr = r.compteDeResultat));
-    this.api.sig(this.exerciceId).subscribe((r: any) => (this.sig = r.sig));
-    this.api.bilan(this.exerciceId).subscribe((r: any) => (this.bl = r.bilan));
+    const annee = this.anneeFiltre ?? undefined;
+    this.api.compteDeResultat(this.exerciceId, annee).subscribe((r: any) => (this.cr = r.compteDeResultat));
+    this.api.sig(this.exerciceId, annee).subscribe((r: any) => (this.sig = r.sig));
+    this.api.bilan(this.exerciceId, annee).subscribe((r: any) => (this.bl = r.bilan));
   }
 
   toggleComparaison(id: number): void {

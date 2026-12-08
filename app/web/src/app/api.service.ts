@@ -104,9 +104,9 @@ export class ApiService {
   odSuggestion(libelle: string, montant?: number) {
     return this.http.post(`${this.base}/od/suggestion`, { libelle, ...(montant ? { montant } : {}) }, { headers: this.headers() });
   }
-  compteDeResultat(exerciceId: number) { return this.http.get(`${this.base}/etats/compte-de-resultat?exerciceId=${exerciceId}`, { headers: this.headers() }); }
-  bilan(exerciceId: number) { return this.http.get(`${this.base}/etats/bilan?exerciceId=${exerciceId}`, { headers: this.headers() }); }
-  sig(exerciceId: number) { return this.http.get(`${this.base}/etats/sig?exerciceId=${exerciceId}`, { headers: this.headers() }); }
+  compteDeResultat(exerciceId: number, annee?: number) { return this.http.get(`${this.base}/etats/compte-de-resultat?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() }); }
+  bilan(exerciceId: number, annee?: number) { return this.http.get(`${this.base}/etats/bilan?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() }); }
+  sig(exerciceId: number, annee?: number) { return this.http.get(`${this.base}/etats/sig?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() }); }
   comparaison(exerciceIds: number[]) {
     return this.http.get(`${this.base}/etats/comparaison?exerciceIds=${exerciceIds.join(",")}`, { headers: this.headers() });
   }

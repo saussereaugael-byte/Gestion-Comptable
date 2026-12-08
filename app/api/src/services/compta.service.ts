@@ -205,9 +205,16 @@ export async function annulerEcriture(id: number, utilisateurId?: number) {
   return updated;
 }
 
-export async function balance(exerciceId: number) {
+export async function balance(exerciceId: number, annee?: number) {
   const lignes = await prisma.ligneEcriture.findMany({
-    where: { ecriture: { exerciceId, statut: "VALIDEE" } },
+    where: {
+      ecriture: {
+        exerciceId,
+        statut: "VALIDEE",
+        // filtre optionnel par année de la date d'écriture (JJ/MM/AAAA) — permet de consulter une année passée
+        ...(annee ? { date: { endsWith: `/${annee}` } } : {}),
+      },
+    },
     include: { compte: true },
   });
   const parCompte = new Map<string, { compte: any; debit: number; credit: number }>();

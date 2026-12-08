@@ -99,7 +99,18 @@ app.get("/api/v1/exercices", authMiddleware, async (req: AuthRequest, res) => {
     where: { societeId: req.user!.societeId },
     orderBy: { annee: "desc" },
   });
-  res.json({ exercices });
+  // Années réellement constatées dans les écritures (dates JJ/MM/AAAA) — permet de consulter
+  // une année passée (ex. 2022) même si aucun exercice formel n'y est dédié.
+  const dates = await prisma.ecriture.findMany({
+    where: { exercice: { societeId: req.user!.societeId } },
+    select: { date: true },
+    distinct: ["date"],
+  });
+  const anneesEcritures = [...new Set(dates.map((e) => (e.date ?? "").split("/")[2]).filter(Boolean))]
+    .map(Number)
+    .filter((a) => Number.isFinite(a))
+    .sort((a, b) => b - a);
+  res.json({ exercices, anneesEcritures });
 });
 
 async function exerciceDeLaSociete(exerciceId: number, societeId: number) {
@@ -511,7 +522,8 @@ app.get("/api/v1/etats/compte-de-resultat", authMiddleware, async (req: AuthRequ
   if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
     return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
   }
-  res.json({ compteDeResultat: await compteDeResultat(exerciceId) });
+  const annee = req.query.annee ? Number(req.query.annee) : undefined;
+  res.json({ compteDeResultat: await compteDeResultat(exerciceId, annee) });
 });
 
 app.get("/api/v1/etats/bilan", authMiddleware, async (req: AuthRequest, res) => {
@@ -519,7 +531,8 @@ app.get("/api/v1/etats/bilan", authMiddleware, async (req: AuthRequest, res) => 
   if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
     return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
   }
-  res.json({ bilan: await bilan(exerciceId) });
+  const annee = req.query.annee ? Number(req.query.annee) : undefined;
+  res.json({ bilan: await bilan(exerciceId, annee) });
 });
 
 app.get("/api/v1/etats/sig", authMiddleware, async (req: AuthRequest, res) => {
@@ -527,7 +540,8 @@ app.get("/api/v1/etats/sig", authMiddleware, async (req: AuthRequest, res) => {
   if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
     return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
   }
-  res.json({ sig: await sig(exerciceId) });
+  const annee = req.query.annee ? Number(req.query.annee) : undefined;
+  res.json({ sig: await sig(exerciceId, annee) });
 });
 
 // HIS-02 : comparaison d'exercices (N par défaut = exercice en cours, puis N-1, N-2…)
