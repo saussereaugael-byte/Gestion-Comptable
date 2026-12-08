@@ -110,7 +110,7 @@ export async function sig(exerciceId: number, annee?: number) {
  * HIS-02 : comparaison d'exercices. Par défaut : l'exercice en cours (N) puis les
  * exercices clôturés précédents (N-1, N-2…). Variations calculées entre N et chaque N-k.
  */
-export async function comparaison(societeId: number, exerciceIds: number[] | undefined) {
+export async function comparaison(societeId: number, exerciceIds: number[] | undefined, annees?: number[]) {
   let ids = exerciceIds;
   if (!ids || ids.length === 0) {
     const exs = await prisma.exercice.findMany({ where: { societeId }, orderBy: { annee: "desc" } });
@@ -135,6 +135,31 @@ export async function comparaison(societeId: number, exerciceIds: number[] | und
       lignesCR: cr.lignes,
     });
   }
+  // Années passées sans exercice formel (ex. 2022) : états filtrés par année de date d'écriture,
+  // calculés sur l'exercice en cours comme support (plan comptable).
+  if (annees?.length) {
+    const exCours = await prisma.exercice.findFirst({ where: { societeId }, orderBy: { annee: "desc" } });
+    const anneesExos = new Set(valides.map((e) => Number(e.annee)));
+    for (const a of annees.filter((x) => Number.isFinite(x) && !anneesExos.has(x))) {
+      if (!exCours) continue;
+      const cr = await compteDeResultat(exCours.id, a);
+      const s = await sig(exCours.id, a);
+      const bl = await bilan(exCours.id, a);
+      etats.push({
+        exerciceId: null,
+        annee: a,
+        cloture: false,
+        anneeEcritures: true, // repère front : année issue des écritures, pas d'un exercice formel
+        resultat: cr.resultat,
+        totalProduits: cr.totalProduits,
+        totalCharges: cr.totalCharges,
+        sig: s,
+        bilan: { actif: bl.actif.total, passif: bl.passif.total },
+        lignesCR: cr.lignes,
+      });
+    }
+  }
+  etats.sort((a, b) => b.annee - a.annee);
   // variations N vs N-k (N = premier de la liste triée par année desc)
   const n = etats[0];
   const variations = etats.slice(1).map((e) => ({

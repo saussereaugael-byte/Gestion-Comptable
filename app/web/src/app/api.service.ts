@@ -107,8 +107,10 @@ export class ApiService {
   compteDeResultat(exerciceId: number, annee?: number) { return this.http.get(`${this.base}/etats/compte-de-resultat?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() }); }
   bilan(exerciceId: number, annee?: number) { return this.http.get(`${this.base}/etats/bilan?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() }); }
   sig(exerciceId: number, annee?: number) { return this.http.get(`${this.base}/etats/sig?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() }); }
-  comparaison(exerciceIds: number[]) {
-    return this.http.get(`${this.base}/etats/comparaison?exerciceIds=${exerciceIds.join(",")}`, { headers: this.headers() });
+  comparaison(exerciceIds: number[], annees?: number[]) {
+    const q = new URLSearchParams({ exerciceIds: exerciceIds.join(",") });
+    if (annees?.length) q.set("annees", annees.join(","));
+    return this.http.get(`${this.base}/etats/comparaison?${q.toString()}`, { headers: this.headers() });
   }
   cloturerExercice(id: number, dateCloture: string) {
     return this.http.post(`${this.base}/exercices/${id}/cloturer`, { dateCloture }, { headers: this.headers() });

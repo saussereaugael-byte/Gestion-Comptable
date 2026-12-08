@@ -547,7 +547,8 @@ app.get("/api/v1/etats/sig", authMiddleware, async (req: AuthRequest, res) => {
 // HIS-02 : comparaison d'exercices (N par défaut = exercice en cours, puis N-1, N-2…)
 app.get("/api/v1/etats/comparaison", authMiddleware, async (req: AuthRequest, res) => {
   const ids = req.query.exerciceIds ? String(req.query.exerciceIds).split(",").map(Number) : undefined;
-  res.json(await comparaison(req.user!.societeId, ids));
+  const annees = req.query.annees ? String(req.query.annees).split(",").map(Number).filter((n: number) => Number.isFinite(n)) : undefined;
+  res.json(await comparaison(req.user!.societeId, ids, annees));
 });
 
 // HIS-05 : exports par exercice — FEC (déjà), compte de résultat en CSV (tableur) ou PDF

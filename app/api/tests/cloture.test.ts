@@ -193,6 +193,34 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
     expect(r.body.variations[0].resultat).toHaveProperty("valeur");
   });
 
+  it("HIS-02 : comparaison incluant une année passée sans exercice formel (paramètre annees, ex. 2022)", async () => {
+    // écriture datée de 2022 dans l'exercice suivant (ouvert) — support du filtre par année
+    const c = await request(app).post("/api/v1/ecritures").set(H()).send({
+      exerciceId: exerciceSuivantId,
+      journalCode: "OD",
+      date: "15/03/2022",
+      libelle: "Écriture datée de 2022",
+      lignes: [
+        { compteCode: "411", libelle: "client", debit: 100, credit: 0 },
+        { compteCode: "707", libelle: "vente 2022", debit: 0, credit: 100 },
+      ],
+    });
+    expect(c.status).toBe(201);
+    const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set(HV());
+    expect(v.status).toBe(200);
+    const r = await request(app)
+      .get(`/api/v1/etats/comparaison?exerciceIds=${exerciceSuivantId}&annees=2022,2021`)
+      .set(H());
+    expect(r.status).toBe(200);
+    const annee2022 = r.body.etats.find((e: any) => e.annee === 2022);
+    expect(annee2022).toBeTruthy();
+    expect(annee2022.anneeEcritures).toBe(true);
+    expect(annee2022.totalProduits).toBeCloseTo(100, 2); // CR filtré sur les écritures de 2022
+    // nettoyage
+    await prisma.ligneEcriture.deleteMany({ where: { ecritureId: c.body.ecriture.id } });
+    await prisma.ecriture.delete({ where: { id: c.body.ecriture.id } });
+  });
+
   it("HIS-04 : dérogation tracée au verrouillage (motif requis + audit)", async () => {
     const r1 = await request(app).post(`/api/v1/exercices/${exerciceId}/deverrouiller`).set(H()).send({ motif: "" });
     expect(r1.status).toBe(422);

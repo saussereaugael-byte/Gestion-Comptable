@@ -68,13 +68,17 @@ import { ApiService } from "../api.service";
           <input type="checkbox" [checked]="comparaisonIds.includes(e.id)" (change)="toggleComparaison(e.id)" />
           {{ e.annee }} {{ e.verrouille ? '(clôturé)' : '(en cours)' }}
         </label>
+        <label *ngFor="let a of anneesSansExercice()">
+          <input type="checkbox" [checked]="comparaisonAnnees.includes(a)" (change)="toggleComparaisonAnnee(a)" />
+          {{ a }} (écritures)
+        </label>
       </fieldset>
       <button class="btn-primary" (click)="comparer()">Comparer</button>
       <table *ngIf="comparaison">
         <caption class="sr-only">Comparaison d'exercices avec variations</caption>
         <tr><th scope="col">Exercice</th><th scope="col" class="num">Résultat (€)</th><th scope="col" class="num">Produits (€)</th><th scope="col" class="num">Charges (€)</th></tr>
         <tr *ngFor="let e of comparaison.etats">
-          <td>{{ e.annee }} {{ e.cloture ? '(clôturé)' : '' }}</td>
+          <td>{{ e.annee }} {{ e.cloture ? '(clôturé)' : '' }}{{ e.anneeEcritures ? '(écritures)' : '' }}</td>
           <td class="num">{{ e.resultat | number: '1.2-2' }}</td>
           <td class="num">{{ e.totalProduits | number: '1.2-2' }}</td>
           <td class="num">{{ e.totalCharges | number: '1.2-2' }}</td>
@@ -111,6 +115,7 @@ export class EtatsComponent implements OnInit {
   bl: any = null;
   comparaison: any = null;
   comparaisonIds: number[] = [];
+  comparaisonAnnees: number[] = [];
   dateCloture = "";
   motif = "";
   statut = "";
@@ -144,6 +149,7 @@ export class EtatsComponent implements OnInit {
       this.anneesEcritures = r.anneesEcritures ?? [];
       this.exerciceId = this.exercices[0]?.id ?? 0;
       this.comparaisonIds = this.exercices.slice(0, 3).map((e: any) => e.id);
+      this.comparaisonAnnees = this.anneesSansExercice().slice(0, 3);
       this.charger();
     });
   }
@@ -162,8 +168,14 @@ export class EtatsComponent implements OnInit {
       : (this.comparaisonIds = [...this.comparaisonIds, id]);
   }
 
+  toggleComparaisonAnnee(a: number): void {
+    this.comparaisonAnnees.includes(a)
+      ? (this.comparaisonAnnees = this.comparaisonAnnees.filter((x) => x !== a))
+      : (this.comparaisonAnnees = [...this.comparaisonAnnees, a]);
+  }
+
   comparer(): void {
-    this.api.comparaison(this.comparaisonIds).subscribe((r: any) => (this.comparaison = r));
+    this.api.comparaison(this.comparaisonIds, this.comparaisonAnnees).subscribe((r: any) => (this.comparaison = r));
   }
 
   cloturer(): void {
