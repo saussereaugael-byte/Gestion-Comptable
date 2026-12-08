@@ -24,9 +24,9 @@ interface LigneEdit {
         <button class="btn-primary" (click)="validerSelection()" [disabled]="selection.size === 0">
           Valider la sélection ({{ selection.size }})
         </button>
-        <button class="btn-ia" (click)="memeTiers()" [disabled]="!contexteId"
-          aria-label="IA — Même fournisseur, créancier ou client : sélectionner toutes les lignes du même tiers">
-          IA — Même fournisseur, créancier ou client
+        <button class="btn-small" (click)="memeTiers()" [disabled]="!contexteId"
+          aria-label="Sélectionner toutes les lignes du même fournisseur, créancier ou client (déterministe, sans IA)">
+          ☑ Même fournisseur / tiers
         </button>
         <button class="btn-ia" (click)="suggererDocument()" [disabled]="selection.size === 0"
           aria-label="Suggérer l'affectation à partir des justificatifs déposés (à la demande, non bloquant)">
@@ -132,11 +132,12 @@ interface LigneEdit {
     <div class="modale-fond" *ngIf="selecteur" role="dialog" aria-modal="true" aria-label="Choisir un compte comptable">
       <div class="modale">
         <h2>Choisir un compte</h2>
-        <input type="text" [(ngModel)]="selecteur.recherche" placeholder="Rechercher par n° ou libellé (ex. 7611, dividende, loyer…)"
-          aria-label="Rechercher un compte" class="recherche-compte" />
+        <input type="text" [(ngModel)]="selecteur.recherche" (ngModelChange)="onRecherche()" (keydown)="onToucheClavier($event)"
+          placeholder="Rechercher par n° ou libellé (ex. 7611, dividende, loyer…) — ↑/↓ pour naviguer, Entrée pour choisir"
+          aria-label="Rechercher un compte (flèches haut/bas pour naviguer, Entrée pour valider)" class="recherche-compte" />
         <ul class="resultats">
-          <li *ngFor="let c of comptesFiltres()">
-            <button type="button" (click)="choisirCompte(c)">{{ c.code }} — {{ c.libelle }}</button>
+          <li *ngFor="let c of comptesFiltres(); let i = index" [class.presel]="i === selecteur.presel">
+            <button type="button" (click)="choisirCompte(c)" (mouseenter)="selecteur.presel = i">{{ c.code }} — {{ c.libelle }}</button>
           </li>
           <li *ngIf="comptesFiltres().length === 0" class="muted">Aucun compte ne correspond.</li>
         </ul>
@@ -158,6 +159,7 @@ interface LigneEdit {
     .resultats { list-style: none; margin: 0 0 8px; padding: 0; overflow-y: auto; }
     .resultats li button { display: block; width: 100%; text-align: left; padding: 6px 8px; background: none; border: none; cursor: pointer; font-size: 14px; }
     .resultats li button:hover, .resultats li button:focus { background: var(--ice-hover, #eef2f5); }
+    .resultats li.presel button { background: var(--ice-hover, #dbe7f0); font-weight: 600; }
   `],
 })
 export class AffectationComponent implements OnInit {
@@ -172,8 +174,8 @@ export class AffectationComponent implements OnInit {
   filtreStatut = "A_AFFECTER";
   editionOuverte: Record<number, boolean> = {};
   editionManuelle: Record<number, LigneEdit[]> = {};
-  /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche } ou null si fermée. */
-  selecteur: { fluxId: number; index: number; recherche: string } | null = null;
+  /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche, presel } ou null si fermée. */
+  selecteur: { fluxId: number; index: number; recherche: string; presel: number } | null = null;
 
   constructor(private api: ApiService) {}
 
@@ -333,7 +335,35 @@ export class AffectationComponent implements OnInit {
   /** Ouvre la pop-up de recherche de compte pour la ligne i du flux f. */
   ouvrirSelecteur(f: any, i: number): void {
     const courant = this.editionManuelle[f.id]?.[i]?.compteCode ?? "";
-    this.selecteur = { fluxId: f.id, index: i, recherche: courant };
+    this.selecteur = { fluxId: f.id, index: i, recherche: courant, presel: 0 };
+  }
+
+  /** Recherche modifiée : reset de la présélection ; si un seul compte correspond, il est choisi directement. */
+  onRecherche(): void {
+    if (!this.selecteur) return;
+    this.selecteur.presel = 0;
+    const filtres = this.comptesFiltres();
+    if (filtres.length === 1) this.choisirCompte(filtres[0]);
+  }
+
+  /** Navigation clavier dans la pop-up : ↑/↓ déplacent la présélection, Entrée choisit, Échap ferme. */
+  onToucheClavier(e: KeyboardEvent): void {
+    if (!this.selecteur) return;
+    const filtres = this.comptesFiltres();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      this.selecteur.presel = Math.min(this.selecteur.presel + 1, filtres.length - 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      this.selecteur.presel = Math.max(this.selecteur.presel - 1, 0);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const c = filtres[this.selecteur.presel];
+      if (c) this.choisirCompte(c);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      this.selecteur = null;
+    }
   }
 
   /** Comptes filtrés par le texte de recherche (n° ou libellé), max 50. */
