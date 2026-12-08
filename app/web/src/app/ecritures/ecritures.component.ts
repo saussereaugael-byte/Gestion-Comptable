@@ -109,6 +109,12 @@ export class EcrituresComponent implements OnInit {
     this.statut = `${this.selection.size} écriture(s) du même tiers « ${aux} » sélectionnée(s).`;
   }
 
+  /** Met à jour le statut d'une écriture localement — sans recharger la liste (on reste sur la ligne). */
+  private majStatutLocal(id: number, statut: string): void {
+    const e = this.ecritures.find((x) => x.id === id);
+    if (e) e.statut = statut;
+  }
+
   /** Validation en masse des écritures sélectionnées (une erreur n'empêche pas les autres). */
   validerMasse(): void {
     const ids = [...this.selection];
@@ -117,8 +123,8 @@ export class EcrituresComponent implements OnInit {
       next: (r: any) => {
         const errs = (r.erreurs ?? []).map((x: any) => `${x.id}: ${x.message}`).join(" | ");
         this.statut = `${r.valides.length} validée(s)` + (errs ? ` — refus : ${errs}` : "");
+        for (const v of r.valides ?? []) this.majStatutLocal(v.id, "VALIDEE"); // pas de rechargement : on reste en place
         this.selection.clear();
-        this.ngOnInit();
       },
       error: (err) => (this.statut = "Validation refusée : " + (err?.error?.message ?? err?.message ?? err.status)),
     });
@@ -129,7 +135,7 @@ export class EcrituresComponent implements OnInit {
     this.api.validerEcriture(id).subscribe({
       next: (r: any) => {
         this.statut = `Écriture ${r?.ecriture?.numero ?? id} validée.`;
-        this.ngOnInit();
+        this.majStatutLocal(id, "VALIDEE"); // mise à jour locale : la ligne reste visible, pas de remontée en haut
       },
       error: (err) => {
         this.statut = "Validation refusée : " + (err?.error?.message ?? err?.message ?? err.status);
@@ -143,7 +149,7 @@ export class EcrituresComponent implements OnInit {
     this.api.devaliderEcriture(id).subscribe({
       next: (r: any) => {
         this.statut = `Écriture ${r?.ecriture?.numero ?? id} dévalidée (brouillard) — corrigez-la puis revalidez.`;
-        this.ngOnInit();
+        this.majStatutLocal(id, "BROUILLARD");
       },
       error: (err) => (this.statut = "Dévalidation refusée : " + (err?.error?.message ?? err?.message ?? err.status)),
     });
