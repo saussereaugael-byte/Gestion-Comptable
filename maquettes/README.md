@@ -25,7 +25,7 @@ Contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) pour les 4 pal
 
 | Écran | Module couvert |
 | --- | --- |
-| `01-tableau-de-bord.html` | Tableaux de bord (TRV-05) |
+| `01-tableau-de-bord.html` | Tableaux de bord (TRV-05) : cartes KPI + bouton **« ↻ Rafraîchir »** et **3 graphiques SVG natifs** — courbe mensuelle du solde cumulé 512, donut des charges par poste, barres CA/charges/résultat N vs N-1 (TRV-05, livré 12/2026) |
 | `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe, **rapprochement multi-lignes** : bouton unique « IA — Même fournisseur, créancier ou client », encart « Justificatif(s) » en dépôt multiple (un ou N PDF/images lus par l'IA), « Suggérer l'affectation », validation groupée (AFF-01…12, UC-RAP-01/02) — **UC-RAP-01 : ventilation propre à chaque échéance mensuelle** (12 mois = 12 ventilations 164/6611 distinctes, lues par l'IA dans le tableau d'amortissement) |
 | `03-saisie-od.html` | Opérations diverses + puce IA (OD-01…05) |
 | `04-etats-comptables.html` | Socle comptable, états, piste d'audit (SOC-01…07) |
@@ -49,6 +49,7 @@ Le design system `assets/iceberg.css` applique les critères du référentiel : 
 - **Puce IA** : l'assistant IA n'est jamais déclenché automatiquement ; il est appelé via la puce « IA » sur chaque écran de saisie pour pré-remplir. L'utilisateur peut corriger, modifier, créer chaque écriture et déposer une pièce jointe quand elle n'est pas présente.
 - **Synchronisation bancaire** : écran dédié permettant de sélectionner le compte à synchroniser, avec à défaut le chargement d'exports comptables annualisés en CSV et un encart de glisser-déposer de documents.
 - **Rapprochement multi-lignes** (UC-RAP-01/02) : sur l'écran d'affectation bancaire, puces IA « lignes du même crédit / même fournisseur », encart glisser-déposer du document de référence (tableau d'amortissement, échéancier), bouton « Suggérer l'affectation » et validation groupée en un seul acte.
+- **Contraste épinglé** : les boutons d'action de la page OD (maquette `03-saisie-od.html`) utilisent des couleurs fixées (fond `#14648A`, texte `#FFFFFF`) indépendants du thème saisonnier, pour garantir la lisibilité (livré 12/2026).
 
 ## Ouverture
 

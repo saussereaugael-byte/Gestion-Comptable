@@ -38,7 +38,10 @@
     <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
       <div><h1>Tableau de bord</h1><div class="subtitle">Exercice 2026 · Société — régime IS · TVA : réel normal</div></div>
-      <span class="user-chip">Dirigeant · droits : saisie + validation + clôture</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn btn-secondary" type="button">↻ Rafraîchir</button>
+        <span class="user-chip">Dirigeant · droits : saisie + validation + clôture</span>
+      </div>
     </div>
 
     <div class="grid cols-4">
@@ -71,16 +74,55 @@
     </div>
 
     <div class="card">
-      <h2>Trésorerie — 6 derniers mois</h2>
-      <table>
-        <tr><th scope="col">Mois</th><th class="num" scope="col">Encaissements</th><th class="num" scope="col">Décaissements</th><th class="num" scope="col">Solde 512</th></tr>
-        <tr><td>Juil. 2026</td><td class="num">18 200,00</td><td class="num">-14 900,00</td><td class="num">41 050,00</td></tr>
-        <tr><td>Août 2026</td><td class="num">16 800,00</td><td class="num">-15 400,00</td><td class="num">42 450,00</td></tr>
-        <tr><td>Sept. 2026</td><td class="num">21 300,00</td><td class="num">-17 100,00</td><td class="num">46 650,00</td></tr>
-        <tr><td>Oct. 2026</td><td class="num">19 500,00</td><td class="num">-18 200,00</td><td class="num">47 950,00</td></tr>
-        <tr><td>Nov. 2026</td><td class="num">17 900,00</td><td class="num">-19 300,00</td><td class="num">46 550,00</td></tr>
-        <tr><td>Déc. 2026 (en cours)</td><td class="num">15 870,00</td><td class="num">-14 100,00</td><td class="num">48 320,00</td></tr>
-      </table>
+      <h2>Trésorerie mensuelle (compte 512) — solde cumulé, exercice 2026</h2>
+      <svg viewBox="0 0 640 240" role="img" aria-label="Courbe du solde cumulé du compte 512 par mois" style="width:100%;height:auto">
+        <title>Trésorerie mensuelle</title>
+        <path d="M30,190 L83,182 L136,176 L189,168 L242,150 L295,142 L348,120 L401,110 L454,96 L507,80 L560,60 L610,52 L610,200 L30,200 Z" fill="#14648A" opacity="0.12"/>
+        <path d="M30,190 L83,182 L136,176 L189,168 L242,150 L295,142 L348,120 L401,110 L454,96 L507,80 L560,60 L610,52" fill="none" stroke="#14648A" stroke-width="2.5"/>
+        <line x1="30" y1="200" x2="610" y2="200" stroke="#D6E6EE"/>
+        <g font-size="10" fill="#4F6E85" text-anchor="middle">
+          <text x="30" y="228">janv.</text><text x="83" y="228">févr.</text><text x="136" y="228">mars</text><text x="189" y="228">avr.</text><text x="242" y="228">mai</text><text x="295" y="228">juin</text><text x="348" y="228">juil.</text><text x="401" y="228">août</text><text x="454" y="228">sept.</text><text x="507" y="228">oct.</text><text x="560" y="228">nov.</text><text x="610" y="228">déc.</text>
+        </g>
+        <g font-size="10" fill="#12314E" text-anchor="middle" font-family="Consolas, monospace">
+          <text x="348" y="112">41 050 €</text><text x="610" y="44">48 320 €</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>Répartition des charges par poste — 2026</h2>
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap">
+          <svg viewBox="0 0 140 140" role="img" aria-label="Donut de la répartition des charges par poste" style="width:170px;height:170px;flex:none">
+            <title>Répartition des charges par poste</title>
+            <circle cx="70" cy="70" r="50" fill="none" stroke="#D6E6EE" stroke-width="22"/>
+            <circle cx="70" cy="70" r="50" fill="none" stroke="#14648A" stroke-width="22" stroke-dasharray="141 314" transform="rotate(-90 70 70)"/>
+            <circle cx="70" cy="70" r="50" fill="none" stroke="#0F766E" stroke-width="22" stroke-dasharray="94 314" stroke-dashoffset="-141" transform="rotate(-90 70 70)"/>
+            <circle cx="70" cy="70" r="50" fill="none" stroke="#C98A1B" stroke-width="22" stroke-dasharray="47 314" stroke-dashoffset="-235" transform="rotate(-90 70 70)"/>
+            <circle cx="70" cy="70" r="50" fill="none" stroke="#9A3412" stroke-width="22" stroke-dasharray="32 314" stroke-dashoffset="-282" transform="rotate(-90 70 70)"/>
+          </svg>
+          <ul style="list-style:none;margin:0;padding:0;font-size:12.5px">
+            <li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#14648A;margin-right:6px"></span><strong>62</strong> Services extérieurs — 4 450 € (45 %)</li>
+            <li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#0F766E;margin-right:6px"></span><strong>61</strong> Services extérieurs (1) — 2 980 € (30 %)</li>
+            <li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#C98A1B;margin-right:6px"></span><strong>63</strong> Impôts et taxes — 1 490 € (15 %)</li>
+            <li><span style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#9A3412;margin-right:6px"></span><strong>68</strong> Dotations — 990 € (10 %)</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Comparaison 2026 vs 2022 — CA, charges, résultat</h2>
+        <svg viewBox="0 0 640 240" role="img" aria-label="Barres comparatives CA, charges et résultat 2026 vs 2022" style="width:100%;height:auto">
+          <title>Comparaison d'exercices</title>
+          <line x1="30" y1="200" x2="610" y2="200" stroke="#D6E6EE"/>
+          <text x="90" y="232" font-size="10" fill="#4F6E85" text-anchor="middle">CA</text>
+          <rect x="48" y="40" width="36" height="160" fill="#14648A"/><rect x="96" y="120" width="36" height="80" fill="#4F6E85"/>
+          <text x="270" y="232" font-size="10" fill="#4F6E85" text-anchor="middle">Charges</text>
+          <rect x="228" y="150" width="36" height="50" fill="#14648A"/><rect x="276" y="170" width="36" height="30" fill="#4F6E85"/>
+          <text x="450" y="232" font-size="10" fill="#4F6E85" text-anchor="middle">Résultat</text>
+          <rect x="408" y="70" width="36" height="130" fill="#14648A"/><rect x="456" y="140" width="36" height="60" fill="#4F6E85"/>
+          <text x="610" y="14" font-size="10" fill="#4F6E85" text-anchor="end">2026 : bleu — 2022 : gris</text>
+        </svg>
+      </div>
     </div>
   </main>
 </div>

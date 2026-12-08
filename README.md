@@ -22,14 +22,16 @@ Deux **types de société** sont pris en charge et pilotent les formulaires, ét
 - Plan comptable PCG modifiable, comptes auxiliaires clients/fournisseurs
 - Journaux banque, caisse, achats, ventes, OD ; états : balance, grand livre, journaux, brouillard
 - Piste d'audit : origine de chaque écriture tracée (saisie, règle automatique, flux bancaire, OD, EDI), horodatage, empreinte
-- Droits et rôles saisie / validation / clôture ; écriture validée non modifiable, correction uniquement par OD inverse
+- Droits et rôles saisie / validation / clôture (auto-validation autorisée et tracée) ; écran Écritures : compte affecté + sens D/C, filtres fournisseur/compte/année, sélection multiple + **validation en masse**, dévalidation unitaire, **correction d'une écriture** (brouillard modifiable, validée corrigée par OD inverse) ; filtres conservés à l'édition d'une écriture
 
 ### Affectation des écritures bancaires (P1)
 
-- Vue saisie expert : affectation compte par compte, auxiliaire tiers, ventilation TVA, pièce justificative rattachable sur la ligne
+- Vue saisie expert : affectation compte par compte, auxiliaire tiers, ventilation TVA, pièce justificative rattachable sur la ligne (jusqu'à **25 Mo** par fichier)
+- **Affectation manuelle libre** : éditeur de répartition ligne à ligne avec contrepartie 512 automatique, et **sélecteur de compte en pop-up** filtrable au clavier (texte, ↑/↓, Entrée)
+- **Validation groupée** : plusieurs flux d'un même fournisseur/client affectés en une fois ; **correction d'affectation** possible (OD inverse si validée, retour en brouillard sinon)
 - Règles d'affectation automatique (libellé, montant, tiers, fréquence) avec validation manuelle possible
-- Aide à la saisie par IA **à la demande uniquement** (bouton « IA », pré-remplissage non bloquant)
-- Brouillon, filtres, lettrage bancaire, saisie rapide (favoris, raccourcis clavier, contrepartie automatique 512)
+- Aide à la saisie par IA **à la demande uniquement** (bouton « IA », pré-remplissage non bloquant, **hors chemin critique**)
+- Brouillon, filtres (statut, fournisseur/client, **année**), lettrage bancaire, saisie rapide (favoris, raccourcis clavier, contrepartie automatique 512)
 
 ### Banque et pièces justificatives (P1)
 
@@ -41,12 +43,19 @@ Deux **types de société** sont pris en charge et pilotent les formulaires, ét
 ### Opérations diverses (P1)
 
 - OD libres multi-lignes avec contrôle d'équilibre, OD récurrentes générées périodiquement, OD de régularisation (CCA/PCA, FNP/FEC, TVA)
+- **PCA** : produits courants pré-remplis en **7611** ; encaissements de janvier de PCA N-1 : **D 512 / C 487** ; constatation à la clôture N-1 : **D 487 / C 7611**
 
 ### Historique des exercices (P1)
 
 - Exercices clôturés archivés et consultables à tout moment (bilan, compte de résultat, balance, grand livre)
-- Comparaison pluriannuelle N / N-1 / N-2… avec variations calculées (bilan, compte de résultat, SIG)
+- **Filtre par année** sur les états et les écrans Écritures / Affectation (années passées proposées même sans exercice formel) ; la comptabilisation d'un exercice est **limitée par défaut à son année** — les écritures d'années passées (ex. 2022) restent consultables via le filtre année ; **drill-down** clic sur un montant du CR → Écritures préfiltrées (compte + année)
+- Comparaison pluriannuelle N / N-1 / N-2… (exercices et années passées) avec variations calculées (bilan, compte de résultat, SIG)
 - Clôture guidée : report à nouveau, verrouillage d'exercice, exports FEC / PDF / tableur par exercice
+
+### Tableau de bord (P1)
+
+- Cartes trésorerie (512), CA, créances 411, dettes 401/421, flux en attente, alertes SCA, bouton **« ↻ Rafraîchir »**
+- **3 graphiques SVG natifs** (sans dépendance) : courbe mensuelle du solde cumulé du 512, donut de la répartition des charges par poste, barres groupées CA / charges / résultat **N vs N-1**
 
 ### Conformité fiscale (P2)
 

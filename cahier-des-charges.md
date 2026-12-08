@@ -47,9 +47,12 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Règles d'affectation automatique : par libellé, montant, tiers, fréquence, avec validation manuelle possible
 - Aide à la saisie : analyse sémantique (IA) du libellé, historique des affectations similaires — **déclenchée uniquement par une puce « IA » à la demande, jamais automatiquement** (pré-remplissage non bloquant)
 - Latitude utilisateur : sur chaque écriture, corriger, modifier ou créer l'affectation (compte, auxiliaire, ventilation TVA) et déposer une pièce jointe quand celle-ci n'est pas déjà présente
-- Zone brouillon / en attente avant validation, filtres, lettrage banque
+- **Affectation manuelle libre** : éditeur de répartition ligne à ligne (compte, libellé, débit/crédit) avec contrepartie banque (512) automatique ; **sélecteur de compte en pop-up** filtrable au clavier (saisie texte, ↑/↓ pour naviguer, Entrée pour choisir l'occurrence unique ou présélectionnée)
+- **Validation groupée** : sélection de plusieurs flux d'un même fournisseur/client et affectation comptable en une seule fois
+- **Correction d'affectation après validation** : l'écriture validée est corrigée par OD inverse (annulation tracée) ; une écriture encore en brouillard repasse modifiable sans OD
+- Zone brouillard / en attente avant validation, filtres (statut, fournisseur/client, année), lettrage banque
 - Saisie rapide : favoris de comptes, comptes fréquents, raccourcis clavier, contrepartie automatique (512)
-- Rattachement d'une pièce justificative directement sur la ligne bancaire
+- Rattachement d'une pièce justificative directement sur la ligne bancaire (**jusqu'à 25 Mo par fichier**)
 
 ### 2.3 Opérations diverses (OD)
 
@@ -58,6 +61,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Saisie d'OD libre : journal OD, multi-lignes, équilibrage débit/crédit contrôlé
 - OD récurrentes : modèles (abonnements, salaires, amortissements), génération périodique
 - OD de régularisation : charges et produits constatés d'avance, FNP/FEC, régularisation TVA
+- **Produits constatés d'avance (PCA)** : produits courants pré-remplis au compte **7611** ; encaissements de janvier correspondant à des PCA de l'exercice passé : **D 512 / C 487** ; constatation à la clôture N-1 : **D 487 / C 7611**
 - Écriture validée non modifiable ; annulation uniquement par OD inverse (traçabilité)
 - Affectation analytique éventuelle par ligne
 
@@ -66,7 +70,9 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 **Priorité 1**
 
 - Archivage des exercices clôturés : bilan, compte de résultat, balance, grand livre consultables à tout moment
-- Comparaison pluriannuelle : page de comparaison dédiée affichant par défaut l'année en cours (N) et permettant de comparer avec un ou N exercices passés sélectionnés (N-1, N-2…), postes du bilan, du compte de résultat et SIG, avec variations calculées
+- **Filtre par année** sur les états et les écrans Écritures / Affectation : les années passées constatées dans les écritures (ex. 2022) sont proposées même sans exercice formel dédié ; la comptabilisation d'un exercice (balance, compte de résultat, bilan, SIG) est **limitée par défaut à l'année de l'exercice** — une écriture datée d'une année passée n'est pas comptabilisée dans l'exercice en cours, elle reste consultable via le filtre année
+- **Drill-down** : clic sur un montant du compte de résultat → écran Écritures préfiltré (compte + année)
+- Comparaison pluriannuelle : page de comparaison dédiée affichant par défaut l'année en cours (N) et permettant de comparer avec un ou N exercices passés sélectionnés (N-1, N-2…, y compris les années passées sans exercice formel), postes du bilan, du compte de résultat et SIG, avec variations calculées
 - Report à nouveau et à-nouveaux automatiques à la clôture
 - Verrouillage d'exercice avec dérogation tracée
 - Export par exercice : FEC, PDF, tableur
@@ -153,7 +159,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Espace expert-comptable : collaboration, partage des pièces, validation à distance
 - Multi-sociétés, multi-exercices
 - Notes de frais
-- Tableaux de bord : trésorerie, créances en retard, dettes, CA
+- Tableaux de bord : trésorerie, créances en retard, dettes, CA, **bouton de rafraîchissement** et **graphiques intégrés** (courbe mensuelle de la trésorerie compte 512, répartition des charges par poste, comparaison N / N-1 en barres)
 
 ---
 
@@ -202,3 +208,14 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 6. En tant qu'utilisateur expert, je veux générer et transmettre la liasse fiscale annuelle par EDI depuis l'exercice clôturé, avec accusé de réception archivé.
 7. En tant qu'utilisateur expert, je veux connecter le compte bancaire professionnel de la société et récupérer automatiquement les justificatifs déposés sur l'espace bancaire.
 8. En tant qu'utilisateur expert, je veux que l'IA, à la lecture du tableau d'amortissement d'un prêt (PDF ou photo), récupère la ventilation de chaque échéance mensuelle (12 mois = une année, une ventilation distincte par mois : la part d'intérêts diminue, celle du remboursement du principal augmente) et propose pour chaque ligne bancaire sélectionnée sa propre ventilation, modifiable mois par mois avant validation groupée.
+
+---
+
+## 7. Avancement livré (MVP, décembre 2026)
+
+- **Affectation bancaire** : saisie manuelle libre (répartition ligne à ligne, contrepartie 512 automatique), pop-up de choix de compte filtrable au clavier (texte, ↑/↓, Entrée), sélection multi-flux d'un même tiers + validation groupée, filtres statut / fournisseur / année, colonnes débit-crédit avec n° et libellé des comptes, correction d'affectation (OD inverse si validée, retour en brouillard sinon), dépôt de pièces jusqu'à **25 Mo**, IA **hors chemin critique** (puce à la demande, repli mock).
+- **Écritures** : colonne compte affecté + sens (D/C), filtre fournisseur/client, filtre compte, filtre année, sélection multiple + validation en masse, dévalidation unitaire, édition d'une écriture en brouillard avec **conservation des filtres** au retour.
+- **OD** : OD libres, modèles récurrents, régularisations guidées (dont PCA : 7611 produits courants, D 512 / C 487 en janvier, D 487 / C 7611 à la clôture), puce IA à la demande.
+- **États** : balance, grand livre, compte de résultat, bilan, SIG, comparaison N / N-k (exercices et années passées) — **comptabilisation limitée par défaut à l'année de l'exercice**, filtre année partout, drill-down CR → Écritures (compte + année).
+- **Tableau de bord** : cartes trésorerie / CA / créances / dettes + 3 graphiques SVG natifs (courbe mensuelle 512, donut des charges par poste, barres N vs N-1), bouton « Rafraîchir ».
+- **Socle** : auto-validation autorisée (créateur = validateur, tracée), piste d'audit, rôles, clôture guidée avec report à nouveau et déverrouillage tracé, exports FEC/CSV/PDF, 218 tests API au vert.

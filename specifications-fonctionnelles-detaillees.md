@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
-| **Version du document** | 1.1 |
+| **Version du document** | 1.2 (12/2026 : éléments MVP livrés — affectation manuelle + pop-up compte clavier, correction d'affectation, validation en masse, filtres année / drill-down, PCA 7611/487, graphiques du tableau de bord, pièces 25 Mo) |
 | **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
 | **Thème de design** | **Iceberg** (voir §3) |
 
@@ -150,6 +150,8 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | SOC-05 | Écriture validée **non modifiable** ; seule correction possible : OD inverse (traçabilité complète). |
 | SOC-06 | Droits et rôles : **saisie** / **validation** / **clôture** ; un utilisateur « saisie » ne peut ni valider ni annuler (403). **Assoupli (décision produit 12/2026)** : l'auto-validation est autorisée — un utilisateur ayant le droit de validation peut valider sa propre écriture (tracé dans la piste d'audit). |
 | SOC-07 | Affectation analytique éventuelle par ligne d'écriture. |
+| SOC-08 | **Correction d'une écriture (livré 12/2026)** : écriture en **brouillard** modifiable directement (édition des lignes) ; écriture **validée** dévalidable pour repasser en brouillard, et annulable uniquement par **OD inverse** (traçabilité) ; **validation en masse** d'une sélection d'écritures (même fournisseur/client) en un seul acte. |
+| SOC-09 | **Écran Écritures (livré 12/2026)** : colonne « compte affecté (hors banque) » avec **sens D/C** et montant, filtre par fournisseur/client (auxiliaire ou libellé), filtre par compte (préfixe), filtre par **année**, sélection multiple + validation en masse, mise à jour du statut **sans rechargement**, et **conservation des filtres** à l'ouverture/retour du formulaire d'édition (query params). |
 
 ### 6.2 Affectation des écritures bancaires et aide à la saisie (Priorité 1)
 
@@ -166,7 +168,12 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | AFF-09 | **Sélection multi-lignes par critère** via le bouton unique **« IA — Même fournisseur, créancier ou client »** : sélectionner en une fois toutes les écritures bancaires propres à un même client, créancier ou fournisseur (y compris un même crédit/prêt sur une année) ; à défaut, sélectionner une seule ligne puis utiliser le bouton **IA** pour afficher automatiquement toutes les lignes du même tiers. |
 | AFF-10 | **Bouton « Suggérer l'affectation »** sur une sélection multi-lignes : l'IA analyse le document joint (tableau d'amortissement, échéancier, relevé annuel) et propose la ventilation par ligne (ex. remboursement du principal vs intérêts). L'utilisateur confirme ou modifie manuellement ; la validation applique l'affectation à **toutes les lignes sélectionnées en un seul acte**. |
 | AFF-12 | **Ventilation propre à chaque échéance** : lors de la lecture d'un tableau d'amortissement (PDF ou image) par l'IA, chaque échéance mensuelle a sa propre ventilation (ex. compte 164 Emprunts pour le principal / 6611 pour les intérêts) — la part d'intérêts diminue progressivement tandis que la part de principal augmente. L'IA récupère **la ventilation de chaque mois** (12 mois pour une année) et propose, **pour chacune des lignes bancaires sélectionnées, sa ventilation distincte** (une ligne = un mois = une paire principal/intérêts propre). L'utilisateur peut modifier toute ventilation mois par mois avant validation ; aucune ventilation n'est appliquée en bloc uniforme. |
-| AFF-11 | **Dépôt d'un ou plusieurs justificatifs** via l'encart « Justificatif(s) » (glisser-déposer multiple de PDF ou d'images) : tableau d'amortissement d'un prêt, échéancier de primes d'assurance, relevé annuel de mensualisation. La suggestion IA lit **un ou N documents déposés** pour proposer les affectations aux écritures idoines ; les pièces sont conservées avec les écritures (10 ans). |
+| AFF-11 | **Dépôt d'un ou plusieurs justificatifs** via l'encart « Justificatif(s) » (glisser-déposer multiple de PDF ou d'images) : tableau d'amortissement d'un prêt, échéancier de primes d'assurance, relevé annuel de mensualisation. La suggestion IA lit **un ou N documents déposés** pour proposer les affectations aux écritures idoines ; les pièces sont conservées avec les écritures (10 ans). **Taille maximale par fichier : 25 Mo** (au-delà : 413 `TROP_GROS`). |
+| AFF-13 | **Affectation manuelle libre (livré 12/2026)** : éditeur de répartition ligne à ligne (compte, libellé, débit/crédit) ; la contrepartie banque **512 est ajoutée automatiquement** pour équilibrer ; sens indicatif (flux entrant = crédit produit/client, banque au débit ; flux sortant = débit charge, banque au crédit). |
+| AFF-14 | **Sélecteur de compte en pop-up (livré 12/2026)** : recherche texte filtrable (n° ou libellé), navigation clavier **↑/↓**, **Entrée** pour choisir — si une seule occurrence, elle est sélectionnée directement. |
+| AFF-15 | **Validation groupée (livré 12/2026)** : sélection de plusieurs flux rattachés au **même fournisseur/client** et affectation comptable appliquée à toute la sélection en un seul acte (`POST /flux/valider-selection`). |
+| AFF-16 | **Correction d'affectation (livré 12/2026)** : bouton « Corriger » — écriture en brouillard : retour modifiable sans OD ; écriture validée : **OD inverse + annulation tracée** (`POST /flux/{id}/corriger`). |
+| AFF-17 | **Filtres écran Affectation (livré 12/2026)** : statut, fournisseur/client (texte), **année** ; colonnes **Débit / Crédit** avec n° et libellé des comptes affectés. L'**IA reste hors du chemin critique** : aucun appel IA à la validation, puce « IA » à la demande avec repli mock (`ia: false`). |
 
 #### Cas d'usage de rapprochement multi-lignes
 
@@ -192,6 +199,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | OD-03 | OD de régularisation guidées : charges/produits constatés d'avance (486/487), factures non parvenues / à établir (4181/4187, 4481/4487), régularisation TVA (4458). |
 | OD-04 | Annulation d'une écriture validée uniquement par OD inverse. |
 | OD-05 | **Puce IA à la demande** sur le formulaire OD (pré-remplissage non bloquant) ; chaque ligne reste modifiable avant validation et une pièce justificative peut être déposée sur l'écriture. |
+| OD-06 | **Produits constatés d'avance (livré 12/2026)** : produits courants pré-remplis au compte **7611** ; encaissements de **janvier** correspondant aux PCA de l'exercice passé : **D 512 / C 487** ; constatation de PCA à la clôture N-1 (OD) : **D 487 / C 7611**. |
 
 ### 6.4 Historique et clôture des exercices (Priorité 1)
 
@@ -203,6 +211,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | HIS-04 | Verrouillage d'exercice avec dérogation tracée (qui, quand, pourquoi). |
 | HIS-05 | Export par exercice : FEC conforme, PDF, tableur. |
 | HIS-06 | Assistant de clôture guidé : rapprochement bancaire final, inventaire, écritures d'inventaire, constatation de l'impôt sur les sociétés (ex. D 695 / C 444), états financiers, affectation du résultat. |
+| HIS-07 | **Filtre par année et comptabilisation annuelle (livré 12/2026)** : `GET /exercices` renvoie aussi les **années constatées dans les écritures** (`anneesEcritures`) ; filtres `?annee=` sur Écritures, Affectation, balance, CR, bilan, SIG et comparaison (`?annees=`). La balance/le CR d'un exercice sont **limités par défaut à l'année de l'exercice** : une écriture datée d'une année passée (ex. 2022, pièce BQ-00016) n'est **pas** comptabilisée dans l'exercice en cours — elle est consultable via `?annee=2022`. **Drill-down** : clic sur un montant du CR → écran Écritures préfiltré (compte + année). |
 
 ### 6.5 Connexion bancaire et récupération des justificatifs (Priorité 1)
 
@@ -285,7 +294,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | TRV-02 | Espace expert-comptable : collaboration, partage de pièces, validation à distance. |
 | TRV-03 | Multi-sociétés, multi-exercices. |
 | TRV-04 | Notes de frais. |
-| TRV-05 | Tableaux de bord : trésorerie, créances en retard, dettes, chiffre d'affaires. |
+| TRV-05 | Tableaux de bord : trésorerie, créances en retard, dettes, chiffre d'affaires, **bouton « Rafraîchir »**, et **3 graphiques SVG natifs** (livré 12/2026) : courbe mensuelle du solde cumulé du compte 512, donut de la répartition des charges par poste (2 chiffres), barres groupées CA / charges / résultat **N vs N-1** (année passée incluse). |
 
 ### 6.11 Accessibilité numérique (RGAA v4.1.2, niveau AA)
 
