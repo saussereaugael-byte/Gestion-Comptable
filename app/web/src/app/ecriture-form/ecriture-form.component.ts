@@ -1,7 +1,7 @@
 import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { Router, RouterLink } from "@angular/router";
+import { Router, RouterLink, ActivatedRoute } from "@angular/router";
 import { ApiService } from "../api.service";
 
 interface LigneForm {
@@ -17,7 +17,7 @@ interface LigneForm {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <header class="topbar"><h1>Nouvelle écriture</h1><nav><a routerLink="/ecritures">← Retour</a></nav></header>
+    <header class="topbar"><h1>{{ ecritureId ? 'Corriger l\'écriture ' + numero : 'Nouvelle écriture' }}</h1><nav><a routerLink="/ecritures">← Retour</a></nav></header>
     <form (ngSubmit)="submit()">
       <div class="grid3">
         <div><label for="journal">Journal</label>
@@ -55,14 +55,38 @@ export class EcritureFormComponent implements OnInit {
   libelle = "";
   lignes: LigneForm[] = [];
   error = "";
+  ecritureId = 0;
+  numero = "";
 
-  constructor(private api: ApiService, private router: Router) {}
+  constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {}
 
   ngOnInit(): void {
     this.api.exercices().subscribe((r: any) => (this.exerciceId = r.exercices[0]?.id ?? 0));
     this.api.journaux().subscribe((r: any) => (this.journaux = r.journaux));
-    this.ajouterLigne();
-    this.ajouterLigne();
+    const id = Number(this.route.snapshot.paramMap.get("id") ?? 0);
+    if (id) {
+      this.ecritureId = id;
+      this.api.getEcriture(id).subscribe({
+        next: (r: any) => {
+          const e = r.ecriture;
+          this.numero = e.numero;
+          this.journalCode = e.journal.code;
+          this.date = e.date;
+          this.libelle = e.libelle;
+          this.lignes = e.lignes.map((l: any) => ({
+            compteCode: l.compte.code,
+            auxiliaire: l.auxiliaire ?? "",
+            libelle: l.libelle,
+            debit: Number(l.debit),
+            credit: Number(l.credit),
+          }));
+        },
+        error: (e) => (this.error = "Écriture introuvable : " + (e.error?.message ?? e.status)),
+      });
+    } else {
+      this.ajouterLigne();
+      this.ajouterLigne();
+    }
   }
 
   ajouterLigne(): void {
@@ -88,7 +112,8 @@ export class EcritureFormComponent implements OnInit {
         credit: Number(l.credit) || 0,
       })),
     };
-    this.api.creerEcriture(body).subscribe({
+    const appel = this.ecritureId ? this.api.modifierEcriture(this.ecritureId, body) : this.api.creerEcriture(body);
+    appel.subscribe({
       next: () => this.router.navigate(["/ecritures"]),
       error: (e) => (this.error = e.error?.message ?? "Erreur"),
     });

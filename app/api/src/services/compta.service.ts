@@ -48,21 +48,42 @@ export async function numeroEcriture(exerciceId: number, journalCode: string): P
   return `${journalCode}-${String(max + 1).padStart(5, "0")}`;
 }
 
+/** Valide les lignes (équilibre + sens) et résout les comptes du plan de l'exercice. */
+async function validerEtResoudreLignes(exerciceId: number, lignes: LigneInput[]) {
+  const totalDebit = lignes.reduce((s, l) => s + l.debit, 0);
+  const totalCredit = lignes.reduce((s, l) => s + l.credit, 0);
+  if (Math.abs(totalDebit - totalCredit) > 0.005) {
+    throw new Error(`Écriture déséquilibrée : débit ${totalDebit} ≠ crédit ${totalCredit}`);
+  }
+  for (const l of lignes) {
+    if (l.debit < 0 || l.credit < 0 || (l.debit > 0 && l.credit > 0)) {
+      throw new Error("Ligne invalide : un seul sens (débit ou crédit) positif");
+    }
+  }
+  return Promise.all(
+    lignes.map(async (l) => {
+      const compte = await prisma.compte.findUnique({
+        where: { exerciceId_code: { exerciceId, code: l.compteCode } },
+      });
+      if (!compte) throw new Error(`Compte ${l.compteCode} inconnu dans le plan de l'exercice`);
+      return {
+        compteId: compte.id,
+        auxiliaire: l.auxiliaire ?? null,
+        libelle: l.libelle,
+        debit: l.debit,
+        credit: l.credit,
+        analytique: l.analytique ?? null,
+      };
+    })
+  );
+}
+
 export async function creerEcriture(exerciceId: number, input: EcritureInput, utilisateurId?: number) {
   const exercice = await prisma.exercice.findUnique({ where: { id: exerciceId } });
   if (!exercice) throw new Error("Exercice introuvable");
   if (exercice.verrouille) throw new Error("Exercice verrouillé");
 
-  const totalDebit = input.lignes.reduce((s, l) => s + l.debit, 0);
-  const totalCredit = input.lignes.reduce((s, l) => s + l.credit, 0);
-  if (Math.abs(totalDebit - totalCredit) > 0.005) {
-    throw new Error(`Écriture déséquilibrée : débit ${totalDebit} ≠ crédit ${totalCredit}`);
-  }
-  for (const l of input.lignes) {
-    if (l.debit < 0 || l.credit < 0 || (l.debit > 0 && l.credit > 0)) {
-      throw new Error("Ligne invalide : un seul sens (débit ou crédit) positif");
-    }
-  }
+  const lignesData = await validerEtResoudreLignes(exerciceId, input.lignes);
 
   const journal = await prisma.journal.findFirst({ where: { code: input.journalCode } });
   if (!journal) throw new Error("Journal introuvable");
@@ -78,29 +99,57 @@ export async function creerEcriture(exerciceId: number, input: EcritureInput, ut
       origine: input.origine ?? "MANUELLE",
       statut: "BROUILLARD",
       createdBy: utilisateurId ?? null,
-      lignes: {
-        create: await Promise.all(
-          input.lignes.map(async (l) => {
-            const compte = await prisma.compte.findUnique({
-              where: { exerciceId_code: { exerciceId, code: l.compteCode } },
-            });
-            if (!compte) throw new Error(`Compte ${l.compteCode} inconnu dans le plan de l'exercice`);
-            return {
-              compteId: compte.id,
-              auxiliaire: l.auxiliaire ?? null,
-              libelle: l.libelle,
-              debit: l.debit,
-              credit: l.credit,
-              analytique: l.analytique ?? null,
-            };
-          })
-        ),
-      },
+      lignes: { create: lignesData },
     },
     include: { lignes: { include: { compte: true } }, journal: true },
   });
   await audit(utilisateurId, "CREATION_ECRITURE", `ecriture:${ecriture.id}`);
   return ecriture;
+}
+
+/**
+ * Corrige une écriture EN BROUILLARD (date, libellé, lignes) — exercice non verrouillé.
+ * Une écriture VALIDEE n'est jamais modifiée : on la dévalide d'abord (dévaliderEcriture),
+ * ou on passe par une OD inverse (annulerEcriture). La modification est tracée dans l'audit.
+ */
+export async function modifierEcriture(id: number, input: EcritureInput, utilisateurId?: number) {
+  const e = await prisma.ecriture.findUnique({ where: { id }, include: { exercice: true } });
+  if (!e) throw new Error("Écriture introuvable");
+  if (e.statut !== "BROUILLARD") throw new Error("Seul un brouillard est modifiable (dévalidez d'abord ou annulez par OD inverse)");
+  if (e.exercice.verrouille) throw new Error("Exercice verrouillé");
+
+  const lignesData = await validerEtResoudreLignes(e.exerciceId, input.lignes);
+
+  await prisma.ligneEcriture.deleteMany({ where: { ecritureId: id } });
+  const maj = await prisma.ecriture.update({
+    where: { id },
+    data: {
+      date: input.date,
+      libelle: input.libelle,
+      lignes: { create: lignesData },
+    },
+    include: { lignes: { include: { compte: true } }, journal: true },
+  });
+  await audit(utilisateurId, "MODIFICATION_ECRITURE", `ecriture:${id}`);
+  return maj;
+}
+
+/**
+ * Dévalide une écriture VALIDEE (retour en BROUILLARD) pour correction — exercice non verrouillé.
+ * L'empreinte de validation reste tracée dans la piste d'audit (DEVALIDATION_ECRITURE).
+ */
+export async function devaliderEcriture(id: number, utilisateurId?: number) {
+  const e = await prisma.ecriture.findUnique({ where: { id }, include: { exercice: true } });
+  if (!e) throw new Error("Écriture introuvable");
+  if (e.statut !== "VALIDEE") throw new Error("Seule une écriture validée peut être dévalidée");
+  if (e.exercice.verrouille) throw new Error("Exercice verrouillé");
+  const maj = await prisma.ecriture.update({
+    where: { id },
+    data: { statut: "BROUILLARD", empreinte: null },
+    include: { lignes: { include: { compte: true } }, journal: true },
+  });
+  await audit(utilisateurId, "DEVALIDATION_ECRITURE", `ecriture:${id}`);
+  return maj;
 }
 
 export async function validerEcriture(id: number, utilisateurId?: number) {

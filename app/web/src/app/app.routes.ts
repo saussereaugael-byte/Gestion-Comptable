@@ -31,6 +31,7 @@ export const routes: Routes = [
   { path: "accessibilite", component: AccessibiliteComponent },
   { path: "ecritures", component: EcrituresComponent, canActivate: [authGuard] },
   { path: "ecritures/nouvelle", component: EcritureFormComponent, canActivate: [authGuard] },
+  { path: "ecritures/:id/editer", component: EcritureFormComponent, canActivate: [authGuard] },
   { path: "balance", component: BalanceComponent, canActivate: [authGuard] },
   { path: "", redirectTo: "/tableau-de-bord", pathMatch: "full" },
   { path: "**", redirectTo: "/tableau-de-bord" },

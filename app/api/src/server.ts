@@ -4,12 +4,12 @@ import helmet from "helmet";
 import argon2 from "argon2";
 import { PrismaClient } from "@prisma/client";
 import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
-import { creerEcriture, validerEcriture, annulerEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
+import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
 import {
   suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion,
-  normaliserTiers, fluxMemeTiers, suggestionDepuisDocuments,
+  normaliserTiers, fluxMemeTiers, suggestionDepuisDocuments, corrigerAffectation,
 } from "./services/affectation.service";
 import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
@@ -163,6 +163,45 @@ app.post("/api/v1/ecritures/:id/valider", authMiddleware, requireRole("VALIDATIO
   }
 });
 
+app.get("/api/v1/ecritures/:id", authMiddleware, async (req: AuthRequest, res) => {
+  const e = await prisma.ecriture.findUnique({
+    where: { id: Number(req.params.id) },
+    include: { exercice: true, lignes: { include: { compte: true } }, journal: true },
+  });
+  if (!e || e.exercice.societeId !== req.user!.societeId) {
+    return res.status(404).json({ code: "NOT_FOUND", message: "Écriture introuvable" });
+  }
+  res.json({ ecriture: e });
+});
+
+// Corrige une écriture EN BROUILLARD (lignes, date, libellé) — une écriture validée passe par dévalidation ou OD inverse
+app.put("/api/v1/ecritures/:id", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const e0 = await prisma.ecriture.findUnique({ where: { id: Number(req.params.id) }, include: { exercice: true } });
+    if (!e0 || e0.exercice.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Écriture d'une autre société" });
+    }
+    const e = await modifierEcriture(Number(req.params.id), req.body as EcritureInput, req.user!.id);
+    res.json({ ecriture: e });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// Dévalide une écriture VALIDEE (retour en brouillard) pour correction — tracé dans l'audit
+app.post("/api/v1/ecritures/:id/devalider", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const e0 = await prisma.ecriture.findUnique({ where: { id: Number(req.params.id) }, include: { exercice: true } });
+    if (!e0 || e0.exercice.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Écriture d'une autre société" });
+    }
+    const e = await devaliderEcriture(Number(req.params.id), req.user!.id);
+    res.json({ ecriture: e });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
 app.post("/api/v1/ecritures/:id/annuler", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
   try {
     const e0 = await prisma.ecriture.findUnique({ where: { id: Number(req.params.id) }, include: { exercice: true } });
@@ -287,6 +326,16 @@ app.post("/api/v1/flux/:id/affecter", authMiddleware, async (req: AuthRequest, r
   try {
     const { exerciceId, lignes } = req.body ?? {};
     const r = await affecterFlux(Number(req.params.id), req.user!.societeId, Number(exerciceId), lignes, req.user!.id);
+    res.json(r);
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// Correction d'une affectation : brouillard → supprimé sans OD ; validée → OD inverse d'annulation ; flux remis en A_AFFECTER
+app.post("/api/v1/flux/:id/corriger", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const r = await corrigerAffectation(Number(req.params.id), req.user!.societeId, req.user!.id);
     res.json(r);
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });

@@ -35,6 +35,14 @@ interface LigneEdit {
       </nav>
     </header>
     <p class="muted">Flux importés à affecter — cliquez « ✏️ Répartition » pour choisir vous-même les comptes et la répartition de chaque flux, puis « Valider la sélection ». L'assistant (règles + IA) n'est sollicité qu'à la demande, jamais automatiquement (SFD AFF-03).</p>
+    <p>
+      <label for="filtre-statut">Afficher :</label>
+      <select id="filtre-statut" [(ngModel)]="filtreStatut" (ngModelChange)="chargerFlux()">
+        <option value="A_AFFECTER">À affecter</option>
+        <option value="AFFECTE">Affectés (corrigibles)</option>
+        <option value="">Tous</option>
+      </select>
+    </p>
 
     <fieldset class="justificatifs">
       <legend>Justificatif(s)</legend>
@@ -65,7 +73,7 @@ interface LigneEdit {
         <th scope="col"><input type="checkbox" aria-label="Tout sélectionner" (change)="toggleAll($event)"></th>
         <th scope="col">Contexte</th>
         <th scope="col">Date</th><th scope="col">Libellé</th><th scope="col" class="num">Montant</th>
-        <th scope="col">Pièce</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
+        <th scope="col">Pièce</th><th scope="col">Statut</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
       </tr>
       <tr *ngFor="let f of flux" [class.selected]="contexteId === f.id">
         <td><input type="checkbox" [checked]="selection.has(f.id)" (change)="toggle(f.id)" [attr.aria-label]="'Sélectionner le flux ' + f.reference"></td>
@@ -74,6 +82,9 @@ interface LigneEdit {
         <td>{{ f.libelle }}</td>
         <td class="num">{{ f.montant | number: '1.2-2' }} €</td>
         <td>{{ f.pieceNom ? '📎 ' + f.pieceNom : '—' }}</td>
+        <td>
+          <span class="badge" [class.ok]="f.statut === 'AFFECTE'" [class.warn]="f.statut === 'A_AFFECTER'">{{ f.statut }}</span>
+        </td>
         <td>
           <span *ngIf="f.suggestion" class="badge ok">{{ parseSug(f.suggestion).source }}</span>
           <span *ngIf="!f.suggestion" class="muted">—</span>
@@ -92,6 +103,9 @@ interface LigneEdit {
           </table>
         </td>
         <td>
+          <button *ngIf="f.statut === 'AFFECTE'" class="btn-small" (click)="corriger(f)"
+            [attr.aria-label]="'Corriger cette affectation (flux ' + f.reference + ')'">↩ Corriger</button>
+          <ng-container *ngIf="f.statut !== 'AFFECTE'">
           <button class="btn-small" (click)="suggerer(f.id)" [attr.aria-label]="'Suggestion IA à la demande pour le flux ' + f.reference">IA</button>
           <button class="btn-small" (click)="ouvrirEdition(f)" [attr.aria-label]="'Saisir manuellement la répartition du flux ' + f.reference">✏️ Répartition</button>
           <div *ngIf="editionOuverte[f.id]" class="ventilation">
@@ -110,6 +124,7 @@ interface LigneEdit {
             </div>
             <button class="btn-small" (click)="ajouterLigne(f)">+ Ajouter une ligne</button>
           </div>
+          </ng-container>
         </td>
       </tr>
     </table>
@@ -154,6 +169,7 @@ export class AffectationComponent implements OnInit {
   comptes: any[] = [];
   dragOver = false;
   statutDepot = "";
+  filtreStatut = "A_AFFECTER";
   editionOuverte: Record<number, boolean> = {};
   editionManuelle: Record<number, LigneEdit[]> = {};
   /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche } ou null si fermée. */
@@ -165,10 +181,30 @@ export class AffectationComponent implements OnInit {
     this.api.exercices().subscribe((r: any) => {
       this.exerciceId = r.exercices[0]?.id ?? 0;
       this.api.comptes(this.exerciceId).subscribe((c: any) => (this.comptes = c.comptes ?? c));
-      this.api.flux("A_AFFECTER").subscribe((x: any) => {
-        this.flux = x.flux;
-        if (!this.contexteId && this.flux.length > 0) this.choisirContexte(this.flux[0].id);
-      });
+      this.chargerFlux();
+    });
+  }
+
+  chargerFlux(): void {
+    this.api.flux(this.filtreStatut || undefined).subscribe((x: any) => {
+      this.flux = x.flux;
+      if (!this.contexteId && this.flux.length > 0) this.choisirContexte(this.flux[0].id);
+    });
+  }
+
+  /**
+   * Correction d'une affectation : l'API annule l'écriture par OD inverse si elle est
+   * validée, la supprime sans OD si elle est encore en brouillard, puis remet le flux
+   * en « à affecter » (la suggestion est conservée pour préremplir la correction).
+   */
+  corriger(f: any): void {
+    this.statutDepot = `Correction de l'affectation de ${f.reference ?? f.id}…`;
+    this.api.corrigerFlux(f.id).subscribe({
+      next: () => {
+        this.statutDepot = `Affectation de ${f.reference ?? f.id} annulée — le flux repasse en « à affecter », corrigez la répartition puis validez.`;
+        this.chargerFlux();
+      },
+      error: (err) => (this.statutDepot = "Correction impossible : " + (err?.error?.message ?? err.status)),
     });
   }
 

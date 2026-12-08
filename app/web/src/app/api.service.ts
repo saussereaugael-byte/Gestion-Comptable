@@ -46,8 +46,11 @@ export class ApiService {
   ecritures(exerciceId: number, statut?: string) {
     return this.http.get(`${this.base}/ecritures?exerciceId=${exerciceId}${statut ? `&statut=${statut}` : ""}`, { headers: this.headers() });
   }
+  getEcriture(id: number) { return this.http.get(`${this.base}/ecritures/${id}`, { headers: this.headers() }); }
   creerEcriture(body: any) { return this.http.post(`${this.base}/ecritures`, body, { headers: this.headers() }); }
+  modifierEcriture(id: number, body: any) { return this.http.put(`${this.base}/ecritures/${id}`, body, { headers: this.headers() }); }
   validerEcriture(id: number) { return this.http.post(`${this.base}/ecritures/${id}/valider`, {}, { headers: this.headers() }); }
+  devaliderEcriture(id: number) { return this.http.post(`${this.base}/ecritures/${id}/devalider`, {}, { headers: this.headers() }); }
   balance(exerciceId: number) { return this.http.get(`${this.base}/etats/balance?exerciceId=${exerciceId}`, { headers: this.headers() }); }
   grandLivre(exerciceId: number) { return this.http.get(`${this.base}/etats/grand-livre?exerciceId=${exerciceId}`, { headers: this.headers() }); }
   cles() { return this.http.get(`${this.base}/configuration/cles`, { headers: this.headers() }); }
@@ -60,6 +63,7 @@ export class ApiService {
     return this.http.get(`${this.base}/flux${qs ? "?" + qs : ""}`, { headers: this.headers() });
   }
   suggestionFlux(id: number) { return this.http.post(`${this.base}/flux/${id}/suggestion`, {}, { headers: this.headers() }); }
+  corrigerFlux(id: number) { return this.http.post(`${this.base}/flux/${id}/corriger`, {}, { headers: this.headers() }); }
   validerSelection(exerciceId: number, ids: number[], lignesParFlux?: Record<number, any[]>) {
     return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids, ...(lignesParFlux ? { lignesParFlux } : {}) }, { headers: this.headers() });
   }

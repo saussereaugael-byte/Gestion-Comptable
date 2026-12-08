@@ -37,6 +37,7 @@ beforeAll(async () => {
     { date: "08/12/2026", libelle: "PRLV ENCORE TESTMANUEL", montant: -60, reference: "TM3" },
     { date: "27/04/2026", libelle: "SCPI DISTRIBUTION 2026 TRIM. 1 TESTMANUEL", montant: 1404, reference: "TM5" },
     { date: "27/01/2026", libelle: "SCPI DISTRIBUTION 2025 TRIM. 4 TESTMANUEL", montant: 552, reference: "TM6" },
+    { date: "10/12/2026", libelle: "PRLV A CORRIGER TESTMANUEL", montant: -42, reference: "TM7" },
   ]);
   fluxId = (await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM1" } })).id;
 });
@@ -137,6 +138,79 @@ describe("Préremplissage des produits — 7611 au crédit, PCA en janvier", () 
       expect.objectContaining({ compteCode: "487", debit: 0, credit: 552 }),
     ]);
     expect(r.body.suggestion.rule).toMatch(/PCA/i);
+  });
+});
+
+describe("Correction d'une affectation en erreur", () => {
+  it("brouillard non validé : corriger supprime l'écriture SANS OD inverse et remet le flux en A_AFFECTER", async () => {
+    const f7 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM7" } });
+    // affecte (crée l'écriture brouillard BQ)
+    const r0 = await request(app).post("/api/v1/flux/valider-selection").set(H()).send({ exerciceId, ids: [f7.id] });
+    expect(r0.status).toBe(200);
+    const ecritureId = r0.body.details[0].ecritureId;
+    const odAvant = await prisma.ecriture.count({ where: { journal: { code: "OD" } } });
+    // corrige : le flux repasse à affecter, l'écriture brouillard est supprimée, aucune OD créée
+    const c = await request(app).post(`/api/v1/flux/${f7.id}/corriger`).set(H());
+    expect(c.status).toBe(200);
+    expect(c.body.flux.statut).toBe("A_AFFECTER");
+    expect(c.body.flux.ecritureId).toBeNull();
+    expect(await prisma.ecriture.findUnique({ where: { id: ecritureId } })).toBeNull();
+    const odApres = await prisma.ecriture.count({ where: { journal: { code: "OD" } } });
+    expect(odApres).toBe(odAvant); // pas d'OD inverse pour un brouillard
+  });
+
+  it("écriture validée : corriger crée une OD inverse d'annulation (écriture ANNULEE) et remet le flux en A_AFFECTER", async () => {
+    const f7 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM7" } });
+    // réaffecte avec une répartition manuelle, puis valide l'écriture
+    const r0 = await request(app).post("/api/v1/flux/valider-selection").set(H()).send({
+      exerciceId,
+      ids: [f7.id],
+      lignesParFlux: {
+        [f7.id]: [
+          { compteCode: "6226", libelle: "Honoraires (erreur)", debit: 42, credit: 0 },
+          { compteCode: "512", libelle: "Banque", debit: 0, credit: 42 },
+        ],
+      },
+    });
+    const ecritureId = r0.body.details[0].ecritureId;
+    const v = await request(app).post(`/api/v1/ecritures/${ecritureId}/valider`).set(H());
+    expect(v.status).toBe(200);
+    const odAvant = await prisma.ecriture.count({ where: { journal: { code: "OD" } } });
+    // corrige : OD inverse + flux à affecter
+    const c = await request(app).post(`/api/v1/flux/${f7.id}/corriger`).set(H());
+    expect(c.status).toBe(200);
+    expect(c.body.flux.statut).toBe("A_AFFECTER");
+    const e = await prisma.ecriture.findUniqueOrThrow({ where: { id: ecritureId } });
+    expect(e.statut).toBe("ANNULEE");
+    const odApres = await prisma.ecriture.count({ where: { journal: { code: "OD" } } });
+    expect(odApres).toBe(odAvant + 1); // OD inverse tracée
+  });
+
+  it("PUT /ecritures/:id corrige un brouillard (lignes modifiées) et refuse une écriture validée", async () => {
+    const f7 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TM7" } });
+    const r0 = await request(app).post("/api/v1/flux/valider-selection").set(H()).send({ exerciceId, ids: [f7.id] });
+    const eid = r0.body.details[0].ecritureId;
+    const m = await request(app).put(`/api/v1/ecritures/${eid}`).set(H()).send({
+      exerciceId, journalCode: "BQ", date: "10/12/2026", libelle: "PRLV corrigé",
+      lignes: [
+        { compteCode: "627", libelle: "Frais bancaires (corrigé)", debit: 42, credit: 0 },
+        { compteCode: "512", libelle: "Banque", debit: 0, credit: 42 },
+      ],
+    });
+    expect(m.status).toBe(200);
+    const lignes = await prisma.ligneEcriture.findMany({ where: { ecritureId: eid }, include: { compte: true } });
+    expect(lignes.map((l) => l.compte.code).sort()).toEqual(["512", "627"]);
+    // validée → PUT refusé (passer par dévalidation)
+    await request(app).post(`/api/v1/ecritures/${eid}/valider`).set(H());
+    const m2 = await request(app).put(`/api/v1/ecritures/${eid}`).set(H()).send({
+      exerciceId, journalCode: "BQ", date: "10/12/2026", libelle: "x",
+      lignes: [{ compteCode: "627", libelle: "x", debit: 1, credit: 0 }, { compteCode: "512", libelle: "y", debit: 0, credit: 1 }],
+    });
+    expect(m2.status).toBe(422);
+    // dévalidation autorisée (VALIDATION/CLOTURE) puis PUT accepté
+    const d = await request(app).post(`/api/v1/ecritures/${eid}/devalider`).set(H());
+    expect(d.status).toBe(200);
+    expect(d.body.ecriture.statut).toBe("BROUILLARD");
   });
 });
 

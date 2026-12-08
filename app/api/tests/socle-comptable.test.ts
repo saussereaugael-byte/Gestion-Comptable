@@ -164,14 +164,14 @@ describe("SOC-02/SOC-05 — Validation et annulation", () => {
     expect(v.status).toBe(422);
   });
 
-  it("rend une écriture validée non modifiable : aucune route PUT/PATCH (SOC-05)", async () => {
+  it("rend une écriture validée non modifiable directement : PUT → 422 (SOC-05), correction par dévalidation ou OD inverse", async () => {
     const c = await creer(ecritureOd());
     const id = c.body.ecriture.id;
     await request(app).post(`/api/v1/ecritures/${id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
     const put = await request(app).put(`/api/v1/ecritures/${id}`).set("Authorization", `Bearer ${token}`).send({ libelle: "modifié" });
     const patch = await request(app).patch(`/api/v1/ecritures/${id}`).set("Authorization", `Bearer ${token}`).send({ libelle: "modifié" });
-    expect(put.status).toBe(404);
-    expect(patch.status).toBe(404);
+    expect(put.status).toBe(422); // route PUT existe mais refuse une écriture validée
+    expect(patch.status).toBe(404); // pas de route PATCH
     const get = await request(app).get(`/api/v1/ecritures?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
     const e = get.body.ecritures.find((x: any) => x.id === id);
     expect(e.libelle).toBe("Écriture de test");
@@ -202,7 +202,7 @@ describe("SOC-04 — Piste d'audit", () => {
     const logs = (await prisma.auditLog.findMany({ orderBy: { id: "asc" } })).filter((l) => l.action.endsWith("_ECRITURE"));
     expect(logs.length).toBeGreaterThan(0);
     for (const l of logs) {
-      expect(l.action).toMatch(/^(CREATION|VALIDATION|ANNULATION)_ECRITURE$/);
+      expect(l.action).toMatch(/^(CREATION|VALIDATION|ANNULATION|MODIFICATION|DEVALIDATION)_ECRITURE$/);
       expect(l.empreintePrecedente).toMatch(/^[0-9a-f]{64}$/);
     }
     const actions = logs.map((l) => l.action);

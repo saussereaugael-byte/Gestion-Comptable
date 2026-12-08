@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { creerEcriture, LigneInput } from "./compta.service";
+import { annulerEcriture, creerEcriture, LigneInput } from "./compta.service";
 
 import { aCleIA, suggestionAffectationIA } from "./ia.service";
 
@@ -126,6 +126,36 @@ export async function affecterFlux(fluxId: number, societeId: number, exerciceId
     data: { statut: "AFFECTE", ecritureId: ecriture.id },
   });
   return { flux: updated, ecriture };
+}
+
+/**
+ * Correction d'une affectation déjà appliquée (flux AFFECTE) :
+ * - écriture VALIDEE → annulation par OD inverse (règle comptable : une écriture validée
+ *   n'est jamais modifiée, elle est extournée ; l'OD inverse est tracée dans l'audit) ;
+ * - écriture encore en BROUILLARD → supprimée (elle sera recréée à la re-validation) ;
+ * puis le flux repasse en A_AFFECTER (la suggestion est conservée pour préremplir la correction).
+ */
+export async function corrigerAffectation(fluxId: number, societeId: number, utilisateurId: number) {
+  const flux = await prisma.fluxBancaire.findUnique({ where: { id: fluxId } });
+  if (!flux || flux.societeId !== societeId) throw new Error("Flux introuvable");
+  if (flux.statut !== "AFFECTE") throw new Error("Le flux n'est pas affecté");
+
+  if (flux.ecritureId) {
+    const e = await prisma.ecriture.findUnique({ where: { id: flux.ecritureId } });
+    if (e) {
+      if (e.statut === "VALIDEE") {
+        await annulerEcriture(e.id, utilisateurId); // OD inverse + statut ANNULEE
+      } else if (e.statut === "BROUILLARD") {
+        await prisma.ligneEcriture.deleteMany({ where: { ecritureId: e.id } });
+        await prisma.ecriture.delete({ where: { id: e.id } });
+      }
+    }
+  }
+  const maj = await prisma.fluxBancaire.update({
+    where: { id: fluxId },
+    data: { statut: "A_AFFECTER", ecritureId: null },
+  });
+  return { flux: maj };
 }
 
 /**
