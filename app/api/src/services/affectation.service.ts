@@ -79,7 +79,7 @@ export async function suggestionPourFlux(
 
   // 4. Mock IA par mots-clés pour les débits bancaires (charges)
   const motsCles: [RegExp, string, string][] = [
-    [/ABONNEMENT|SAAS|LOGICIEL/i, "6511", "Redevance informatique (mock IA)"],
+    [/ABONNEMENT|SAAS|LOGICIEL|MISTRAL|OPENAI|ANTHROPIC|CLOUD|API IA|HEBERGEMENT/i, "6511", "Redevance pour solution informatique / SaaS (6511, mock IA)"],
     [/ASSURANCE|PRIME/i, "616", "Prime d'assurance (mock IA)"],
     [/FRAIS BANCAIRE|COMMISSION/i, "627", "Services bancaires (mock IA)"],
     [/TELECOM|INTERNET/i, "6155", "Fournitures d'entretien (mock IA)"],
