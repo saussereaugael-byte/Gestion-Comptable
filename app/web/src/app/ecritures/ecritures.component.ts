@@ -15,7 +15,7 @@ import { ApiService } from "../api.service";
         <a routerLink="/affectation">Affectation bancaire</a>
         <a routerLink="/ecritures" class="active">Écritures</a>
         <a routerLink="/balance">Balance</a>
-        <a routerLink="/ecritures/nouvelle" class="btn-primary">+ Nouvelle écriture</a>
+        <a routerLink="/ecritures/nouvelle" class="btn-primary" [queryParams]="filtresQueryParams">+ Nouvelle écriture</a>
         <button class="btn-small" (click)="memeAuxiliaire()" [disabled]="selection.size === 0">
           ☑ Même fournisseur / client
         </button>
@@ -68,7 +68,7 @@ import { ApiService } from "../api.service";
         <td class="num">{{ total(e) | number: '1.2-2' }} €</td>
         <td>
           <button *ngIf="e.statut === 'BROUILLARD'" class="btn-small" (click)="valider(e.id)">Valider</button>
-          <a *ngIf="e.statut === 'BROUILLARD'" class="btn-small" [routerLink]="['/ecritures', e.id, 'editer']">✎ Corriger</a>
+          <a *ngIf="e.statut === 'BROUILLARD'" class="btn-small" [routerLink]="['/ecritures', e.id, 'editer']" [queryParams]="filtresQueryParams">✎ Corriger</a>
           <button *ngIf="e.statut === 'VALIDEE'" class="btn-small" (click)="devalider(e.id)">↩ Dévalider</button>
         </td>
       </tr>
@@ -100,6 +100,15 @@ export class EcrituresComponent implements OnInit {
       this.annees = r.anneesEcritures ?? [];
       this.chargerEcritures();
     });
+  }
+
+  /** Filtres courants transmis dans l'URL du formulaire d'édition pour être conservés au retour. */
+  get filtresQueryParams(): Record<string, any> {
+    const q: Record<string, any> = {};
+    if (this.filtreTiers.trim()) q["aux"] = this.filtreTiers.trim();
+    if (this.filtreCompte.trim()) q["compte"] = this.filtreCompte.trim();
+    if (this.filtreAnnee) q["annee"] = this.filtreAnnee;
+    return q;
   }
 
   chargerEcritures(): void {

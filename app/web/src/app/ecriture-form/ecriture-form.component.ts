@@ -17,7 +17,7 @@ interface LigneForm {
   standalone: true,
   imports: [CommonModule, FormsModule, RouterLink],
   template: `
-    <header class="topbar"><h1>{{ titre }}</h1><nav><a routerLink="/ecritures">← Retour</a></nav></header>
+    <header class="topbar"><h1>{{ titre }}</h1><nav><a routerLink="/ecritures" [queryParams]="retourParams">← Retour</a></nav></header>
     <form (ngSubmit)="submit()">
       <div class="grid3">
         <div><label for="journal">Journal</label>
@@ -57,6 +57,8 @@ export class EcritureFormComponent implements OnInit {
   error = "";
   ecritureId = 0;
   numero = "";
+  /** Filtres de l'écran Écritures reçus dans l'URL, renvoyés au retour pour les conserver. */
+  retourParams: Record<string, any> = {};
 
   constructor(private api: ApiService, private router: Router, private route: ActivatedRoute) {}
 
@@ -67,6 +69,12 @@ export class EcritureFormComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    // conserve les filtres de l'écran Écritures (reçus en query params) pour le retour
+    this.route.queryParamMap.subscribe((qp) => {
+      const p: Record<string, any> = {};
+      qp.keys.forEach((k) => (p[k] = qp.get(k)));
+      this.retourParams = p;
+    });
     this.api.exercices().subscribe((r: any) => (this.exerciceId = r.exercices[0]?.id ?? 0));
     this.api.journaux().subscribe((r: any) => (this.journaux = r.journaux));
     const id = Number(this.route.snapshot.paramMap.get("id") ?? 0);
@@ -120,7 +128,7 @@ export class EcritureFormComponent implements OnInit {
     };
     const appel = this.ecritureId ? this.api.modifierEcriture(this.ecritureId, body) : this.api.creerEcriture(body);
     appel.subscribe({
-      next: () => this.router.navigate(["/ecritures"]),
+      next: () => this.router.navigate(["/ecritures"], { queryParams: this.retourParams }),
       error: (e) => (this.error = e.error?.message ?? "Erreur"),
     });
   }
