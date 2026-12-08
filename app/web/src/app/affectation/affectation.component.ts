@@ -42,6 +42,8 @@ interface LigneEdit {
         <option value="AFFECTE">Affectés (corrigibles)</option>
         <option value="">Tous</option>
       </select>
+      <label for="filtre-tiers">Fournisseur / client :</label>
+      <input id="filtre-tiers" type="text" [(ngModel)]="filtreTiers" placeholder="Filtrer par tiers (ex. SCPI, FEDERAL…)" aria-label="Filtrer les flux par fournisseur ou client" />
     </p>
 
     <fieldset class="justificatifs">
@@ -75,7 +77,7 @@ interface LigneEdit {
         <th scope="col">Date</th><th scope="col">Libellé</th><th scope="col" class="num">Montant</th>
         <th scope="col">Pièce</th><th scope="col">Statut</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
       </tr>
-      <tr *ngFor="let f of flux" [class.selected]="contexteId === f.id">
+      <tr *ngFor="let f of fluxAffiches()" [class.selected]="contexteId === f.id">
         <td><input type="checkbox" [checked]="selection.has(f.id)" (change)="toggle(f.id)" [attr.aria-label]="'Sélectionner le flux ' + f.reference"></td>
         <td><input type="radio" name="contexte" [checked]="contexteId === f.id" (change)="choisirContexte(f.id)" [attr.aria-label]="'Choisir comme contexte le flux ' + f.reference"></td>
         <td>{{ f.date }}</td>
@@ -172,6 +174,7 @@ export class AffectationComponent implements OnInit {
   dragOver = false;
   statutDepot = "";
   filtreStatut = "A_AFFECTER";
+  filtreTiers = "";
   editionOuverte: Record<number, boolean> = {};
   editionManuelle: Record<number, LigneEdit[]> = {};
   /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche, presel } ou null si fermée. */
@@ -192,6 +195,15 @@ export class AffectationComponent implements OnInit {
       this.flux = x.flux;
       if (!this.contexteId && this.flux.length > 0) this.choisirContexte(this.flux[0].id);
     });
+  }
+
+  /** Flux filtrés par le texte fournisseur/client (tiers ou libellé), insensible à la casse. */
+  fluxAffiches(): any[] {
+    const q = this.filtreTiers.trim().toLowerCase();
+    if (!q) return this.flux;
+    return this.flux.filter((f) =>
+      (f.tiers ?? "").toLowerCase().includes(q) || (f.libelle ?? "").toLowerCase().includes(q)
+    );
   }
 
   /**
@@ -219,7 +231,7 @@ export class AffectationComponent implements OnInit {
   }
 
   toggleAll(e: any): void {
-    if (e.target.checked) this.flux.forEach((f) => this.selection.add(f.id));
+    if (e.target.checked) this.fluxAffiches().forEach((f) => this.selection.add(f.id));
     else this.selection.clear();
   }
 
