@@ -91,7 +91,7 @@ npx ng serve --proxy-config proxy.conf.json   # http://localhost:4200 (proxy /ap
 
 L'interface est organisée autour d'une **barre latérale de navigation fixe** (fond blanc, icônes fines) donnant accès aux 13 écrans principaux :
 
-```
+```text
 ├── Tableau de bord
 ├── Écritures (liste)
 ├── Saisie d'écriture (formulaire)
@@ -109,6 +109,7 @@ L'interface est organisée autour d'une **barre latérale de navigation fixe** (
 ```
 
 **Éléments transverses :**
+
 - **Fil d'Ariane** en haut de chaque écran pour vous situer.
 - **Sélecteur de thème** en haut à droite : Auto (saison du jour), Hiver, Printemps, Été, Automne.
 - **Skip link** « Aller au contenu principal » pour la navigation clavier.
@@ -141,6 +142,7 @@ Vue d'ensemble de la société : indicateurs clés (trésorerie, créances en re
 6. **Brouillard / en attente** : les écritures non validées restent en zone brouillon avec filtres et lettrage bancaire.
 
 **Affectation groupée multi-lignes :**
+
 - Bouton **« IA — Même fournisseur, créancier ou client »** : sélectionne en une fois toutes les écritures d'un même tiers.
 - Bouton **« Suggérer l'affectation »** : à partir d'un document déposé (tableau d'amortissement, échéancier), l'IA propose la ventilation propre à chaque ligne (ex. principal vs intérêts mois par mois).
 - Validation en **un seul acte** pour toutes les lignes sélectionnées.
