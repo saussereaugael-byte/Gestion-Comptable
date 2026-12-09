@@ -1,13 +1,15 @@
 # Modèle de données — MCD / MLD / MPD
 
-Documentation du modèle de données de l'application comptable, selon la méthode Merise :
+Documentation du modèle de données de l'application comptable (projet canonique :
+`C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable`, dépôt GitHub
+`saussereaugael-byte/Gestion-Comptable`), selon la méthode Merise :
 
 ```text
 MCD (conceptuel)  →  MLD (logique)  →  MPD (physique)
    MCD.md    →   MLD.md    →   MPD.md
 ```
 
-- **Source de vérité** : `prisma/schema.prisma` (MVP SQLite local, cible PostgreSQL).
+- **Source de vérité** : `app/api/prisma/schema.prisma` (18 modèles, MVP SQLite local, cible PostgreSQL).
 - Tout changement de schéma se fait dans `schema.prisma` **et** dans ces trois documents.
 
 ## Convention de restitution (compromis humain / IA)
