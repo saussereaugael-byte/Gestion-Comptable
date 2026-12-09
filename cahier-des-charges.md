@@ -10,6 +10,7 @@ Développer une application comptable SaaS destinée aux TPE/PME françaises, co
 
 - **Utilisateur principal** : dirigeant ou comptable interne de TPE/PME ayant des compétences comptables
 - **Utilisateur secondaire** : expert-comptable externe collaborant sur les dossiers
+- **Administrateur** : valide (ou refuse) les demandes d'habilitation des nouveaux utilisateurs via une cloche de notification en haut à droite de l'application
 - **Autres profils** : collaborateurs avec droits restreints (saisie, lecture)
 
 ### 1.3 Périmètre général
@@ -161,6 +162,19 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Notes de frais
 - Tableaux de bord : trésorerie, créances en retard, dettes, CA, **bouton de rafraîchissement** et **graphiques intégrés** (courbe mensuelle de la trésorerie compte 512, répartition des charges par poste, comparaison N / N-1 en barres)
 
+### 2.10 Écran Société
+
+- **Écran dédié « Société »** dans le menu principal, regroupant les informations et paramètres de la société.
+- **Récupération automatique sur saisie du SIRET ou SIREN** : à la saisie d'un numéro SIRET (14 chiffres) ou SIREN (9 chiffres), l'application interroge un service public d'identification des entreprises (type API Sirene) et **pré-remplit automatiquement** la dénomination, la forme juridique, l'adresse du siège et les autres informations disponibles ; contrôle de format et de clé du numéro ; **mode dégradé** : saisie manuelle si le service est indisponible.
+- Enregistrement des paramètres société : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, **type de société** (société numérique / SCI), date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation, avec affichage des **normes comptables applicables** correspondantes.
+- **Affichage sur le même écran des informations de l'utilisateur actif** : email, rôle (saisie / validation / clôture / administrateur) et société rattachée.
+
+### 2.11 Volet authentification et habilitations (P4)
+
+- **Auto-enregistrement** : un nouvel utilisateur peut s'enregistrer lui-même en saisissant son **login, son mot de passe et son email** ; le compte est créé en statut **« en attente de validation »** et l'utilisateur **ne peut pas se connecter** tant que l'administrateur ne l'a pas validé.
+- **Validation par l'administrateur** : l'administrateur reçoit une **notification sur une cloche en haut à droite** de l'application (badge avec le nombre de demandes en attente) ; il peut **valider ou refuser** chaque demande. Une fois validé, l'utilisateur peut se connecter ; en cas de refus, il en est informé.
+- **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse figure bien dans la liste des utilisateurs, un **email de réinitialisation** lui est envoyé (lien avec jeton à usage unique et expiration) lui permettant de définir un nouveau mot de passe.
+
 ---
 
 ## 3. Exigences non fonctionnelles
@@ -186,6 +200,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 | P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs | Cœur du métier expert-comptable, utilisé quotidiennement |
 | P2 | Facturation électronique État, TVA activable/désactivable, EDI fiscal annuel | Conformité réglementaire, différenciation forte |
 | P3 | Modules complémentaires (notes de frais, tableaux de bord avancés, espace collaboratif étendu) | Montée en gamme |
+| P4 | Écran Société (récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif), volet authentification/habilitations (auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé |
 
 ---
 
