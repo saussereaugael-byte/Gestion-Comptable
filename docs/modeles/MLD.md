@@ -1,6 +1,7 @@
 # MLD — Modèle Logique de Données (relationnel)
 
 Traduction du [MCD](MCD.md) en relations. Notation : **PK** = clé primaire, `FK` = clé étrangère.
+Source de vérité : `app/api/prisma/schema.prisma` (18 relations).
 
 ## Vue d'ensemble (diagramme Mermaid)
 
@@ -8,20 +9,17 @@ Traduction du [MCD](MCD.md) en relations. Notation : **PK** = clé primaire, `FK
 erDiagram
   SOCIETE {
     int id PK
-    string denomination
     string siren
   }
   UTILISATEUR {
     int id PK
     string email UK
-    string role
     int societe_id FK
   }
   EXERCICE {
     int id PK
     int societe_id FK
     int annee
-    boolean verrouille
   }
   COMPTE {
     int id PK
@@ -52,43 +50,72 @@ erDiagram
     int ecriture_id FK "nullable"
     int flux_id FK "nullable"
     int societe_id FK
-    string empreinte
   }
   REGLE_AFFECTATION {
     int id PK
     int societe_id FK
-    string critere
-    string compteCode
   }
   CLE_API {
     int id PK
     int societe_id FK
     string service
-    string valeurChiffree
   }
   AUDIT_LOG {
     int id PK
     int utilisateur_id FK "nullable"
-    string action
-    string empreintePrecedente
   }
   FLUX_BANCAIRE {
     int id PK
     int societe_id FK
-    string compteIban
-    float montant
-    string statut
     int ecriture_id FK "nullable"
+    int lienInterneId "nullable"
+  }
+  CONNEXION_BANQUE {
+    int id PK
+    int societe_id
+  }
+  MODELE_OD {
+    int id PK
+    int societe_id
+  }
+  PROFIL_REGULARISATION {
+    int id PK
+    int societe_id
+  }
+  FACTURE {
+    int id PK
+    int societe_id FK
+    string numero
+    int ecriture_id "nullable"
+  }
+  LIGNE_FACTURE {
+    int id PK
+    int facture_id FK
+  }
+  DECLARATION_TVA {
+    int id PK
+    int societe_id FK
+    int exercice_id FK
+    string periode
+  }
+  LIASSE_EDI {
+    int id PK
+    int societe_id FK
+    int exercice_id FK
+    string type
   }
   SOCIETE ||--o{ UTILISATEUR : ""
   SOCIETE ||--o{ EXERCICE : ""
   SOCIETE ||--o{ JOURNAL : ""
-  SOCIETE ||--o{ REGLE_AFFECTATION : ""
-  SOCIETE ||--o{ CLE_API : ""
-  SOCIETE ||--o{ FLUX_BANCAIRE : ""
   SOCIETE ||--o{ PIECE : ""
+  SOCIETE ||--o{ FLUX_BANCAIRE : ""
+  SOCIETE ||--o{ FACTURE : ""
+  SOCIETE ||--o{ DECLARATION_TVA : ""
+  SOCIETE ||--o{ LIASSE_EDI : ""
   EXERCICE ||--o{ COMPTE : ""
   EXERCICE ||--o{ ECRITURE : ""
+  EXERCICE ||--o{ DECLARATION_TVA : ""
+  EXERCICE ||--o{ LIASSE_EDI : ""
   JOURNAL ||--o{ ECRITURE : ""
   ECRITURE ||--o{ LIGNE_ECRITURE : ""
   COMPTE ||--o{ LIGNE_ECRITURE : ""
@@ -97,28 +124,39 @@ erDiagram
   ECRITURE ||--o{ PIECE : ""
   FLUX_BANCAIRE ||--o{ PIECE : ""
   FLUX_BANCAIRE }o--o| ECRITURE : "affecté à"
+  FACTURE ||--o{ LIGNE_FACTURE : ""
 ```
+
+(`CONNEXION_BANQUE`, `MODELE_OD`, `PROFIL_REGULARISATION` et `REGLE_AFFECTATION` portent `societe_id` en FK scalaire vers SOCIETE.)
 
 ## Dictionnaire des relations
 
-| Relation | PK | FK | Contraintes d'unicité | Cardinalités traduites |
-| --- | --- | --- | --- | --- |
-| `SOCIETE` | id | — | — | racine |
-| `UTILISATEUR` | id | societe_id → SOCIETE | email UNIQUE | n → 1 SOCIETE |
-| `EXERCICE` | id | societe_id → SOCIETE | (societe_id, annee) UNIQUE | n → 1 SOCIETE |
-| `COMPTE` | id | exercice_id → EXERCICE | (exercice_id, code) UNIQUE | n → 1 EXERCICE |
-| `JOURNAL` | id | societe_id → SOCIETE | (societe_id, code) UNIQUE | n → 1 SOCIETE |
-| `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE | n → 1 EXERCICE, n → 1 JOURNAL |
-| `LIGNE_ECRITURE` | id | ecriture_id → ECRITURE, compte_id → COMPTE | — | n → 1 ECRITURE, n → 1 COMPTE |
-| `PIECE` | id | ecriture_id → ECRITURE (nullable), flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) | n → 1 SOCIETE, 0..1 ECRITURE, 0..1 FLUX |
-| `REGLE_AFFECTATION` | id | societe_id → SOCIETE | — | n → 1 SOCIETE |
-| `CLE_API` | id | societe_id → SOCIETE | — | n → 1 SOCIETE |
-| `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — | n → 0..1 UTILISATEUR |
-| `FLUX_BANCAIRE` | id | societe_id → SOCIETE, ecriture_id → ECRITURE (nullable) | — | n → 1 SOCIETE, 0..1 ECRITURE |
+| Relation | PK | FK | Contraintes d'unicité |
+| --- | --- | --- | --- |
+| `SOCIETE` | id | — | — |
+| `UTILISATEUR` | id | societe_id → SOCIETE | email UNIQUE |
+| `EXERCICE` | id | societe_id → SOCIETE | (societe_id, annee) UNIQUE |
+| `COMPTE` | id | exercice_id → EXERCICE | (exercice_id, code) UNIQUE |
+| `JOURNAL` | id | societe_id → SOCIETE | (societe_id, code) UNIQUE |
+| `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE |
+| `LIGNE_ECRITURE` | id | ecriture_id → ECRITURE, compte_id → COMPTE | — |
+| `PIECE` | id | ecriture_id → ECRITURE (nullable), flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
+| `REGLE_AFFECTATION` | id | societe_id → SOCIETE | — |
+| `CLE_API` | id | societe_id → SOCIETE | (societe_id, service) UNIQUE |
+| `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — |
+| `FLUX_BANCAIRE` | id | societe_id → SOCIETE, ecriture_id → ECRITURE (nullable) | — |
+| `CONNEXION_BANQUE` | id | societe_id → SOCIETE | — |
+| `MODELE_OD` | id | societe_id → SOCIETE | — |
+| `PROFIL_REGULARISATION` | id | societe_id → SOCIETE | (societe_id, nom) UNIQUE |
+| `FACTURE` | id | societe_id → SOCIETE | (societe_id, numero) UNIQUE |
+| `LIGNE_FACTURE` | id | facture_id → FACTURE | — |
+| `DECLARATION_TVA` | id | societe_id → SOCIETE, exercice_id → EXERCICE | (exercice_id, periode) UNIQUE |
+| `LIASSE_EDI` | id | societe_id → SOCIETE, exercice_id → EXERCICE | (exercice_id, type) UNIQUE |
 
 ## Règles de gestion portées au niveau logique
 
-- **RG1** (équilibrage D=C) : contrainte applicative, vérifiée en transaction au niveau service.
-- **RG2** (immutabilité écriture validée) : contrainte applicative ; `statut` + `origine` tracent l'annulation par OD inverse.
-- **RG3** (compte du plan de l'exercice) : la cohérence `LIGNE_ECRITURE.compte_id` / `ECRITURE.exercice_id` est contrôlée applicativement.
-- **RG6** (exercice verrouillé) : `EXERCICE.verrouille = true` bloque toute insertion/modification d'`ECRITURE` pour cet exercice.
+- **RG1** (équilibrage D=C) : contrainte applicative en transaction.
+- **RG2** (immutabilité écriture validée) : applicative (`statut`, `origine`).
+- **RG3** (compte du plan de l'exercice) : cohérence `LIGNE_ECRITURE.compte_id` / `ECRITURE.exercice_id` contrôlée applicativement.
+- **RG6** (exercice verrouillé) : `EXERCICE.verrouille` bloque toute écriture de l'exercice.
+- **RG7/RG8** : cycle de vie facture et renouvellement SCA 90 j tracés dans les statuts.
