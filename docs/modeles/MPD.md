@@ -1,6 +1,6 @@
 # MPD — Modèle Physique de Données
 
-Niveau SGBD. **Source de vérité** : `prisma/schema.prisma` (les migrations dans `prisma/migrations/` sont régénérées par `prisma migrate dev`).
+Niveau SGBD. **Source de vérité** : `app/api/prisma/schema.prisma` (18 modèles ; migrations régénérées par `prisma migrate dev`).
 
 - **MVP local** : SQLite (`provider = "sqlite"`, `DATABASE_URL=file:./dev.db`).
 - **Production cible** : PostgreSQL 16 (changer uniquement le `provider` du `datasource`).
@@ -15,7 +15,7 @@ Niveau SGBD. **Source de vérité** : `prisma/schema.prisma` (les migrations dan
 | `Boolean` | `BOOLEAN` | `BOOLEAN` |
 | `DateTime` | `DATETIME` | `TIMESTAMP(3)` |
 
-Dates métier (`Ecriture.date`, `Exercice.dateOuverture`…) : `TEXT` au format `JJ/MM/AAAA` (convention applicative, identique dans les deux SGBD).
+Dates métier : `TEXT` au format `JJ/MM/AAAA` (convention applicative, identique dans les deux SGBD).
 
 ## DDL SQLite (MVP) — tables du schéma actuel
 
@@ -31,6 +31,8 @@ CREATE TABLE "Societe" (
   "seuilImmobilisation" REAL NOT NULL DEFAULT 500,
   "dateOuvertureExercice" TEXT NOT NULL,
   "guideInterne" TEXT,
+  "tvaDateEffet" TEXT,
+  "dureeConservationAn" INTEGER NOT NULL DEFAULT 10,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -98,7 +100,9 @@ CREATE TABLE "LigneEcriture" (
   "libelle" TEXT NOT NULL,
   "debit" REAL NOT NULL DEFAULT 0,
   "credit" REAL NOT NULL DEFAULT 0,
-  "analytique" TEXT
+  "analytique" TEXT,
+  "lettrage" TEXT,
+  "dateLettrage" TEXT
 );
 
 CREATE TABLE "Piece" (
@@ -112,6 +116,7 @@ CREATE TABLE "Piece" (
   "stockage" TEXT NOT NULL DEFAULT 'LOCAL',
   "chemin" TEXT,
   "texteExtrait" TEXT,
+  "categorie" TEXT,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -133,6 +138,7 @@ CREATE TABLE "CleApi" (
   "dateExpiration" TEXT,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE UNIQUE INDEX "CleApi_societeId_service_key" ON "CleApi"("societeId", "service");
 
 CREATE TABLE "AuditLog" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -157,8 +163,110 @@ CREATE TABLE "FluxBancaire" (
   "ecritureId" INTEGER REFERENCES "Ecriture"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "suggestion" TEXT,
   "tiers" TEXT,
+  "lienInterneId" INTEGER,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE "ConnexionBanque" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL,
+  "banque" TEXT NOT NULL,
+  "compteIban" TEXT NOT NULL,
+  "consentementDu" TEXT NOT NULL,
+  "consentementExpireLe" TEXT NOT NULL,
+  "statut" TEXT NOT NULL DEFAULT 'ACTIF',
+  "dernierRafraichissement" TEXT,
+  "actif" BOOLEAN NOT NULL DEFAULT true,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "ModeleOD" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL,
+  "nom" TEXT NOT NULL,
+  "frequence" TEXT NOT NULL DEFAULT 'MENSUELLE',
+  "prochaineDate" TEXT NOT NULL,
+  "journalCode" TEXT NOT NULL DEFAULT 'OD',
+  "lignes" TEXT NOT NULL,
+  "actif" BOOLEAN NOT NULL DEFAULT true,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE "ProfilRegularisation" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL,
+  "nom" TEXT NOT NULL,
+  "description" TEXT NOT NULL DEFAULT '',
+  "lignes" TEXT NOT NULL,
+  "actif" BOOLEAN NOT NULL DEFAULT true,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX "ProfilRegularisation_societeId_nom_key" ON "ProfilRegularisation"("societeId", "nom");
+
+CREATE TABLE "Facture" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "exerciceId" INTEGER,
+  "numero" TEXT NOT NULL,
+  "type" TEXT NOT NULL DEFAULT 'FACTURE',
+  "clientNom" TEXT NOT NULL,
+  "clientSiren" TEXT,
+  "date" TEXT NOT NULL,
+  "echeance" TEXT,
+  "statut" TEXT NOT NULL DEFAULT 'BROUILLON',
+  "mentionTva" TEXT,
+  "totalHt" REAL NOT NULL DEFAULT 0,
+  "totalTva" REAL NOT NULL DEFAULT 0,
+  "totalTtc" REAL NOT NULL DEFAULT 0,
+  "contenu" TEXT,
+  "envoi" TEXT,
+  "ecritureId" INTEGER,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX "Facture_societeId_numero_key" ON "Facture"("societeId", "numero");
+
+CREATE TABLE "LigneFacture" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "factureId" INTEGER NOT NULL REFERENCES "Facture"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "libelle" TEXT NOT NULL,
+  "quantite" REAL NOT NULL DEFAULT 1,
+  "prixUnitaire" REAL NOT NULL,
+  "tauxTva" REAL NOT NULL DEFAULT 20,
+  "compteVente" TEXT
+);
+
+CREATE TABLE "DeclarationTva" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "exerciceId" INTEGER NOT NULL REFERENCES "Exercice"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "periode" TEXT NOT NULL,
+  "type" TEXT NOT NULL,
+  "statut" TEXT NOT NULL DEFAULT 'BROUILLON',
+  "caHt" REAL NOT NULL DEFAULT 0,
+  "tvaCollectee" REAL NOT NULL DEFAULT 0,
+  "tvaDeductible" REAL NOT NULL DEFAULT 0,
+  "tvaDue" REAL NOT NULL DEFAULT 0,
+  "creditTva" REAL NOT NULL DEFAULT 0,
+  "acompte" REAL NOT NULL DEFAULT 0,
+  "solde" REAL NOT NULL DEFAULT 0,
+  "detail" TEXT,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX "DeclarationTva_exerciceId_periode_key" ON "DeclarationTva"("exerciceId", "periode");
+
+CREATE TABLE "LiasseEdi" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "exerciceId" INTEGER NOT NULL REFERENCES "Exercice"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "type" TEXT NOT NULL,
+  "statut" TEXT NOT NULL DEFAULT 'BROUILLON',
+  "contenu" TEXT,
+  "controles" TEXT,
+  "accuse" TEXT,
+  "envoyeLe" TEXT,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX "LiasseEdi_exerciceId_type_key" ON "LiasseEdi"("exerciceId", "type");
 ```
 
 ## Index et contraintes remarquables
@@ -170,6 +278,11 @@ CREATE TABLE "FluxBancaire" (
 | `Compte` | UNIQUE(exerciceId, code) | code PCG unique par exercice |
 | `Journal` | UNIQUE(societeId, code) | code journal unique par société |
 | `Ecriture` | UNIQUE(exerciceId, numero) | numéro unique par exercice |
+| `CleApi` | UNIQUE(societeId, service) | une clé par service et par société |
+| `ProfilRegularisation` | UNIQUE(societeId, nom) | nom de profil unique par société |
+| `Facture` | UNIQUE(societeId, numero) | séquence de numérotation FE/TRV-01 |
+| `DeclarationTva` | UNIQUE(exerciceId, periode) | une déclaration par période |
+| `LiasseEdi` | UNIQUE(exerciceId, type) | un exemplaire par type de liasse |
 | `Piece` | empreinte (SHA-256) | anti-doublon de justificatif (RG4) |
 | `AuditLog.empreintePrecedente` | chaînage applicatif | piste d'audit NF Z 42-020 / NF 20-306 (RG5) |
 
@@ -177,15 +290,22 @@ CREATE TABLE "FluxBancaire" (
 
 | Table SQL | Modèle Prisma | Particularités |
 | --- | --- | --- |
-| `Societe` | `Societe` | racine multi-sociétés |
+| `Societe` | `Societe` | racine multi-sociétés ; `tvaDateEffet`, `dureeConservationAn` |
 | `Utilisateur` | `Utilisateur` | `passwordHash` Argon2id, `totpSecret` 2FA |
 | `Exercice` | `Exercice` | `planVersion` = version PCG (2026) |
 | `Compte` | `Compte` | plan de l'exercice |
 | `Journal` | `Journal` | codes BQ/CA/AC/VE/OD |
 | `Ecriture` | `Ecriture` | `empreinte` hash chaîné, relation nommée `EcritureCreateur` |
-| `LigneEcriture` | `LigneEcriture` | debit/credit `REAL` |
-| `Piece` | `Piece` | double rattachement (écriture ou flux) |
+| `LigneEcriture` | `LigneEcriture` | debit/credit `REAL`, `lettrage`/`dateLettrage` (AFF-04) |
+| `Piece` | `Piece` | double rattachement (écriture ou flux), `categorie` BAN-13/14 |
 | `RegleAffectation` | `RegleAffectation` | moteur d'affectation bancaire |
-| `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM |
+| `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) |
 | `AuditLog` | `AuditLog` | `ON DELETE SET NULL` sur utilisateur |
-| `FluxBancaire` | `FluxBancaire` | `montant` négatif = débit, `suggestion` JSON |
+| `FluxBancaire` | `FluxBancaire` | `montant` négatif = débit, `suggestion` JSON, `lienInterneId` BAN-07 |
+| `ConnexionBanque` | `ConnexionBanque` | consentement PSD2, SCA 90 j (BAN-02) |
+| `ModeleOD` | `ModeleOD` | OD récurrentes (OD-02), `lignes` JSON |
+| `ProfilRegularisation` | `ProfilRegularisation` | profils de régularisation, `lignes` JSON |
+| `Facture` | `Facture` | cycle de vie FE-02, `contenu`/`envoi` JSON |
+| `LigneFacture` | `LigneFacture` | `tauxTva`, `compteVente` (707) |
+| `DeclarationTva` | `DeclarationTva` | CA3/CA12, comptes 44571/44566/44551 |
+| `LiasseEdi` | `LiasseEdi` | liasse fiscale EDI, accusé archivé |
