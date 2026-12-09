@@ -358,11 +358,14 @@ export class AffectationComponent implements OnInit {
     this.selecteur = { fluxId: f.id, index: i, recherche: courant, presel: 0 };
   }
 
-  /** Recherche modifiée : reset de la présélection ; si un seul compte correspond, il est choisi directement. */
+  /** Recherche modifiée : si la saisie correspond exactement au n° d'un compte (ex. « 616 »), ce compte est
+   *  présélectionné sans clic — Entrée valide alors directement ; si un seul compte correspond, il est choisi directement. */
   onRecherche(): void {
     if (!this.selecteur) return;
-    this.selecteur.presel = 0;
     const filtres = this.comptesFiltres();
+    const q = this.selecteur.recherche.trim().toLowerCase();
+    const exact = filtres.findIndex((c) => String(c.code).toLowerCase() === q);
+    this.selecteur.presel = exact >= 0 ? exact : 0;
     if (filtres.length === 1) this.choisirCompte(filtres[0]);
   }
 
