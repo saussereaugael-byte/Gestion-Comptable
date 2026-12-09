@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
-| **Version du document** | 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
+| **Version du document** | 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
 | **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
 | **Thème de design** | **Iceberg** (voir §3) |
 
@@ -21,6 +21,7 @@ Développer une application comptable SaaS destinée aux TPE/PME françaises, co
 
 - **Utilisateur principal** : dirigeant ou comptable interne de TPE/PME ayant des compétences comptables.
 - **Utilisateur secondaire** : expert-comptable externe collaborant sur les dossiers.
+- **Administrateur** : valide ou refuse les demandes d'habilitation des nouveaux utilisateurs (§6.13).
 - **Autres profils** : collaborateurs avec droits restreints (saisie seule, ou lecture seule).
 
 ### 1.3 Périmètre général
@@ -121,7 +122,9 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 ├── 6.8  Configuration (clés API et paramètres société)
 ├── 6.9  Télétransmission EDI des formulaires fiscaux annuels
 ├── 6.10 Modules transverses (facturation clients, multi-sociétés, tableaux de bord)
-└── 6.11 Accessibilité numérique (RGAA 4.1.2) et déclaration d'accessibilité
+├── 6.11 Accessibilité numérique (RGAA 4.1.2) et déclaration d'accessibilité
+├── 6.12 Écran Société (récupération auto SIRET/SIREN, paramètres société, utilisateur actif)
+└── 6.13 Authentification et habilitations (P4 : auto-enregistrement, validation admin, mot de passe oublié)
 ```
 
 ---
@@ -311,6 +314,27 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | ACC-07 | **Structure** (thèmes 8/9) : doctype, `lang="fr"`, titre de page explicite et unique par écran, un seul h1 par page avec hiérarchie sans saut, listes structurées en listes réelles. |
 | ACC-08 | **Robustesse** (thèmes 1/6/7/10) : alternatives textuelles ou éléments décoratifs ignorés, liens à intitulés explicites, scripts compatibles technologies d'assistance avec messages de statut restitués (`aria-live`/`role="status"`), contenu lisible à 200 % de zoom et avec espacement de texte modifié. |
 
+### 6.12 Écran Société
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| STE-01 | **Écran dédié « Société »** dans le menu principal, regroupant les informations et paramètres de la société, accessible selon les droits de l'utilisateur. |
+| STE-02 | **Récupération automatique sur saisie du SIRET ou SIREN** : à la saisie d'un numéro SIRET (14 chiffres) ou SIREN (9 chiffres), l'application interroge un service public d'identification des entreprises (type API Sirene) et **pré-remplit automatiquement** dénomination, forme juridique, adresse du siège et autres informations disponibles. Contrôle de format et de clé de contrôle du numéro (9/14 chiffres + clé). **Mode dégradé** : saisie manuelle de tous les champs si le service est indisponible ou si le numéro est inconnu. Aucune clé d'API n'est codée en dur : la connexion au service public est configurée dans l'espace Configuration (CFG-01). |
+| STE-03 | Enregistrement des **paramètres société** sur cet écran (reprend CFG-07/08/09) : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, **type de société** (société numérique / SCI), date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation — avec affichage des **normes comptables françaises applicables** correspondantes (CFG-09). |
+| STE-04 | **Affichage sur le même écran des informations de l'utilisateur actif** : email, rôle (SAISIE / VALIDATION / CLOTURE / ADMINISTRATEUR) et société rattachée. |
+| STE-05 | L'écran Société respecte le RGAA AA (§6.11) : champs étiquetés, messages de récupération automatique restitués (`role="status"`), la récupération automatique reste **non bloquante** (saisie manuelle possible à tout moment). |
+
+### 6.13 Authentification et habilitations (Priorité 4)
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| AUT-01 | **Auto-enregistrement** : depuis l'écran de connexion, un nouvel utilisateur peut s'enregistrer en saisissant son **login, son mot de passe et son email**. Le compte est créé avec le statut **EN_ATTENTE** ; il ne peut **pas se connecter** tant que l'administrateur ne l'a pas validé. Un accusé d'enregistrement est affiché (« votre compte est en attente de validation par l'administrateur »). |
+| AUT-02 | **Notification administrateur** : une **cloche en haut à droite** de l'application affiche un badge avec le nombre de demandes d'habilitation en attente (visible uniquement pour un utilisateur avec le rôle ADMINISTRATEUR). |
+| AUT-03 | **Validation / refus** : depuis la cloche, l'administrateur ouvre la liste des demandes (login, email, date de demande) et peut **valider ou refuser** chaque demande. La décision est tracée (qui, quand, motif éventuel) ; l'utilisateur concerné en est informé. Une fois validé, l'utilisateur peut se connecter ; en cas de refus, le compte est désactivé (ou supprimé) avec trace. |
+| AUT-04 | **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse correspond bien à un utilisateur existant (et validé), un **email contenant un lien de réinitialisation** lui est envoyé. Réponse générique identique que l'email existe ou non, pour ne pas divulguer la liste des utilisateurs. |
+| AUT-05 | Le lien de réinitialisation embarque un **jeton à usage unique et à durée limitée** ; à l'ouverture, l'utilisateur définit un nouveau mot de passe (règles de complexité identiques à la création). Le jeton est invalidé après usage. |
+| AUT-06 | Sécurité : mots de passe **hachés** (Argon2id), jetons signés et expirables, aucune information sensible (mot de passe, jeton) jamais journalisée ni transmise en clair ; conformité RGPD (minimisation, information de l'utilisateur). Les nouveaux écrans (connexion, enregistrement, cloche) respectent le RGAA AA (§6.11) : cloche actionnable au clavier avec libellé explicite, badge complété d'un texte alternatif, formulaires étiquetés, messages restitués (`role="status"`/`role="alert"`). |
+
 ---
 
 ## 7. Exigences non fonctionnelles
@@ -335,6 +359,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | **P1 — MVP** | Socle comptable (§6.1), affectation bancaire + aide IA + rapprochement multi-lignes (§6.2), OD (§6.3), historique exercices (§6.4), connexion bancaire + justificatifs (§6.5), Configuration de base avec clé API IA (§6.8), accessibilité RGAA AA (§6.11) | Cœur du métier, usage quotidien ; l'accessibilité est une exigence réglementaire transversale. |
 | **P2** | Facturation électronique (§6.6), TVA activable/désactivable (§6.7), EDI fiscal annuel (§6.9), clés API associées en Configuration | Conformité réglementaire, différenciation forte. |
 | **P3** | Notes de frais, tableaux de bord avancés, espace collaboratif étendu | Montée en gamme. |
+| **P4** | Écran Société (§6.12 : récupération automatique des informations sur saisie SIRET/SIREN, paramètres société, affichage de l'utilisateur actif), volet authentification / habilitations (§6.13 : auto-enregistrement avec validation administrateur par cloche en haut à droite, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé. |
 
 ---
 
