@@ -32,7 +32,7 @@ import { ApiService } from "../api.service";
             <button class="btn-small" (click)="enregistrer(f.id)">Enregistrer</button>
             <button class="btn-small" (click)="tester(f.id)">Tester</button>
             <button class="btn-small" (click)="synchroniser(f.id)">Synchroniser</button>
-            <button class="btn-small" *ngIf="f.id === 'SHINE'" (click)="chargerIa(f.id)" [attr.aria-label]="'Charger les écritures via l’IA (connecteur Studio Shine) pour ' + f.nom">Charger via l’IA (Studio Shine)</button>
+            <button type="button" class="btn-ia-icon" *ngIf="f.id === 'SHINE'" (click)="chargerIa(f.id)" [title]="'Charger via l’IA (connecteur Studio Shine) — solution de secours pour ' + f.nom" [attr.aria-label]="'Charger les écritures via l’IA (connecteur Studio Shine, solution de secours) pour ' + f.nom"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 2 L11.7 8.3 L18 10 L11.7 11.7 L10 18 L8.3 11.7 L2 10 L8.3 8.3 Z" fill="#FFC107"/><path d="M18 13 L18.9 16.1 L22 17 L18.9 17.9 L18 21 L17.1 17.9 L14 17 L17.1 16.1 Z" fill="#FFC107"/></svg></button>
             <button class="btn-small danger" (click)="supprimer(f.id)" [attr.aria-label]="'Supprimer la connexion ' + f.nom">Supprimer</button>
           </td>
         </tr>
@@ -136,7 +136,12 @@ import { ApiService } from "../api.service";
     </section>
 
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
-  `
+  `,
+  styles: [`
+    .btn-ia-icon { background: none; border: none; padding: 4px; margin: 0 2px; cursor: pointer; border-radius: 6px; line-height: 0; vertical-align: middle; }
+    .btn-ia-icon:hover { background: var(--ice-note-bg); }
+    .btn-ia-icon:focus-visible { outline: 3px solid var(--ice-accent); outline-offset: 2px; }
+  `]
 })
 export class BanqueComponent implements OnInit {
   fournisseurs: any[] = [];
