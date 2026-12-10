@@ -14,10 +14,19 @@ const prisma = new PrismaClient();
 let token = "";
 const H = () => ({ Authorization: `Bearer ${token}` });
 
+// Format RÉEL du connecteur Studio (Billy/Shine) : camelCase, bankLines, entryDate AAAA-MM-JJ,
+// description, amount toujours positif + side "debit"/"credit" (constaté en live 12/2026).
 const STUDIO_BANK_LINES = [
-  { id: "TSTUDIO-2025-1", amount: -100.0, date: "2025-03-15", entry_date: "2025-03-15", label: "PRLV TEST 2025", iban: "FR76TSTUDIO" },
-  { id: "TSTUDIO-2026-1", amount: -42.9, date: "2026-11-05", entry_date: "2026-11-05", label: "CARTE TEST 2026", iban: "FR76TSTUDIO" },
-  { id: "TSTUDIO-2026-2", amount: 1500.0, date: "2026-11-06", entry_date: "2026-11-06", label: "VIR ENTRANT TEST 2026", iban: "FR76TSTUDIO" },
+  { id: "TSTUDIO-2025-1", amount: 100.0, side: "debit", entryDate: "2025-03-15", description: "PRLV TEST 2025", accountIban: "FR76TSTUDIO" },
+  { id: "TSTUDIO-2026-1", amount: 42.9, side: "debit", entryDate: "2026-11-05", description: "CARTE TEST 2026", accountIban: "FR76TSTUDIO" },
+  { id: "TSTUDIO-2026-2", amount: 1500.0, side: "credit", entryDate: "2026-11-06", description: "VIR ENTRANT TEST 2026", accountIban: "FR76TSTUDIO" },
+];
+
+// Format de l'API directe Shine /1.0 (transactions) : date AAAA-MM-JJ, amount déjà signé.
+const SHINE_DIRECT_TX = [
+  { id: "TSTUDIO-2025-1", amount: -100.0, date: "2025-03-15", description: "PRLV TEST 2025", iban: "FR76TSTUDIO" },
+  { id: "TSTUDIO-2026-1", amount: -42.9, date: "2026-11-05", description: "CARTE TEST 2026", iban: "FR76TSTUDIO" },
+  { id: "TSTUDIO-2026-2", amount: 1500.0, date: "2026-11-06", description: "VIR ENTRANT TEST 2026", iban: "FR76TSTUDIO" },
 ];
 
 function mockFetch(opts: { shineOk?: boolean; studioStatus?: number } = {}) {
@@ -28,9 +37,9 @@ function mockFetch(opts: { shineOk?: boolean; studioStatus?: number } = {}) {
       return opts.shineOk ? json({ access_token: "tok-test" }) : json({ error: "invalid_client" }, 401);
     }
     if (u.includes("api.shine.fr/1.0/accounts") && !u.includes("transactions")) return json([{ id: "acc-1", iban: "FR76TSTUDIO" }]);
-    if (u.includes("api.shine.fr/1.0/accounts/acc-1/transactions")) return json(STUDIO_BANK_LINES);
+    if (u.includes("api.shine.fr/1.0/accounts/acc-1/transactions")) return json(SHINE_DIRECT_TX);
     if (u.includes("studio.test") && u.includes("bank_list_bank_lines")) {
-      return json({ bank_lines: STUDIO_BANK_LINES }, opts.studioStatus ?? 200);
+      return json({ bankLines: STUDIO_BANK_LINES, page: 1, pageCount: 1, total: STUDIO_BANK_LINES.length }, opts.studioStatus ?? 200);
     }
     return json({}, 404);
   });
@@ -67,6 +76,16 @@ describe("BAN-17 — Repli IA via le connecteur Studio Shine quand la connexion 
     const flux = await prisma.fluxBancaire.findMany({ where: { reference: { startsWith: "TSTUDIO" } } });
     expect(flux.length).toBe(2);
     expect(flux.every((f) => f.date.endsWith("/2026"))).toBe(true);
+
+    // Le format live du connecteur (amount positif + side) doit être normalisé :
+    // date JJ/MM/AAAA et montant signé (négatif = débit) attendu par LigneCsvBancaire.
+    const carte = flux.find((f) => f.reference === "TSTUDIO-2026-1")!;
+    const vir = flux.find((f) => f.reference === "TSTUDIO-2026-2")!;
+    expect(carte.date).toBe("05/11/2026");
+    expect(carte.montant).toBe(-42.9); // side "debit" → montant négatif
+    expect(carte.libelle).toBe("CARTE TEST 2026");
+    expect(vir.date).toBe("06/11/2026");
+    expect(vir.montant).toBe(1500); // side "credit" → montant positif
     vi.unstubAllGlobals();
   });
 
@@ -84,11 +103,24 @@ describe("BAN-17 — Repli IA via le connecteur Studio Shine quand la connexion 
     vi.unstubAllGlobals();
   });
 
-  it("si le connecteur Studio est indisponible aussi → erreur explicite (422)", async () => {
+  it("si le connecteur Studio est indisponible aussi → erreur explicite (503)", async () => {
     vi.stubGlobal("fetch", mockFetch({ shineOk: false, studioStatus: 503 }));
     const r = await request(app).post("/api/v1/connexions-bancaires/SHINE/synchroniser").set(H()).send({ annee: 2026 });
     expect(r.status).toBe(503);
     expect(r.body.message).toMatch(/shine_4aaf/);
+    vi.unstubAllGlobals();
+  });
+
+  it("si la passerelle Studio est injoignable au niveau réseau (fetch failed) → 503 explicite, pas un 422 opaque", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes("api.shine.fr")) return { ok: false, status: 401, json: async () => ({ error: "invalid_client" }) };
+      throw new TypeError("fetch failed"); // panne réseau vers STUDIO_CONNECTORS_URL
+    }));
+    const r = await request(app).post("/api/v1/connexions-bancaires/SHINE/synchroniser").set(H()).send({ annee: 2026 });
+    expect(r.status).toBe(503);
+    expect(r.body.message).toMatch(/injoignable/);
+    expect(r.body.message).toMatch(/fetch failed/);
     vi.unstubAllGlobals();
   });
 });

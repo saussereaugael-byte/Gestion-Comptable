@@ -122,22 +122,34 @@ export async function suggestionAffectationIA(
   const extraitComptes = comptes
     .map((c) => `${c.code} ${c.libelle}`)
     .join("\n");
-  const sens = flux.montant < 0 ? "débit (sortie d'argent)" : "crédit (entrée d'argent)";
+  const sens = flux.montant < 0 ? "DÉBIT bancaire (sortie d'argent)" : "CRÉDIT bancaire (entrée d'argent)";
+  // date JJ/MM/AAAA → mois en clair, pour la règle « T4 en janvier »
+  const partiesDate = String(flux.date ?? "").split("/");
+  const MOIS_FR = ["", "janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  const mois = MOIS_FR[Number(partiesDate[1])] ?? "";
   const rep = await chatIA(
     societeId,
     [
       {
         role: "system",
         content:
-          "Tu es l'assistant comptable d'une SCI française (PCG). On te donne un flux bancaire et un extrait du plan comptable. " +
+          "Tu es l'assistant comptable d'une société française (PCG). On te donne un flux bancaire (libellé, montant signé, date, tiers) et un extrait du plan comptable. " +
           "Propose l'écriture de banque (journal BQ) en JSON STRICT, sans aucun texte autour : " +
-          '{"lignes":[{"compteCode":"…","libelle":"…","debit":0,"credit":0}],"rule":"…"} ' +
-          "Règles : la contrepartie banque est toujours le compte 512 ; un débit bancaire = charge en débit + crédit 512 ; un crédit bancaire = débit 512 + produit/créance en crédit. " +
-          "N'utilise que des comptes présents dans l'extrait. Le total débit = total crédit = abs(montant).",
+          '{"lignes":[{"compteCode":"…","libelle":"…","debit":0,"credit":0,"auxiliaire":"…"}],"rule":"…"} ' +
+          // --- Sens débit/crédit (impératif) ---
+          "RÈGLE DE SENS : la contrepartie banque est toujours le compte 512. Un flux au DÉBIT (montant négatif, sortie d'argent) = charge ou actif en DÉBIT + crédit 512. " +
+          "Un flux au CRÉDIT (montant positif, entrée d'argent) = débit 512 + produit, encaissement ou créance en CRÉDIT. Total débit = total crédit = abs(montant). " +
+          "N'utilise que des comptes présents dans l'extrait ; mets l'auxiliaire 40x (fournisseur) ou 41x (client) quand le tiers est identifié. " +
+          // --- Analyse du libellé, du tiers et du mois ---
+          "Analyse le LIBELLÉ, le TIERS et le MOIS de l'écriture avant de choisir les comptes : " +
+          "• mots-clés : « DIV » = dividende (produit financier 76x ou compte d'associé 457 selon le sens) ; « T1/T2/T3/T4 » = échéance trimestrielle, T4 = 4e trimestre de l'année précédente ; " +
+          "• MOIS : si l'écriture est en JANVIER et que le libellé contient « T4 », il s'agit de la RÉGULARISATION d'une facture à établir / non parvenue de l'exercice précédent (comptes 4181/4187 fournisseurs, 4481/4487 clients, 486/487 constatés d'avance) — PAS d'une charge de janvier ; " +
+          "• TYPE DE TIERS à identifier dans le libellé ou le champ tiers : banque (frais bancaires 627, agios 66x) ; SCPI (loyers 61/70 en charge, dividendes 76x en produit) ; société numérique (prestations 606/706, abonnements 613…) ; État / service des impôts (taxes 63x, TVA 445x, IS 695). Adapte le compte au type de tiers détecté. " +
+          'Le champ "rule" doit citer la règle appliquée (mot-clé détecté, type de tiers, sens, mois) — ex. « T4 en janvier → régularisation facture à établir exercice N-1 ».',
       },
       {
         role: "user",
-        content: `Flux : libellé="${flux.libelle}", montant=${flux.montant} EUR (${sens}), date=${flux.date}${flux.reference ? `, référence=${flux.reference}` : ""}${flux.tiers ? `, tiers=${flux.tiers}` : ""}\n\nExtrait du plan comptable :\n${extraitComptes}`,
+        content: `Flux : libellé="${flux.libelle}", montant=${flux.montant} EUR (${sens}), date=${flux.date}${mois ? `, mois=${mois}` : ""}${flux.reference ? `, référence=${flux.reference}` : ""}${flux.tiers ? `, tiers=${flux.tiers}` : ""}\n\nExtrait du plan comptable :\n${extraitComptes}`,
       },
     ],
     { temperature: 0.1, maxTokens: 600 }

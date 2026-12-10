@@ -221,11 +221,19 @@ async function studioFetch(societeId: number, connecteur: string, outil: string,
   const apiKey = await studioApiKey(societeId);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
-  return fetch(`${base}/${connecteur}/tools/${outil}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
+  try {
+    return await fetch(`${base}/${connecteur}/tools/${outil}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+    });
+  } catch (err) {
+    // Erreur réseau (fetch failed) → erreur structurée explicite au lieu d'un 422 opaque
+    throw Object.assign(
+      new Error(`Passerelle des connecteurs Studio injoignable (${(err as Error).message}) — vérifier STUDIO_CONNECTORS_URL et l'accès réseau depuis le serveur`),
+      { status: 503 }
+    );
+  }
 }
 
 /** Comptes bancaires du connecteur Studio : env CONNECTEUR_STUDIO_SHINE_ACCOUNT, sinon découverte via setting_list_accounts. */
@@ -268,17 +276,24 @@ export async function rapatrierViaConnecteurStudio(
       });
       if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
       const body = (await res.json()) as any;
-      const brut: any[] = body.bank_lines ?? body.result?.bank_lines ?? body.content ?? [];
+      // Le connecteur renvoie du camelCase : bankLines / entryDate / description / amount + side
+      const brut: any[] = body.bankLines ?? body.bank_lines ?? body.result?.bank_lines ?? body.content ?? [];
       for (const l of brut) {
-        const aaaa = String(l.entry_date ?? l.date ?? "").slice(0, 4);
+        // Normalisation vers le format attendu en import (LigneCsvBancaire) :
+        // date JJ/MM/AAAA et montant SIGNÉ (négatif = débit). En live, amount est toujours
+        // positif et le sens est porté par side ("debit"/"credit").
+        const rawDate = String(l.entryDate ?? l.entry_date ?? l.date ?? "");
+        const aaaa = rawDate.slice(0, 4);
         if (annee && aaaa !== String(annee)) continue; // BAN-18 : filtre année aussi côté app
-        const [a, m, j] = String(l.entry_date ?? l.date ?? "").split("-");
+        const [a, m, j] = rawDate.split("-"); // AAAA-MM-JJ → JJ/MM/AAAA
+        const montantBrut = Number(l.amount);
+        const montant = l.side === "debit" ? -Math.abs(montantBrut) : l.side === "credit" ? Math.abs(montantBrut) : montantBrut;
         lignes.push({
           reference: l.id ? String(l.id) : null,
           date: `${j}/${m}/${a}`,
           libelle: String(l.label ?? l.description ?? "Opération bancaire"),
-          montant: Number(l.amount),
-          iban: String(l.iban ?? l.account_iban ?? ""),
+          montant,
+          iban: String(l.iban ?? l.account_iban ?? l.accountIban ?? ""),
           pieceNom: null,
           contrepartie: l.counterparty ?? null,
         });
