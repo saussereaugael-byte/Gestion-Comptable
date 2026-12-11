@@ -25,6 +25,10 @@ export function signToken(user: { id: number; email: string; role: string; socie
   });
 }
 
+export function verifyToken(token: string): { sub: number; email: string; role: string; societeId: number } {
+  return jwt.verify(token, JWT_SECRET) as any;
+}
+
 export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header || !header.startsWith("Bearer ")) {
