@@ -59,9 +59,9 @@ function mockFetchShine(opts: { tokenStatus?: number } = {}) {
   return vi.fn(async (url: string, init?: any) => {
     const u = String(url);
     const json = async (body: any, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
-    if (u.includes("api.shine.fr/oauth/token")) return json(SHINE_TOKEN, opts.tokenStatus ?? 200);
-    if (u.includes("api.shine.fr/1.0/me")) return json({ id: "me" });
-    if (u.includes("/1.0/accounts") && !u.includes("transactions")) return json(SHINE_ACCOUNTS);
+    if (u.includes("api.shine.fr/v2/authentication/oauth2/token")) return json(SHINE_TOKEN, opts.tokenStatus ?? 200);
+    if (u.includes("public.api.shine.fr/me")) return json({ id: "me" });
+    if (u.includes("public.api.shine.fr/accounts") && !u.includes("transactions")) return json(SHINE_ACCOUNTS);
     if (u.includes("transactions")) return json(SHINE_TXS);
     return json({}, 404);
   });

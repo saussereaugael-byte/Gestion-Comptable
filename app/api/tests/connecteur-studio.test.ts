@@ -33,11 +33,11 @@ function mockFetch(opts: { shineOk?: boolean; studioStatus?: number } = {}) {
   return vi.fn(async (url: string, init?: any) => {
     const u = String(url);
     const json = async (body: any, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
-    if (u.includes("api.shine.fr/oauth/token")) {
+    if (u.includes("api.shine.fr/v2/authentication/oauth2/token")) {
       return opts.shineOk ? json({ access_token: "tok-test" }) : json({ error: "invalid_client" }, 401);
     }
-    if (u.includes("api.shine.fr/1.0/accounts") && !u.includes("transactions")) return json([{ id: "acc-1", iban: "FR76TSTUDIO" }]);
-    if (u.includes("api.shine.fr/1.0/accounts/acc-1/transactions")) return json(SHINE_DIRECT_TX);
+    if (u.includes("public.api.shine.fr/accounts") && !u.includes("transactions")) return json([{ id: "acc-1", iban: "FR76TSTUDIO" }]);
+    if (u.includes("public.api.shine.fr/accounts/acc-1/transactions")) return json(SHINE_DIRECT_TX);
     if (u.includes("studio.test") && u.includes("bank_list_bank_lines")) {
       return json({ bankLines: STUDIO_BANK_LINES, page: 1, pageCount: 1, total: STUDIO_BANK_LINES.length }, opts.studioStatus ?? 200);
     }

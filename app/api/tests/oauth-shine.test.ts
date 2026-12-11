@@ -20,13 +20,13 @@ function mockFetchShineOauth(opts: { tokenStatus?: number } = {}) {
   return vi.fn(async (url: string, init?: any) => {
     const u = String(url);
     const json = async (body: any, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) });
-    if (u.includes("api.shine.fr/oauth/token")) {
+    if (u.includes("api.shine.fr/v2/authentication/oauth2/token")) {
       const body = String(init?.body ?? "");
       if (body.includes("grant_type=authorization_code")) return json({ access_token: "tok-oauth", refresh_token: "ref-1", expires_in: 3600 }, opts.tokenStatus ?? 200);
       if (body.includes("grant_type=refresh_token")) return json({ access_token: "tok-refresh", expires_in: 3600 });
       return json({ access_token: "tok-cc" });
     }
-    if (u.includes("api.shine.fr/1.0/me")) return json({ id: "me" });
+    if (u.includes("public.api.shine.fr/me")) return json({ id: "me" });
     return json({}, 404);
   });
 }
@@ -45,11 +45,11 @@ afterAll(async () => {
 });
 
 describe("OAuth2 Shine par redirection (authorization_code)", () => {
-  it("GET .../SHINE/oauth/autoriser renvoie une URL api.shine.fr/oauth/authorize avec state", async () => {
+  it("GET .../SHINE/oauth/autoriser renvoie une URL api.shine.fr/v2/authentication/oauth2/authorize avec state", async () => {
     const r = await request(app).get("/api/v1/connexions-bancaires/SHINE/oauth/autoriser").set(H());
     expect(r.status).toBe(200);
     const u = new URL(r.body.url);
-    expect(u.origin + u.pathname).toBe("https://api.shine.fr/oauth/authorize");
+    expect(u.origin + u.pathname).toBe("https://api.shine.fr/v2/authentication/oauth2/authorize");
     expect(u.searchParams.get("response_type")).toBe("code");
     expect(u.searchParams.get("client_id")).toBe("cid-test");
     expect(u.searchParams.get("state")).toMatch(/^[0-9a-f]{48}$/);
@@ -98,7 +98,7 @@ describe("OAuth2 Shine par redirection (authorization_code)", () => {
     );
     expect(repliToken.length).toBe(0);
     // L'appel à l'API Shine part bien avec l'access_token reçu par la redirection OAuth.
-    const appelMe = fetchMock.mock.calls.find(([u]) => String(u).includes("api.shine.fr/1.0/me"));
+    const appelMe = fetchMock.mock.calls.find(([u]) => String(u).includes("public.api.shine.fr/me"));
     expect((appelMe?.[1]?.headers as any)?.Authorization).toBe("Bearer tok-oauth");
   });
 });

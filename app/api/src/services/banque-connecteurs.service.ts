@@ -137,7 +137,7 @@ async function synchroniserQonto(societeId: number, utilisateurId?: number) {
 
 // ---------- Shine (OAuth2 : redirection authorization_code, repli client_credentials) ----------
 
-const SHINE_OAUTH_BASE = "https://api.shine.fr";
+const SHINE_OAUTH_BASE = "https://api.shine.fr/v2/authentication/oauth2";
 const SERVICE_OAUTH_STATE = "BANQUE_SHINE_OAUTH";
 const DUREE_STATE_OAUTH_MS = 10 * 60 * 1000;
 
@@ -170,7 +170,7 @@ export async function shineOauthAutorisation(societeId: number, utilisateurId?: 
     create: { societeId, service: SERVICE_OAUTH_STATE, valeurChiffree: valeur },
   });
   const url =
-    `${SHINE_OAUTH_BASE}/oauth/authorize?` +
+    `${SHINE_OAUTH_BASE}/authorize?` +
     new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: shineRedirectUri(), state }).toString();
   await audit(utilisateurId, "OAUTH_BANQUE_AUTORISATION", "fournisseur:SHINE");
   return { url };
@@ -199,7 +199,7 @@ export async function shineOauthCallback(code: string, state: string, utilisateu
   const clientId = shineClientId(precedent);
   const clientSecret = shineClientSecret(precedent);
   if (!clientId) throw Object.assign(new Error("Client ID Shine requis (Configuration ou SHINE_CLIENT_ID)"), { status: 422 });
-  const res = await fetch(`${SHINE_OAUTH_BASE}/oauth/token`, {
+  const res = await fetch(`${SHINE_OAUTH_BASE}/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({
@@ -235,7 +235,7 @@ async function shineToken(societeId: number, id: Record<string, string>): Promis
   const expireLe = Number(id.expireLe ?? 0);
   if (id.accessToken && (!expireLe || expireLe - 60_000 > Date.now())) return id.accessToken;
   if (id.refreshToken) {
-    const res = await fetch(`${SHINE_OAUTH_BASE}/oauth/token`, {
+    const res = await fetch(`${SHINE_OAUTH_BASE}/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -261,7 +261,7 @@ async function shineToken(societeId: number, id: Record<string, string>): Promis
     }
   }
   if (shineClientId(id) && shineClientSecret(id)) {
-    const res = await fetch(`${SHINE_OAUTH_BASE}/oauth/token`, {
+    const res = await fetch(`${SHINE_OAUTH_BASE}/token`, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ grant_type: "client_credentials", client_id: shineClientId(id), client_secret: shineClientSecret(id) }),
@@ -273,7 +273,7 @@ async function shineToken(societeId: number, id: Record<string, string>): Promis
 }
 
 async function shineFetch(token: string, path: string) {
-  return fetch(`https://api.shine.fr/1.0/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+  return fetch(`https://public.api.shine.fr/${path}`, { headers: { Authorization: `Bearer ${token}` } });
 }
 
 async function testerShine(societeId: number) {
