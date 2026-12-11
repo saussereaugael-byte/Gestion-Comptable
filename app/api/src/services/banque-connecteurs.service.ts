@@ -346,12 +346,12 @@ async function studioApiKey(societeId: number): Promise<string> {
 }
 
 async function studioFetch(societeId: number, connecteur: string, outil: string, body: Record<string, unknown>) {
-  const base = (process.env.STUDIO_CONNECTORS_URL ?? "https://connectors.mistral.ai/v1").replace(/\/$/, "");
+  const base = (process.env.STUDIO_CONNECTORS_URL ?? "https://api.mistral.ai/v1/connectors").replace(/\/$/, "");
   const apiKey = await studioApiKey(societeId);
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   try {
-    return await fetch(`${base}/${connecteur}/tools/${outil}`, {
+    return await fetch(`${base}/${connecteur}/tools/${outil}/call`, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
