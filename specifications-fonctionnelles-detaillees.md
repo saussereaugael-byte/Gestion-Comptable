@@ -222,7 +222,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 
 | ID | Exigence fonctionnelle |
 |---|---|
-| BAN-01 | Agrégation bancaire sécurisée via open banking (PSD2), banques françaises et européennes, multi-comptes et multi-banques par société, rafraîchissement quotidien. |
+| BAN-01 | Agrégation bancaire sécurisée via open banking (PSD2), banques françaises et européennes, multi-comptes et multi-banques par société, rafraîchissement quotidien. Pour **Shine**, connexion possible par **redirection OAuth2** (authorization_code) : l'utilisateur est redirigé vers Shine, y consent, et l'application récupère le token d'accès via le callback — sans saisie manuelle de clés côté banque. |
 | BAN-02 | Authentification forte (SCA) : consentement, renouvellement tous les 90 jours, rappels avant expiration, reconnexion simplifiée. |
 | BAN-03 | Historique à l'import : jusqu'à 90 jours (PSD2), plus profond selon les banques ; gestion des doublons et des mises à jour de statut. |
 | BAN-04 | **Récupération automatique des pièces justificatives** déposées sur l'espace client de la banque (avis d'opération, ordres de virement, avis de prélèvement, talons de chèques, RIB, contrats de crédit) avec rattachement automatique à l'écriture bancaire correspondante (référence, date, montant). |
