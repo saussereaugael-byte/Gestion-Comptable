@@ -40,8 +40,11 @@ function mockFetch(opts: { shineOk?: boolean; studioStatus?: number } = {}) {
     if (u.includes("public.api.shine.fr/accounts/acc-1/transactions")) return json(SHINE_DIRECT_TX);
     if (u.includes("studio.test") && u.includes("bank_list_bank_lines")) {
       // Le service appelle is_reconciled=false puis true : une ligne n'est que dans l'un des deux.
+      // Comme le vrai tool Billy : une requête ne porte que sur l'année de min_entry_date.
       const args = JSON.parse(String(init?.body ?? "{}")).arguments ?? {};
-      const lines = args.is_reconciled === true ? [] : STUDIO_BANK_LINES;
+      const annee = String(args.min_entry_date ?? "").slice(0, 4);
+      const toutes = args.is_reconciled === true ? [] : STUDIO_BANK_LINES;
+      const lines = annee ? toutes.filter((l) => String(l.entryDate ?? "").startsWith(annee)) : toutes;
       return json({ bankLines: lines, page: 1, pageCount: 1, total: lines.length }, opts.studioStatus ?? 200);
     }
     return json({}, 404);
@@ -52,6 +55,7 @@ beforeAll(async () => {
   token = await loginTest();
   process.env.CONNECTEUR_STUDIO_SHINE = "shine_4aaf";
   process.env.STUDIO_CONNECTORS_URL = "https://studio.test/v1";
+  process.env.STUDIO_FETCH_DELAY_MS = "0";
   await prisma.fluxBancaire.deleteMany({ where: { reference: { startsWith: "TSTUDIO" } } });
   await prisma.cleApi.deleteMany({ where: { service: "BANQUE_SHINE" } });
   await request(app).put("/api/v1/connexions-bancaires/SHINE").set(H()).send({ identifiants: { clientId: "cid-test", clientSecret: "cs-test" } });
@@ -103,6 +107,16 @@ describe("BAN-17 — Repli IA via le connecteur Studio Shine quand la connexion 
     const f2025 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TSTUDIO-2025-1" } });
     expect(f2025.date).toBe("15/03/2025");
     expect(f2025.montant).toBe(-100);
+    vi.unstubAllGlobals();
+  });
+
+  it("GET .../SHINE/annees-disponibles renvoie les années présentes chez le connecteur + la plus ancienne (BAN-18)", async () => {
+    vi.stubGlobal("fetch", mockFetch({ shineOk: false }));
+    const r = await request(app).get("/api/v1/connexions-bancaires/SHINE/annees-disponibles").set(H());
+    expect(r.status).toBe(200);
+    expect(r.body.mode).toBe("IA_CONNECTEUR");
+    expect(r.body.annees).toEqual([2026, 2025]);
+    expect(r.body.plusAncienne).toBe(2025);
     vi.unstubAllGlobals();
   });
 

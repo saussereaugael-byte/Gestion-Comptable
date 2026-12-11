@@ -13,11 +13,12 @@ import { ApiService } from "../api.service";
 
     <section aria-labelledby="t-fournisseurs">
       <h2 id="t-fournisseurs">Fournisseurs supportés (BAN-01)</h2>
-      <label for="annee">Année à charger (BAN-18) — si sélectionnée, seules les écritures bancaires de cette année sont chargées :</label>
+      <label for="annee">Année à charger (BAN-18) — « Toutes les années » récupère depuis la plus ancienne écriture disponible ; sinon, seules les écritures de l'année choisie sont chargées :</label>
       <select id="annee" name="annee" [(ngModel)]="anneeSelectionnee">
         <option [ngValue]="''">Toutes les années</option>
-        <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
+        <option *ngFor="let a of anneesFiltre" [ngValue]="a">{{ a }}</option>
       </select>
+      <button type="button" class="btn-ia-icon" (click)="identifierAnneeAncienne()" title="Interroger le connecteur Studio Shine : années disponibles et plus ancienne écriture" [attr.aria-label]="'Identifier les années disponibles et la plus ancienne écriture chez Shine via le connecteur Studio'"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 2 L11.7 8.3 L18 10 L11.7 11.7 L10 18 L8.3 11.7 L2 10 L8.3 8.3 Z" fill="#FFC107"/><path d="M18 13 L18.9 16.1 L22 17 L18.9 17.9 L18 21 L17.1 17.9 L14 17 L17.1 16.1 Z" fill="#FFC107"/></svg></button>
       <table>
         <caption class="sr-only">Fournisseurs de connexion bancaire et leur état</caption>
         <tr><th scope="col">Fournisseur</th><th scope="col">État</th><th scope="col">Identifiants</th><th scope="col">Actions</th></tr>
@@ -152,7 +153,14 @@ export class BanqueComponent implements OnInit {
   rapprochement: any[] = [];
   nouvelle = { banque: "", compteIban: "" };
   annees: number[] = [];
+  anneesDisponibles: number[] = []; // années réellement présentes chez le connecteur Studio (bouton IA)
+  plusAncienne: number | null = null;
   anneeSelectionnee: number | "" = "";
+
+  /** Années proposées dans le filtre : celles du connecteur si connues, sinon les exercices ouverts. */
+  get anneesFiltre(): number[] {
+    return this.anneesDisponibles.length > 0 ? this.anneesDisponibles : this.annees;
+  }
   dragOver: Record<string, boolean> = {};
   statutExport = "";
   statutFactures = "";
@@ -203,6 +211,20 @@ export class BanqueComponent implements OnInit {
     this.api.synchroniserBanque(f, this.anneeSelectionnee === "" ? undefined : this.anneeSelectionnee).subscribe({
       next: (r: any) => (this.statut = `${f} (${r.mode ?? "OK"}${r.annee ? `, année ${r.annee}` : ""}) : ${r.importes ?? 0} importées, ${r.doublons ?? 0} doublons`),
       error: (e) => (this.statut = `Erreur synchro : ${e.error?.message ?? e.message}`),
+    });
+  }
+  /** BAN-18 : interroge le connecteur Studio Shine pour connaître les années disponibles et la plus ancienne écriture. */
+  identifierAnneeAncienne(): void {
+    this.statut = "SHINE : interrogation du connecteur Studio pour les années disponibles…";
+    this.api.anneesDisponiblesBanque("SHINE").subscribe({
+      next: (r: any) => {
+        this.anneesDisponibles = (r.annees ?? []).slice().sort((a: number, b: number) => a - b);
+        this.plusAncienne = r.plusAncienne ?? null;
+        // Par défaut on part de la plus ancienne écriture disponible.
+        if (this.anneeSelectionnee === "" && this.plusAncienne) this.anneeSelectionnee = this.plusAncienne;
+        this.statut = `SHINE : ${r.totalLignes ?? 0} écritures sur ${r.comptes ?? 0} compte(s) — années disponibles : ${this.anneesDisponibles.join(", ") || "—"}, plus ancienne : ${this.plusAncienne ?? "—"}. Filtre réglé sur « ${this.anneeSelectionnee || "Toutes les années"} ».`;
+      },
+      error: (e) => (this.statut = `Erreur années disponibles : ${e.error?.message ?? e.message}`),
     });
   }
   /** BAN-17 : chargement IA direct via le connecteur Studio Shine (sans connexion directe). */

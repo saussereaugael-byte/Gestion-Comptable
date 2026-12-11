@@ -194,6 +194,10 @@ export class ApiService {
   chargerIaBanque(fournisseur: string, annee?: number) {
     return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/charger-ia`, annee ? { annee } : {}, { headers: this.headers() });
   }
+  /** BAN-18 : années réellement disponibles chez le connecteur Studio (peuple le filtre « Année à charger »). */
+  anneesDisponiblesBanque(fournisseur: string) {
+    return this.http.get(`${this.base}/connexions-bancaires/${fournisseur}/annees-disponibles`, { headers: this.headers() });
+  }
   changerMotDePasse(ancien: string, nouveau: string) {
     return this.http.post(`${this.base}/auth/changer-mot-de-passe`, { ancien, nouveau }, { headers: this.headers() });
   }

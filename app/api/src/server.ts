@@ -27,7 +27,7 @@ import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
 } from "./services/banque.service";
 import {
-  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, fournisseurValide, FOURNISSEURS,
+  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
 import { parametreTva, setParametreTva, calculerDeclaration, validerDeclaration, listerDeclarations } from "./services/tva.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
@@ -964,6 +964,22 @@ app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddlewar
   } catch (err) {
     const st = (err as any).status ?? 422;
     res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
+  }
+});
+
+// BAN-18 : années réellement disponibles chez le connecteur Studio Shine (peuple le filtre « Année à charger »)
+app.get("/api/v1/connexions-bancaires/:fournisseur/annees-disponibles", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    if (!fournisseurValide(req.params.fournisseur)) {
+      return res.status(404).json({ code: "INCONNU", message: "Fournisseur inconnu" });
+    }
+    if (req.params.fournisseur.toUpperCase() !== "SHINE") {
+      return res.status(422).json({ code: "UNPROCESSABLE", message: "Les années disponibles via connecteur Studio ne sont prévues que pour SHINE" });
+    }
+    res.json(await anneesDisponiblesStudio(req.user!.societeId));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: "ECHEC_ANNEE_DISPONIBLES", message: (err as Error).message });
   }
 });
 

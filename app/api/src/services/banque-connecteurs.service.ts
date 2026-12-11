@@ -351,6 +351,8 @@ async function studioFetch(societeId: number, connecteur: string, outil: string,
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   try {
+    // Throttle : le gateway renvoie 429 si on enchaîne les appels trop vite (scan multi-années).
+    await new Promise((r) => setTimeout(r, Number(process.env.STUDIO_FETCH_DELAY_MS ?? 300)));
     // Le gateway MCP attend { "arguments": {...} } (body à plat = arguments manquants côté tool).
     return await fetch(`${base}/${connecteur}/tools/${outil}/call`, {
       method: "POST",
@@ -412,6 +414,104 @@ async function comptesBancairesStudio(societeId: number, connecteur: string): Pr
   }
 }
 
+/**
+ * Liste toutes les bank lines d'un compte bancaire Studio pour une plage de dates
+ * (le tool ne renvoie qu'une année à la fois : sans max_entry_date, la période
+ * par défaut est l'année de min_entry_date, et sans min, l'année en cours).
+ */
+async function listerBankLinesStudio(
+  societeId: number,
+  connecteur: string,
+  accountId: string,
+  minDate: string,
+  maxDate: string
+): Promise<any[]> {
+  const brut: any[] = [];
+  // is_reconciled=false ET true : on importe tout l'historique (les réconciliées aussi),
+  // le dédoublonnage se fait par référence côté persistance.
+  for (const isReconciled of [false, true]) {
+    let page = 1;
+    for (;;) {
+      const res = await studioFetch(societeId, connecteur, "bank_list_bank_lines", {
+        account_id: accountId,
+        min_entry_date: minDate,
+        max_entry_date: maxDate,
+        page,
+        page_size: 1000,
+        status: null, // booked + pending
+        is_reconciled: isReconciled,
+      });
+      if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répond ${res.status}`), { status: res.status });
+      const body = payloadStudio(await res.json());
+      const lignes: any[] = body.bankLines ?? body.bank_lines ?? body.result?.bank_lines ?? [];
+      brut.push(...lignes);
+      const pageCount = Number(body.pageCount ?? 1);
+      if (lignes.length === 0 || page >= pageCount) break;
+      page++;
+    }
+  }
+  return brut;
+}
+
+/** Normalise une bank line Studio (camelCase : entryDate/amount+side) vers LigneCsvBancaire (JJ/MM/AAAA, montant signé). */
+function normaliserLigneStudio(l: any, anneeFiltre?: number): LigneCsvBancaire | null {
+  const rawDate = String(l.entryDate ?? l.entry_date ?? l.date ?? "");
+  const aaaa = rawDate.slice(0, 4);
+  if (anneeFiltre && aaaa !== String(anneeFiltre)) return null; // BAN-18 : filtre année aussi côté app
+  const [a, m, j] = rawDate.split("-"); // AAAA-MM-JJ → JJ/MM/AAAA
+  const montantBrut = Number(l.amount);
+  const montant = l.side === "debit" ? -Math.abs(montantBrut) : l.side === "credit" ? Math.abs(montantBrut) : montantBrut;
+  return {
+    reference: l.id ? String(l.id) : null,
+    date: `${j}/${m}/${a}`,
+    libelle: String(l.label ?? l.description ?? "Opération bancaire"),
+    montant,
+    iban: String(l.iban ?? l.account_iban ?? l.accountIban ?? ""),
+    pieceNom: null,
+    contrepartie: l.counterparty ?? null,
+  };
+}
+
+/**
+ * Années disponibles chez le connecteur Studio (BAN-18) : le tool ne renvoie qu'une année
+ * à la fois, on scanne donc l'année en cours jusqu'à il y a 11 ans pour détecter les années
+ * réellement présentes (page_size=1, une requête par année et par compte).
+ */
+export async function anneesDisponiblesStudio(
+  societeId: number
+): Promise<{ mode: "IA_CONNECTEUR"; connecteur: string; comptes: number; totalLignes: number; annees: number[]; plusAncienne: number | null }> {
+  const connecteur = connecteurStudioShineId();
+  if (!connecteur) throw Object.assign(new Error("Connecteur Studio Shine non configuré (CONNECTEUR_STUDIO_SHINE)"), { status: 422 });
+  const comptes = await comptesBancairesStudio(societeId, connecteur);
+  const anneeEnCours = new Date().getFullYear();
+  const anneesTestees: number[] = [];
+  for (let a = anneeEnCours; a >= anneeEnCours - 11; a--) anneesTestees.push(a);
+  const presentes = new Set<number>();
+  let totalLignes = 0;
+  for (const accountId of comptes) {
+    for (const a of anneesTestees) {
+      const res = await studioFetch(societeId, connecteur, "bank_list_bank_lines", {
+        account_id: accountId,
+        min_entry_date: `${a}-01-01`,
+        max_entry_date: `${a}-12-31`,
+        page: 1,
+        page_size: 1,
+        status: null,
+        is_reconciled: false,
+      });
+      if (!res.ok) continue; // année sans données ou erreur ponctuelle : on passe
+      const body = payloadStudio(await res.json());
+      const total = Number(body.total ?? (body.bankLines ?? []).length ?? 0);
+      if (total > 0) {
+        presentes.add(a);
+        totalLignes += total;
+      }
+    }
+  }
+  const annees = [...presentes].sort((x, y) => y - x);
+  return { mode: "IA_CONNECTEUR", connecteur, comptes: comptes.length, totalLignes, annees, plusAncienne: annees.length ? annees[annees.length - 1] : null };
+}
+
 export async function rapatrierViaConnecteurStudio(
   societeId: number,
   annee: number | undefined,
@@ -419,53 +519,18 @@ export async function rapatrierViaConnecteurStudio(
 ): Promise<{ mode: "IA_CONNECTEUR"; connecteur: string; annee: number | null; importes: number; doublons: number; dejaEnComptabilite: number; virementsInternes: number; comptes: number }> {
   const connecteur = connecteurStudioShineId();
   if (!connecteur) throw Object.assign(new Error("Connecteur Studio Shine non configuré (CONNECTEUR_STUDIO_SHINE)"), { status: 422 });
-  const minDate = annee ? `${annee}-01-01` : "";
-  const maxDate = annee ? `${annee}-12-31` : "";
   const comptes = await comptesBancairesStudio(societeId, connecteur);
+  // Sans année demandée : on charge toutes les années réellement disponibles chez Shine
+  // (le tool ne renvoie que l'année en cours par défaut), de la plus ancienne à la plus récente.
+  const anneesCibles: number[] = annee ? [annee] : (await anneesDisponiblesStudio(societeId)).annees;
   const lignes: LigneCsvBancaire[] = [];
   for (const accountId of comptes) {
-    // is_reconciled=true ET false : on importe tout l'historique (les réconciliées aussi),
-    // le dédoublonnage se fait par référence côté persistance.
-    for (const isReconciled of [false, true]) {
-      let page = 1;
-      for (;;) {
-        const res = await studioFetch(societeId, connecteur, "bank_list_bank_lines", {
-          account_id: accountId,
-          min_entry_date: minDate,
-          max_entry_date: maxDate,
-          page,
-          page_size: 1000,
-          status: null, // booked + pending
-          is_reconciled: isReconciled,
-        });
-        if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
-        const body = payloadStudio(await res.json());
-        // Le connecteur renvoie du camelCase : bankLines / entryDate / description / amount + side
-        const brut: any[] = body.bankLines ?? body.bank_lines ?? body.result?.bank_lines ?? [];
-        for (const l of brut) {
-        // Normalisation vers le format attendu en import (LigneCsvBancaire) :
-        // date JJ/MM/AAAA et montant SIGNÉ (négatif = débit). En live, amount est toujours
-        // positif et le sens est porté par side ("debit"/"credit").
-        const rawDate = String(l.entryDate ?? l.entry_date ?? l.date ?? "");
-        const aaaa = rawDate.slice(0, 4);
-        if (annee && aaaa !== String(annee)) continue; // BAN-18 : filtre année aussi côté app
-        const [a, m, j] = rawDate.split("-"); // AAAA-MM-JJ → JJ/MM/AAAA
-        const montantBrut = Number(l.amount);
-        const montant = l.side === "debit" ? -Math.abs(montantBrut) : l.side === "credit" ? Math.abs(montantBrut) : montantBrut;
-        lignes.push({
-          reference: l.id ? String(l.id) : null,
-          date: `${j}/${m}/${a}`,
-          libelle: String(l.label ?? l.description ?? "Opération bancaire"),
-          montant,
-          iban: String(l.iban ?? l.account_iban ?? l.accountIban ?? ""),
-          pieceNom: null,
-          contrepartie: l.counterparty ?? null,
-        });
+    for (const a of anneesCibles) {
+      const brut = await listerBankLinesStudio(societeId, connecteur, accountId, `${a}-01-01`, `${a}-12-31`);
+      for (const l of brut) {
+        const n = normaliserLigneStudio(l, a);
+        if (n) lignes.push(n);
       }
-      const pageCount = Number(body.pageCount ?? body.pagination?.pageCount ?? 1);
-      if (brut.length === 0 || page >= pageCount) break;
-      page++;
-    }
     }
   }
   const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
