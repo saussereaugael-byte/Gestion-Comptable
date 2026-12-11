@@ -1,1 +1,310 @@
-[object Object]
+// Schéma Prisma — cible production : PostgreSQL (provider à switching dans datasource).
+// MVP local : sqlite pour la démo.
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Societe {
+  id                    Int                @id @default(autoincrement())
+  denomination          String
+  siren                 String
+  formeJuridique        String             @default("SCI")
+  regimeFiscal          String             @default("IS") // IS | IR
+  regimeTva             String             @default("REEL_NORMAL") // REEL_NORMAL | REEL_SIMPLIFIE | FRANCHISE | NON_ASSUJETTI
+  typeSociete           String             @default("NUMERIQUE") // NUMERIQUE | SCI
+  seuilImmobilisation   Float              @default(500)
+  dateOuvertureExercice String // JJ/MM/AAAA de l'exercice en cours
+  guideInterne          String? // guide de comptabilité interne (markdown)
+  tvaDateEffet          String? // JJ/MM/AAAA — prise d effet du régime TVA (TVA-03)
+  dureeConservationAn   Int                @default(10) // BAN-09 : conservation 10 ans
+  utilisateurs          Utilisateur[]
+  exercices             Exercice[]
+  journaux              Journal[]
+  regles                RegleAffectation[]
+  clesApi               CleApi[]
+  factures              Facture[]
+  declarationsTva       DeclarationTva[]
+  liassesEdi            LiasseEdi[]
+  createdAt             DateTime           @default(now())
+}
+
+model Utilisateur {
+  id              Int        @id @default(autoincrement())
+  email           String     @unique
+  passwordHash    String // Argon2id
+  totpSecret      String? // 2FA TOTP (optionnel au MVP)
+  role            String     @default("SAISIE") // SAISIE | VALIDATION | CLOTURE
+  societeId       Int
+  societe         Societe    @relation(fields: [societeId], references: [id])
+  auditLogs       AuditLog[]
+  ecrituresCreees Ecriture[] @relation("EcritureCreateur")
+  createdAt       DateTime   @default(now())
+}
+
+model Exercice {
+  id              Int              @id @default(autoincrement())
+  societeId       Int
+  societe         Societe          @relation(fields: [societeId], references: [id])
+  annee           Int
+  dateOuverture   String
+  dateCloture     String?
+  verrouille      Boolean          @default(false)
+  planVersion     String           @default("2026") // version du PCG selon date d'ouverture
+  comptes         Compte[]
+  ecritures       Ecriture[]
+  declarationsTva DeclarationTva[]
+  liassesEdi      LiasseEdi[]
+  createdAt       DateTime         @default(now())
+
+  @@unique([societeId, annee])
+}
+
+model Compte {
+  id         Int             @id @default(autoincrement())
+  exerciceId Int
+  exercice   Exercice        @relation(fields: [exerciceId], references: [id])
+  code       String
+  libelle    String
+  classe     Int
+  sensUsuel  String          @default("mixte") // debit | credit | mixte
+  lignes     LigneEcriture[]
+
+  @@unique([exerciceId, code])
+}
+
+model Journal {
+  id        Int        @id @default(autoincrement())
+  societeId Int
+  societe   Societe    @relation(fields: [societeId], references: [id])
+  code      String // BQ, CA, AC, VE, OD
+  libelle   String
+  ecritures Ecriture[]
+
+  @@unique([societeId, code])
+}
+
+model Ecriture {
+  id         Int             @id @default(autoincrement())
+  exerciceId Int
+  exercice   Exercice        @relation(fields: [exerciceId], references: [id])
+  journalId  Int
+  journal    Journal         @relation(fields: [journalId], references: [id])
+  numero     String
+  date       String // JJ/MM/AAAA
+  libelle    String
+  origine    String          @default("MANUELLE") // MANUELLE | REGLE | BANQUE | OD | EDI
+  statut     String          @default("BROUILLARD") // BROUILLARD | VALIDEE | ANNULEE
+  empreinte  String? // hash chaîné (piste d'audit)
+  createdBy  Int?
+  createur   Utilisateur?    @relation("EcritureCreateur", fields: [createdBy], references: [id])
+  lignes     LigneEcriture[]
+  pieces     Piece[]
+  createdAt  DateTime        @default(now())
+
+  @@unique([exerciceId, numero])
+}
+
+model LigneEcriture {
+  id           Int      @id @default(autoincrement())
+  ecritureId   Int
+  ecriture     Ecriture @relation(fields: [ecritureId], references: [id])
+  compteId     Int
+  compte       Compte   @relation(fields: [compteId], references: [id])
+  auxiliaire   String?
+  libelle      String
+  debit        Float    @default(0)
+  credit       Float    @default(0)
+  analytique   String?
+  lettrage     String? // code de lettrage bancaire (AFF-04)
+  dateLettrage String? // JJ/MM/AAAA
+}
+
+model Piece {
+  id           Int           @id @default(autoincrement())
+  ecritureId   Int?
+  ecriture     Ecriture?     @relation(fields: [ecritureId], references: [id])
+  fluxId       Int?
+  flux         FluxBancaire? @relation(fields: [fluxId], references: [id])
+  societeId    Int
+  nom          String
+  type         String
+  empreinte    String // anti-doublon (SHA-256 du contenu)
+  stockage     String        @default("LOCAL") // LOCAL | S3
+  chemin       String? // chemin relatif de stockage (MVP local)
+  texteExtrait String? // indexation : texte extrait du document (BAN-05)
+  categorie    String? // dépôt sur l'écran bancaire : FACTURE | RELEVE (BAN-13/14)
+  createdAt    DateTime      @default(now())
+}
+
+model RegleAffectation {
+  id         Int     @id @default(autoincrement())
+  societeId  Int
+  societe    Societe @relation(fields: [societeId], references: [id])
+  nom        String
+  critere    String // libelle_contient | montant | tiers | frequence
+  valeur     String
+  compteCode String
+  actif      Boolean @default(true)
+}
+
+model CleApi {
+  id             Int      @id @default(autoincrement())
+  societeId      Int
+  societe        Societe  @relation(fields: [societeId], references: [id])
+  service        String // IA | BANQUE | FACTURATION | EDI
+  valeurChiffree String // chiffrée au repos (AES-256-GCM)
+  dateExpiration String?
+  createdAt      DateTime @default(now())
+
+  @@unique([societeId, service])
+}
+
+model AuditLog {
+  id                  Int          @id @default(autoincrement())
+  date                DateTime     @default(now())
+  utilisateurId       Int?
+  utilisateur         Utilisateur? @relation(fields: [utilisateurId], references: [id])
+  action              String
+  entite              String
+  empreintePrecedente String?
+}
+
+model ModeleOD {
+  id            Int      @id @default(autoincrement())
+  societeId     Int
+  nom           String
+  frequence     String   @default("MENSUELLE") // MENSUELLE | TRIMESTRIELLE | SEMESTRIELLE | ANNUELLE
+  prochaineDate String // JJ/MM/AAAA de la prochaine génération
+  journalCode   String   @default("OD")
+  lignes        String // JSON de LigneInput[] (modèle modifiable avant validation — OD-02)
+  actif         Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
+
+// Profil de régularisation prédéfini : structure d'OD avec comptes débiteur/créditeur
+// préenregistrés. À la saisie, l'utilisateur choisit le profil puis ne saisit que
+// les montants et le libellé.
+model ProfilRegularisation {
+  id          Int      @id @default(autoincrement())
+  societeId   Int
+  nom         String
+  description String   @default("")
+  // JSON : [{ compteCode, auxiliaire?, libelle, sens: "DEBIT" | "CREDIT" }]
+  lignes      String
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  @@unique([societeId, nom])
+}
+
+model FluxBancaire {
+  id            Int      @id @default(autoincrement())
+  societeId     Int
+  compteIban    String   @default("FR76-****")
+  date          String
+  libelle       String
+  montant       Float // négatif = débit
+  devise        String   @default("EUR")
+  reference     String?
+  pieceNom      String?
+  statut        String   @default("A_AFFECTER")
+  ecritureId    Int?
+  suggestion    String? // JSON de la suggestion IA (mock MVP)
+  tiers         String? // fournisseur / créancier / client déduit du libellé (AFF-09)
+  lienInterneId Int? // virement interne rattaché (BAN-07)
+  createdAt     DateTime @default(now())
+  pieces        Piece[]
+}
+
+model ConnexionBanque {
+  id                      Int      @id @default(autoincrement())
+  societeId               Int
+  banque                  String // agrégateur PSD2 (ex. Powens/Bridge) ou nom de la banque
+  compteIban              String
+  consentementDu          String // JJ/MM/AAAA — SCA (BAN-02)
+  consentementExpireLe    String // JJ/MM/AAAA — renouvellement tous les 90 jours
+  statut                  String   @default("ACTIF") // ACTIF | SCA_A_RENOUVELER | EXPIRE | REVOCATION
+  dernierRafraichissement String?
+  actif                   Boolean  @default(true)
+  createdAt               DateTime @default(now())
+}
+
+model Facture {
+  id          Int            @id @default(autoincrement())
+  societeId   Int
+  societe     Societe        @relation(fields: [societeId], references: [id])
+  exerciceId  Int?
+  numero      String // séquence par société et par annee (FE/TRV-01)
+  type        String         @default("FACTURE") // DEVIS | FACTURE | AVOIR
+  clientNom   String
+  clientSiren String? // contrôle FE-05
+  date        String // JJ/MM/AAAA
+  echeance    String? // JJ/MM/AAAA
+  statut      String         @default("BROUILLON") // BROUILLON | DEPOSEE | REJETEE | LUE | ACCEPTEE (cycle de vie FE-02)
+  mentionTva  String? // ex. « TVA non applicable, art. 293 B du CGI » (TVA-02)
+  totalHt     Float          @default(0)
+  totalTva    Float          @default(0)
+  totalTtc    Float          @default(0)
+  contenu     String? // JSON : lignes, taux, format d'échange (couche d'adaptation FE-01)
+  envoi       String? // JSON : statut passerelle + accusé de réception (EDI-05)
+  ecritureId  Int?
+  createdAt   DateTime       @default(now())
+  lignes      LigneFacture[]
+
+  @@unique([societeId, numero])
+}
+
+model LigneFacture {
+  id           Int     @id @default(autoincrement())
+  factureId    Int
+  facture      Facture @relation(fields: [factureId], references: [id])
+  libelle      String
+  quantite     Float   @default(1)
+  prixUnitaire Float
+  tauxTva      Float   @default(20) // TVA-05 : taux réduit possible
+  compteVente  String? // 707 par défaut
+}
+
+model DeclarationTva {
+  id            Int      @id @default(autoincrement())
+  societeId     Int
+  societe       Societe  @relation(fields: [societeId], references: [id])
+  exerciceId    Int
+  exercice      Exercice @relation(fields: [exerciceId], references: [id])
+  periode       String // AAAA-MM (CA3) ou AAAA (CA12)
+  type          String // CA3 | CA12 (TVA-04)
+  statut        String   @default("BROUILLON") // BROUILLON | VALIDEE | TRANSMISE
+  caHt          Float    @default(0)
+  tvaCollectee  Float    @default(0) // 44571
+  tvaDeductible Float    @default(0) // 44566 + 44551
+  tvaDue        Float    @default(0)
+  creditTva     Float    @default(0)
+  acompte       Float    @default(0) // TVA-05 : acomptes
+  solde         Float    @default(0)
+  detail        String? // JSON de la déclaration (zones CA3/CA12)
+  createdAt     DateTime @default(now())
+
+  @@unique([exerciceId, periode])
+}
+
+model LiasseEdi {
+  id         Int      @id @default(autoincrement())
+  societeId  Int
+  societe    Societe  @relation(fields: [societeId], references: [id])
+  exerciceId Int
+  exercice   Exercice @relation(fields: [exerciceId], references: [id])
+  type       String // 2050 | 2033 | 2065 | 2035 | 2042 | 2044 | 2072 (EDI-01)
+  statut     String   @default("BROUILLON") // BROUILLON | VALIDE | DEPOSE | ACCEPTE | REJET (EDI-05/08)
+  contenu    String? // JSON de la liasse générée (EDI-02)
+  controles  String? // JSON des contrôles de cohérence (EDI-03)
+  accuse     String? // accusé de réception archivé (EDI-05)
+  envoyeLe   String? // JJ/MM/AAAA HH:MM
+  createdAt  DateTime @default(now())
+
+  @@unique([exerciceId, type])
+}
