@@ -12,6 +12,11 @@
 Application comptable TPE/PME : front Angular (`app/web`), API REST Node/TypeScript/Express/Prisma (`app/api`),
 maquettes HTML (`maquettes/`), spécifications (`docs/`). Base **SQLite** en local (MVP), **PostgreSQL** cible production.
 
+## Points d'attention à l'ouverture du dépôt
+
+- **`app/api/src/server.ts` et `app/web/src/app/api.service.ts` sont corrompus dans ce dépôt GitHub** (contenu littéral `[object Object]`, 15 octets — identique sur `origin/main`). Le point d'entrée Express et le service HTTP Angular n'y figurent pas : ne pas tenter de les « réparer » depuis ce dépôt. Conséquences : tout routeur ajouté sous `app/api/src/routes/` doit être monté dans `server.ts` sur le chemin canonique local, et les appels API du front doivent être alignés sur le `ApiService` du checkout local (clé de token, base d'URL).
+- **Flux OAuth2 Shine par redirection** livré en branche de travail (voir ticket associé) : `app/api/src/routes/banque-oauth.ts` à monter via `app.use("/api/v1/connexions-bancaires", banqueOauthRouter)`, bouton « Se connecter à Shine » dans `banque.component.ts` (suppose la clé `compta_token` dans `localStorage` — à aligner sur `ApiService`), tests `app/api/tests/oauth-shine.test.ts` écrits mais **non exécutés** (pas de `node_modules` dans le sandbox) — lancer `npm test` dans `app/api` sur le poste local.
+
 ## Pour qui et comment lire ce dépôt
 
 - **Humain** : `README.md`, `GUIDE-UTILISATION.md`, et les schémas visuels Mermaid dans `docs/modeles/` (rendus automatiquement sur GitHub).
