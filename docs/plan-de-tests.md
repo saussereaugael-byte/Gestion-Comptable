@@ -93,6 +93,7 @@
 | ECART-TRI-01 | Grand livre trié chronologiquement | **CORRIGÉ**, test réactivé. |
 | ECART-SOC-06 | Auto-validation désormais autorisée (créateur = validateur accepté) | **ASSOUPLI** (décision produit 12/2026), test inversé. |
 | ECART-OD-04 | Annulation par OD inverse traçable | **CORRIGÉ**, test réactivé. |
+| ECART-CFG | Clés API AES-256-GCM au repos, JWT_SECRET sans fallback | **CORRIGÉ**, test ajouté. |
 | ECART-NUM | Numérotation par exercice global, pas de séquence **par journal** | **CORRIGÉ** — séquence par journal (count filtré par code journal), testé dans `tests/banque.test.ts`. |
 | ECART-BAN-QONTO / ECART-BAN-SHINE | Connexions bancaires réelles Qonto et Shine (BAN-01/02/03/10) non livrées | **CORRIGÉ** — connecteurs natifs livrés, 15 tests réactivés et verts (`tests/connexions-banques.test.ts`). |
 
