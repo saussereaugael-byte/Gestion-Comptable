@@ -2,8 +2,8 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 (12/2026 : ajout axe 3 OD-07/OD-08 — sélecteur compte pop-up formulaire OD + profils de régularisation prédéfinis) |
-| **Références** | `cahier-des-charges.md` (CDC), `specifications-fonctionnelles-detaillees.md` (SFD v1.1), `maquettes/` (écrans 01–14), `docs/specifications-techniques-detaillees.md` (STD v1.2) |
+| **Version** | 1.4 (12/2026 : axe 12 — tests de conformité de la maquette 15 « Organisation », `tests/maquettes-organisation.test.ts` (ORG-01…06 + RGAA de base)) ; 1.3 (12/2026 : ajout axe 3 OD-07/OD-08 — sélecteur compte pop-up formulaire OD + profils de régularisation prédéfinis) |
+| **Références** | `cahier-des-charges.md` (CDC), `specifications-fonctionnelles-detaillees.md` (SFD v1.1), `maquettes/` (écrans 01–15), `docs/specifications-techniques-detaillees.md` (STD v1.2) |
 | **Périmètre testé** | Application sur `main` : API Node/Express/Prisma (`app/api`) + front Angular (`app/web`) |
 | **Outil** | Vitest + Supertest (API), build Angular en CI, RGAA manuel/assisté à tracer |
 
@@ -57,6 +57,17 @@
 
 - Maquettes conformes (skip link, focus visible, labels, `th scope`, contrastes mesurés, 4 visuels + switch). **Front Angular P2 livré : 13 écrans** (01 tableau de bord, 02 affectation, 03 OD, 04 états, 05 clôture, 06 historique, 07 banque, 08 FE, 09 TVA, 10 EDI, 11 configuration, 12 facturation clients, 14 déclaration d'accessibilité) + **4 visuels saisonniers** (sélection auto selon la date + switch persisté, `ThemeService` + `data-theme`). Tableaux `caption`/`th scope`, formulaires labellisés, `aria-live` sur les statuts, puces IA au clavier, skip link. Audit lecteur d'écran NVDA+Firefox / VoiceOver+Safari / zoom 200 % à tracer manuellement (maquette 14).
 
+### Axe 12 — Page Organisation (ORG-01…06) — conformité de la maquette → `tests/maquettes-organisation.test.ts`
+
+- **Maquette statique `maquettes/15-organisation.html`** (page non livrée en front) vérifiée par tests automatisés (lecture de fichiers, aucune BDD) :
+  - RGAA de base (ORG-06 / ACC-01…08) : doctype, `lang="fr"`, `<title>` unique, un seul `<h1>`, skip link `#contenu`, fil d'Ariane, `label for` sur chaque champ, `th scope="col"`, `<caption>` sur le tableau des rôles.
+  - ORG-01 : les 4 volets présents (informations société, guide de comptabilité interne, normes comptables, droits & rôles).
+  - ORG-02 : volet guide **sans aucun champ d'édition** (`input`/`textarea`/`select` interdits dans la section) + avertissement « chaque année ».
+  - ORG-03 : volet normes avec référentiels (ANC 2014-03, NF Z 42-020, art. 289 CGI) et les deux types de société.
+  - ORG-04/05 : tableau des rôles listant les utilisateurs de la société (≥ 3 lignes), options SAISIE / VALIDATION / CLÔTURE, badge « vous » sur l'utilisateur courant, bouton « Enregistrer les rôles ».
+  - Référencement de la maquette 15 dans `index.html` et `README.md`.
+- **À livrer côté front/API** (SFD §6.14, STD v1.5 — routes cibles non livrées) : `GET /api/v1/organisation`, `GET /api/v1/utilisateurs` (filtré par `societeId` du JWT), `PUT /api/v1/utilisateurs/{id}/role` (rôle CLÔTURE requis + même société, 403 sinon, tracé `audit_log`).
+
 ## 3. Incohérences et écarts constatés
 
 ### 3.1 Documentaires (CDC/SFD/maquettes)
@@ -96,6 +107,8 @@
 | ECART-CFG | Clés API AES-256-GCM au repos, JWT_SECRET sans fallback | **CORRIGÉ**, test ajouté. |
 | ECART-NUM | Numérotation par exercice global, pas de séquence **par journal** | **CORRIGÉ** — séquence par journal (count filtré par code journal), testé dans `tests/banque.test.ts`. |
 | ECART-BAN-QONTO / ECART-BAN-SHINE | Connexions bancaires réelles Qonto et Shine (BAN-01/02/03/10) non livrées | **CORRIGÉ** — connecteurs natifs livrés, 15 tests réactivés et verts (`tests/connexions-banques.test.ts`). |
+
+**Vérification conformité maquette 15 Organisation : `npx vitest run tests/maquettes-organisation.test.ts` → 9 passed, 0 failed (9 tests).**
 
 ## 4. Exécution
 
