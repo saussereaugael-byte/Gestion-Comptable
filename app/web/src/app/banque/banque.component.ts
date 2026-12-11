@@ -29,6 +29,7 @@ import { ApiService } from "../api.service";
             <input [id]="'id-' + f.id" type="password" [placeholder]="f.champsRequis.join(' + ')" [(ngModel)]="identifiants[f.id]" autocomplete="off" />
           </td>
           <td>
+            <button class="btn-small" *ngIf="f.id === 'SHINE'" (click)="connecterOauth(f.id)" [attr.aria-label]="'Se connecter à ' + f.nom + ' par redirection OAuth (récupération du token)'">Se connecter à Shine</button>
             <button class="btn-small" (click)="enregistrer(f.id)">Enregistrer</button>
             <button class="btn-small" (click)="tester(f.id)">Tester</button>
             <button class="btn-small" (click)="synchroniser(f.id)">Synchroniser</button>
@@ -165,6 +166,18 @@ export class BanqueComponent implements OnInit {
     this.api.banqueConnexions().subscribe({ next: (r: any) => (this.connexions = r.connexions ?? []) });
     this.api.rappelsSCA().subscribe({ next: (r: any) => (this.rappels = r.rappels ?? []) });
     this.api.exercices().subscribe({ next: (r: any) => (this.annees = (r.exercices ?? []).map((e: any) => e.annee)) });
+    const oauth = new URLSearchParams(window.location.search).get("oauth");
+    if (oauth === "SHINE_OK") this.statut = "SHINE : connexion OAuth réussie, token d'accès récupéré.";
+  }
+
+  /** Connexion Shine par redirection OAuth2 : récupère l'URL d'autorisation puis y envoie le navigateur (retour sur /banque?oauth=SHINE_OK). */
+  connecterOauth(f: string): void {
+    const token = localStorage.getItem("compta_token") ?? "";
+    this.statut = `${f} : préparation de la redirection vers Shine…`;
+    fetch(`api/v1/connexions-bancaires/${f}/oauth/autoriser`, { headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((r: any) => { window.location.href = r.url; })
+      .catch((e) => (this.statut = `Erreur connexion OAuth : ${e.message}`));
   }
 
   enregistrer(f: string): void {

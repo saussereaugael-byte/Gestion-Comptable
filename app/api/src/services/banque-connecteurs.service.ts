@@ -1,3 +1,5 @@
+import crypto from "crypto";
+
 import { PrismaClient } from "@prisma/client";
 
 import { chiffrer, dechiffrer } from "../chiffrement";
@@ -67,13 +69,15 @@ export async function supprimerIdentifiants(societeId: number, fournisseur: stri
   const cle = await prisma.cleApi.findFirst({ where: { societeId, service } });
   if (!cle) throw Object.assign(new Error("Aucune connexion enregistrée pour ce fournisseur"), { status: 404 });
   await prisma.cleApi.delete({ where: { id: cle.id } });
+  const state = await prisma.cleApi.findFirst({ where: { societeId, service: SERVICE_OAUTH_STATE } });
+  if (state) await prisma.cleApi.delete({ where: { id: state.id } });
   await audit(utilisateurId, "SUPPRESSION_BANQUE", `fournisseur:${fournisseur.toUpperCase()}`);
   return { ok: true };
 }
 
 async function identifiantsDe(societeId: number, fournisseur: string): Promise<Record<string, string>> {
   const cle = await prisma.cleApi.findFirst({ where: { societeId, service: serviceCle(fournisseur) } });
-  if (!cle) throw Object.assign(new Error(`Aucun identifiant enregistré pour ${fournisseur} — renseignez-les en Configuration`), { status: 422 });
+  if (!cle) throw Object.assign(new Error(`Aucun identifiant enregistré pour ${fournisseur} — renseignez-les en Configuration ou lancez la connexion par redirection OAuth`), { status: 422 });
   return JSON.parse(dechiffrer(cle.valeurChiffree));
 }
 
@@ -131,16 +135,141 @@ async function synchroniserQonto(societeId: number, utilisateurId?: number) {
   return { fournisseur: "QONTO", importes, doublons, comptes: comptes.length };
 }
 
-// ---------- Shine (OAuth2 client_credentials) ----------
+// ---------- Shine (OAuth2 : redirection authorization_code, repli client_credentials) ----------
 
-async function shineToken(id: Record<string, string>): Promise<string> {
-  const res = await fetch("https://api.shine.fr/oauth/token", {
+const SHINE_OAUTH_BASE = "https://api.shine.fr";
+const SERVICE_OAUTH_STATE = "BANQUE_SHINE_OAUTH";
+const DUREE_STATE_OAUTH_MS = 10 * 60 * 1000;
+
+function shineRedirectUri(): string {
+  return (
+    process.env.SHINE_OAUTH_REDIRECT_URI ??
+    `http://localhost:${process.env.PORT ?? "5060"}/api/v1/connexions-bancaires/SHINE/oauth/callback`
+  ).trim();
+}
+
+function shineClientId(id: Record<string, string>): string {
+  return (id.clientId ?? process.env.SHINE_CLIENT_ID ?? "").trim();
+}
+
+function shineClientSecret(id: Record<string, string>): string {
+  return (id.clientSecret ?? process.env.SHINE_CLIENT_SECRET ?? "").trim();
+}
+
+/** Lance la redirection vers Shine : renvoie l'URL d'autorisation (l'utilisateur s'y authentifie et consent chez Shine). */
+export async function shineOauthAutorisation(societeId: number, utilisateurId?: number): Promise<{ url: string }> {
+  const cle = await prisma.cleApi.findFirst({ where: { societeId, service: serviceCle("SHINE") } });
+  const id = cle ? (JSON.parse(dechiffrer(cle.valeurChiffree)) as Record<string, string>) : {};
+  const clientId = shineClientId(id);
+  if (!clientId) throw Object.assign(new Error("Client ID Shine requis (Configuration ou SHINE_CLIENT_ID)"), { status: 422 });
+  const state = crypto.randomBytes(24).toString("hex");
+  const valeur = chiffrer(JSON.stringify({ state, expireLe: Date.now() + DUREE_STATE_OAUTH_MS }));
+  await prisma.cleApi.upsert({
+    where: { societeId_service: { societeId, service: SERVICE_OAUTH_STATE } },
+    update: { valeurChiffree: valeur },
+    create: { societeId, service: SERVICE_OAUTH_STATE, valeurChiffree: valeur },
+  });
+  const url =
+    `${SHINE_OAUTH_BASE}/oauth/authorize?` +
+    new URLSearchParams({ response_type: "code", client_id: clientId, redirect_uri: shineRedirectUri(), state }).toString();
+  await audit(utilisateurId, "OAUTH_BANQUE_AUTORISATION", "fournisseur:SHINE");
+  return { url };
+}
+
+/** Callback Shine : échange le code d'autorisation contre un token d'accès, stocké chiffré (CleApi BANQUE_SHINE). */
+export async function shineOauthCallback(code: string, state: string, utilisateurId?: number) {
+  if (!code || !state) throw Object.assign(new Error("Paramètres code et state requis"), { status: 400 });
+  const lignes = await prisma.cleApi.findMany({ where: { service: SERVICE_OAUTH_STATE } });
+  let cible: { cleId: number; societeId: number; expireLe: number } | null = null;
+  for (const l of lignes) {
+    try {
+      const v = JSON.parse(dechiffrer(l.valeurChiffree)) as any;
+      if (v?.state === state) {
+        cible = { cleId: l.id, societeId: l.societeId, expireLe: Number(v.expireLe ?? 0) };
+        break;
+      }
+    } catch {
+      // entrée illisible : ignorée
+    }
+  }
+  if (!cible || cible.expireLe < Date.now()) throw Object.assign(new Error("state inconnu ou expiré — relancer la connexion Shine"), { status: 400 });
+  await prisma.cleApi.delete({ where: { id: cible.cleId } });
+  const existant = await prisma.cleApi.findFirst({ where: { societeId: cible.societeId, service: serviceCle("SHINE") } });
+  const precedent = existant ? (JSON.parse(dechiffrer(existant.valeurChiffree)) as Record<string, string>) : {};
+  const clientId = shineClientId(precedent);
+  const clientSecret = shineClientSecret(precedent);
+  if (!clientId) throw Object.assign(new Error("Client ID Shine requis (Configuration ou SHINE_CLIENT_ID)"), { status: 422 });
+  const res = await fetch(`${SHINE_OAUTH_BASE}/oauth/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "client_credentials", client_id: id.clientId, client_secret: id.clientSecret }),
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code,
+      redirect_uri: shineRedirectUri(),
+      client_id: clientId,
+      ...(clientSecret ? { client_secret: clientSecret } : {}),
+    }),
   });
-  if (!res.ok) throw Object.assign(new Error(`Shine oauth/token a répondu ${res.status}`), { status: res.status });
-  return ((await res.json()) as any).access_token;
+  if (!res.ok) throw Object.assign(new Error(`Shine oauth/token (authorization_code) a répondu ${res.status}`), { status: res.status });
+  const body = (await res.json()) as any;
+  if (!body.access_token) throw Object.assign(new Error("Shine n'a pas renvoyé d'access_token"), { status: 502 });
+  const maj: Record<string, string> = {
+    clientId,
+    clientSecret,
+    accessToken: String(body.access_token),
+    refreshToken: body.refresh_token ? String(body.refresh_token) : "",
+    expireLe: body.expires_in ? String(Date.now() + Number(body.expires_in) * 1000) : "",
+  };
+  const valeur = chiffrer(JSON.stringify(maj));
+  await prisma.cleApi.upsert({
+    where: { societeId_service: { societeId: cible.societeId, service: serviceCle("SHINE") } },
+    update: { valeurChiffree: valeur },
+    create: { societeId: cible.societeId, service: serviceCle("SHINE"), valeurChiffree: valeur },
+  });
+  await audit(utilisateurId, "OAUTH_BANQUE_CALLBACK", `fournisseur:SHINE societe:${cible.societeId}`);
+  return { ok: true, fournisseur: "SHINE" };
+}
+
+/** Token Shine : access_token valide, sinon refresh_token, sinon repli client_credentials. */
+async function shineToken(societeId: number, id: Record<string, string>): Promise<string> {
+  const expireLe = Number(id.expireLe ?? 0);
+  if (id.accessToken && (!expireLe || expireLe - 60_000 > Date.now())) return id.accessToken;
+  if (id.refreshToken) {
+    const res = await fetch(`${SHINE_OAUTH_BASE}/oauth/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "refresh_token",
+        refresh_token: id.refreshToken,
+        client_id: shineClientId(id),
+        ...(shineClientSecret(id) ? { client_secret: shineClientSecret(id) } : {}),
+      }),
+    });
+    if (res.ok) {
+      const body = (await res.json()) as any;
+      if (body.access_token) {
+        const maj: Record<string, string> = {
+          ...id,
+          accessToken: String(body.access_token),
+          refreshToken: body.refresh_token ? String(body.refresh_token) : id.refreshToken,
+          expireLe: body.expires_in ? String(Date.now() + Number(body.expires_in) * 1000) : id.expireLe,
+        };
+        const cle = await prisma.cleApi.findFirst({ where: { societeId, service: serviceCle("SHINE") } });
+        if (cle) await prisma.cleApi.update({ where: { id: cle.id }, data: { valeurChiffree: chiffrer(JSON.stringify(maj)) } });
+        return String(body.access_token);
+      }
+    }
+  }
+  if (shineClientId(id) && shineClientSecret(id)) {
+    const res = await fetch(`${SHINE_OAUTH_BASE}/oauth/token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "client_credentials", client_id: shineClientId(id), client_secret: shineClientSecret(id) }),
+    });
+    if (!res.ok) throw Object.assign(new Error(`Shine oauth/token a répondu ${res.status}`), { status: res.status });
+    return ((await res.json()) as any).access_token;
+  }
+  throw Object.assign(new Error("Aucun token Shine valide — lancer la connexion par redirection OAuth (« Se connecter à Shine »)"), { status: 422 });
 }
 
 async function shineFetch(token: string, path: string) {
@@ -149,7 +278,7 @@ async function shineFetch(token: string, path: string) {
 
 async function testerShine(societeId: number) {
   const id = await identifiantsDe(societeId, "SHINE");
-  const token = await shineToken(id);
+  const token = await shineToken(societeId, id);
   const res = await shineFetch(token, "me");
   if (!res.ok) throw Object.assign(new Error(`Shine me a répondu ${res.status}`), { status: res.status });
   return { ok: true, fournisseur: "SHINE" };
@@ -157,7 +286,7 @@ async function testerShine(societeId: number) {
 
 async function synchroniserShine(societeId: number, utilisateurId?: number, annee?: number) {
   const id = await identifiantsDe(societeId, "SHINE");
-  const token = await shineToken(id);
+  const token = await shineToken(societeId, id);
   const resComptes = await shineFetch(token, "accounts");
   if (!resComptes.ok) throw Object.assign(new Error(`Shine accounts a répondu ${resComptes.status}`), { status: resComptes.status });
   const comptes = (await resComptes.json()) as any[];
