@@ -89,10 +89,10 @@ describe("BAN-17 — Repli IA via le connecteur Studio Shine quand la connexion 
     const carte = flux.find((f) => f.reference === "TSTUDIO-2026-1")!;
     const vir = flux.find((f) => f.reference === "TSTUDIO-2026-2")!;
     expect(carte.date).toBe("05/11/2026");
-    expect(carte.montant).toBe(-42.9); // side "debit" → montant négatif
+    expect(carte.montant).toBe(42.9); // convention Studio : side "debit" = entrée (positif)
     expect(carte.libelle).toBe("CARTE TEST 2026");
     expect(vir.date).toBe("06/11/2026");
-    expect(vir.montant).toBe(1500); // side "credit" → montant positif
+    expect(vir.montant).toBe(-1500); // convention Studio : side "credit" = sortie (négatif)
     vi.unstubAllGlobals();
   });
 
@@ -106,7 +106,7 @@ describe("BAN-17 — Repli IA via le connecteur Studio Shine quand la connexion 
     expect(r.body.doublons).toBe(2);
     const f2025 = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TSTUDIO-2025-1" } });
     expect(f2025.date).toBe("15/03/2025");
-    expect(f2025.montant).toBe(-100);
+    expect(f2025.montant).toBe(100); // side "debit" = entrée (positif)
     vi.unstubAllGlobals();
   });
 

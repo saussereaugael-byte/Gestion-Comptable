@@ -460,7 +460,9 @@ function normaliserLigneStudio(l: any, anneeFiltre?: number): LigneCsvBancaire |
   if (anneeFiltre && aaaa !== String(anneeFiltre)) return null; // BAN-18 : filtre année aussi côté app
   const [a, m, j] = rawDate.split("-"); // AAAA-MM-JJ → JJ/MM/AAAA
   const montantBrut = Number(l.amount);
-  const montant = l.side === "debit" ? -Math.abs(montantBrut) : l.side === "credit" ? Math.abs(montantBrut) : montantBrut;
+  // Convention connecteur Studio (Billy) : side "debit" = ENTRÉE d'argent (crédit bancaire, positif),
+  // side "credit" = SORTIE (débit bancaire, négatif) — l'inverse de l'API directe Shine.
+  const montant = l.side === "debit" ? Math.abs(montantBrut) : l.side === "credit" ? -Math.abs(montantBrut) : montantBrut;
   return {
     reference: l.id ? String(l.id) : null,
     date: `${j}/${m}/${a}`,
