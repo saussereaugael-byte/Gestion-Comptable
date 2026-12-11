@@ -39,7 +39,10 @@ function mockFetch(opts: { shineOk?: boolean; studioStatus?: number } = {}) {
     if (u.includes("public.api.shine.fr/accounts") && !u.includes("transactions")) return json([{ id: "acc-1", iban: "FR76TSTUDIO" }]);
     if (u.includes("public.api.shine.fr/accounts/acc-1/transactions")) return json(SHINE_DIRECT_TX);
     if (u.includes("studio.test") && u.includes("bank_list_bank_lines")) {
-      return json({ bankLines: STUDIO_BANK_LINES, page: 1, pageCount: 1, total: STUDIO_BANK_LINES.length }, opts.studioStatus ?? 200);
+      // Le service appelle is_reconciled=false puis true : une ligne n'est que dans l'un des deux.
+      const args = JSON.parse(String(init?.body ?? "{}")).arguments ?? {};
+      const lines = args.is_reconciled === true ? [] : STUDIO_BANK_LINES;
+      return json({ bankLines: lines, page: 1, pageCount: 1, total: lines.length }, opts.studioStatus ?? 200);
     }
     return json({}, 404);
   });

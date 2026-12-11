@@ -351,10 +351,11 @@ async function studioFetch(societeId: number, connecteur: string, outil: string,
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   try {
+    // Le gateway MCP attend { "arguments": {...} } (body à plat = arguments manquants côté tool).
     return await fetch(`${base}/${connecteur}/tools/${outil}/call`, {
       method: "POST",
       headers,
-      body: JSON.stringify(body),
+      body: JSON.stringify({ arguments: body }),
     });
   } catch (err) {
     // Erreur réseau (fetch failed) → erreur structurée explicite au lieu d'un 422 opaque
@@ -365,16 +366,46 @@ async function studioFetch(societeId: number, connecteur: string, outil: string,
   }
 }
 
-/** Comptes bancaires du connecteur Studio : env CONNECTEUR_STUDIO_SHINE_ACCOUNT, sinon découverte via setting_list_accounts. */
+/**
+ * Extrait le vrai payload d'une réponse du gateway MCP : structuredContent,
+ * ou content[0].text (JSON sérialisé). Lève une erreur si isError=true
+ * (le gateway renvoie HTTP 200 même en cas d'erreur tool).
+ */
+function payloadStudio(body: any): any {
+  const meta = body?.metadata?.mcp_meta;
+  if (meta?.isError) {
+    const msg = Array.isArray(body?.content) ? body.content.map((c: any) => c?.text ?? "").join(" ") : "erreur inconnue";
+    throw Object.assign(new Error(`Connecteur Studio : ${msg}`), { status: 502 });
+  }
+  if (meta?.structuredContent) return meta.structuredContent;
+  if (Array.isArray(body?.content) && body.content[0]?.type === "text") {
+    try { return JSON.parse(body.content[0].text); } catch { /* retombe sur body */ }
+  }
+  return body;
+}
+
+/** Comptes bancaires du connecteur Studio : env CONNECTEUR_STUDIO_SHINE_ACCOUNT, sinon découverte via setting_list_accounts (filtré isBankAccount côté client, paginé). */
 async function comptesBancairesStudio(societeId: number, connecteur: string): Promise<string[]> {
   const accountEnv = (process.env.CONNECTEUR_STUDIO_SHINE_ACCOUNT ?? "").trim();
   if (accountEnv) return [accountEnv];
   try {
-    const res = await studioFetch(societeId, connecteur, "setting_list_accounts", { is_bank_account: true, page_size: 100 });
-    if (!res.ok) return [""]; // repli : appel tel quel (account_id vide), comme en MVP
-    const body = (await res.json()) as any;
-    const comptes: any[] = body?.accounts ?? body?.result?.accounts ?? body?.content ?? [];
-    const ids = comptes.map((c) => String(c?.id ?? c?.account_id ?? "")).filter(Boolean);
+    const ids: string[] = [];
+    let page = 1;
+    for (;;) {
+      const res = await studioFetch(societeId, connecteur, "setting_list_accounts", { is_bank_account: true, page_size: 100, page });
+      if (!res.ok) return [""]; // repli : appel tel quel (account_id vide), comme en MVP
+      const body = payloadStudio(await res.json());
+      const comptes: any[] = body?.accounts ?? body?.result?.accounts ?? [];
+      for (const c of comptes) {
+        if (c?.isBankAccount === true) {
+          const id = String(c?.id ?? c?.account_id ?? "");
+          if (id) ids.push(id);
+        }
+      }
+      const pageCount = Number(body?.pageCount ?? 1);
+      if (page >= pageCount) break;
+      page++;
+    }
     return ids.length > 0 ? ids : [""];
   } catch {
     return [""];
@@ -393,21 +424,25 @@ export async function rapatrierViaConnecteurStudio(
   const comptes = await comptesBancairesStudio(societeId, connecteur);
   const lignes: LigneCsvBancaire[] = [];
   for (const accountId of comptes) {
-    let page = 1;
-    for (;;) {
-      const res = await studioFetch(societeId, connecteur, "bank_list_bank_lines", {
-        account_id: accountId,
-        min_entry_date: minDate,
-        max_entry_date: maxDate,
-        page,
-        page_size: 1000,
-        status: null, // booked + pending
-      });
-      if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
-      const body = (await res.json()) as any;
-      // Le connecteur renvoie du camelCase : bankLines / entryDate / description / amount + side
-      const brut: any[] = body.bankLines ?? body.bank_lines ?? body.result?.bank_lines ?? body.content ?? [];
-      for (const l of brut) {
+    // is_reconciled=true ET false : on importe tout l'historique (les réconciliées aussi),
+    // le dédoublonnage se fait par référence côté persistance.
+    for (const isReconciled of [false, true]) {
+      let page = 1;
+      for (;;) {
+        const res = await studioFetch(societeId, connecteur, "bank_list_bank_lines", {
+          account_id: accountId,
+          min_entry_date: minDate,
+          max_entry_date: maxDate,
+          page,
+          page_size: 1000,
+          status: null, // booked + pending
+          is_reconciled: isReconciled,
+        });
+        if (!res.ok) throw Object.assign(new Error(`Connecteur Studio ${connecteur} a répondu ${res.status}`), { status: res.status });
+        const body = payloadStudio(await res.json());
+        // Le connecteur renvoie du camelCase : bankLines / entryDate / description / amount + side
+        const brut: any[] = body.bankLines ?? body.bank_lines ?? body.result?.bank_lines ?? [];
+        for (const l of brut) {
         // Normalisation vers le format attendu en import (LigneCsvBancaire) :
         // date JJ/MM/AAAA et montant SIGNÉ (négatif = débit). En live, amount est toujours
         // positif et le sens est porté par side ("debit"/"credit").
@@ -430,6 +465,7 @@ export async function rapatrierViaConnecteurStudio(
       const pageCount = Number(body.pageCount ?? body.pagination?.pageCount ?? 1);
       if (brut.length === 0 || page >= pageCount) break;
       page++;
+    }
     }
   }
   const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
