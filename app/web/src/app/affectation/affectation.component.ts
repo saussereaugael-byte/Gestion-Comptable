@@ -24,6 +24,10 @@ interface LigneEdit {
         <button class="btn-primary" (click)="validerSelection()" [disabled]="selection.size === 0">
           Valider la sélection ({{ selection.size }})
         </button>
+        <button class="btn-primary" (click)="ouvrirRepartitionMasse()" [disabled]="selection.size === 0"
+          aria-label="Affecter la même répartition (compte) à toutes les lignes sélectionnées">
+          ✏️ Répartition sur la sélection ({{ selection.size }})
+        </button>
         <button class="btn-small" (click)="memeTiers()" [disabled]="!contexteId"
           aria-label="Sélectionner toutes les lignes du même fournisseur, créancier ou client (déterministe, sans IA)">
           ☑ Même fournisseur / tiers
@@ -136,6 +140,30 @@ interface LigneEdit {
       </tr>
     </table>
 
+    <div class="modale-fond" *ngIf="masseOuverte" role="dialog" aria-modal="true" aria-label="Affecter une répartition à toutes les lignes sélectionnées">
+      <div class="modale">
+        <h2>Répartition sur {{ selection.size }} ligne(s) sélectionnée(s)</h2>
+        <p class="muted">Le compte choisi est imputé sur chaque flux sélectionné (montant = montant du flux : au débit si sortie, au crédit si entrée). La contrepartie banque 512 équilibre automatiquement l'écriture.</p>
+        <input type="text" [(ngModel)]="selecteurMasse.recherche" (ngModelChange)="onRechercheMasse()" (keydown)="onToucheClavierMasse($event)"
+          placeholder="Rechercher un compte (n° ou libellé, ex. 606, fournitures…) — ↑/↓ pour naviguer, Entrée pour choisir"
+          aria-label="Rechercher un compte pour la répartition de masse" class="recherche-compte" />
+        <ul class="resultats">
+          <li *ngFor="let c of comptesFiltresMasse(); let i = index" [class.presel]="i === selecteurMasse.presel">
+            <button type="button" (click)="choisirCompteMasse(c)" (mouseenter)="selecteurMasse.presel = i">{{ c.code }} — {{ c.libelle }}</button>
+          </li>
+          <li *ngIf="comptesFiltresMasse().length === 0" class="muted">Aucun compte ne correspond.</li>
+        </ul>
+        <p>Compte : <strong>{{ compteMasse ? compteMasse + ' — ' + libelleCompte(compteMasse) : '— choisir un compte —' }}</strong></p>
+        <input type="text" [(ngModel)]="libelleMasse" placeholder="libellé des lignes (optionnel, sinon libellé du flux)" aria-label="Libellé des lignes de la répartition de masse" />
+        <p>
+          <button class="btn-primary" (click)="appliquerRepartitionMasse()" [disabled]="!compteMasse || selection.size === 0">
+            Appliquer à {{ selection.size }} ligne(s)
+          </button>
+          <button type="button" class="btn-small" (click)="fermerRepartitionMasse()">Annuler</button>
+        </p>
+      </div>
+    </div>
+
     <div class="modale-fond" *ngIf="selecteur" role="dialog" aria-modal="true" aria-label="Choisir un compte comptable">
       <div class="modale">
         <h2>Choisir un compte</h2>
@@ -186,6 +214,11 @@ export class AffectationComponent implements OnInit {
   editionManuelle: Record<number, LigneEdit[]> = {};
   /** Pop-up de sélection de compte : { fluxId, index de la ligne, recherche, presel } ou null si fermée. */
   selecteur: { fluxId: number; index: number; recherche: string; presel: number } | null = null;
+  /** Modale « répartition sur la sélection » : compte unique appliqué à tous les flux cochés. */
+  masseOuverte = false;
+  selecteurMasse = { recherche: "", presel: 0 };
+  compteMasse = "";
+  libelleMasse = "";
 
   constructor(private api: ApiService) {}
 
@@ -447,6 +480,85 @@ export class AffectationComponent implements OnInit {
         this.ngOnInit();
       },
       error: (err) => (this.statutDepot = "Suggestion impossible : " + (err?.error?.message ?? err.status)),
+    });
+  }
+
+  // ---------- Répartition de masse sur la sélection ----------
+
+  ouvrirRepartitionMasse(): void {
+    this.masseOuverte = true;
+    this.selecteurMasse = { recherche: "", presel: 0 };
+    this.compteMasse = "";
+    this.libelleMasse = "";
+  }
+  fermerRepartitionMasse(): void {
+    this.masseOuverte = false;
+  }
+
+  comptesFiltresMasse(): any[] {
+    const q = this.selecteurMasse.recherche.trim().toLowerCase();
+    const base = q
+      ? this.comptes.filter((c) => String(c.code).toLowerCase().includes(q) || String(c.libelle ?? "").toLowerCase().includes(q))
+      : this.comptes;
+    return base.slice(0, 50);
+  }
+  onRechercheMasse(): void {
+    const filtres = this.comptesFiltresMasse();
+    const q = this.selecteurMasse.recherche.trim().toLowerCase();
+    const exact = filtres.findIndex((c) => String(c.code).toLowerCase() === q);
+    this.selecteurMasse.presel = exact >= 0 ? exact : 0;
+    if (filtres.length === 1) this.choisirCompteMasse(filtres[0]);
+  }
+  onToucheClavierMasse(e: KeyboardEvent): void {
+    const filtres = this.comptesFiltresMasse();
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      this.selecteurMasse.presel = Math.min(this.selecteurMasse.presel + 1, filtres.length - 1);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      this.selecteurMasse.presel = Math.max(this.selecteurMasse.presel - 1, 0);
+    } else if (e.key === "Enter" && filtres[this.selecteurMasse.presel]) {
+      e.preventDefault();
+      this.choisirCompteMasse(filtres[this.selecteurMasse.presel]);
+    } else if (e.key === "Escape") {
+      this.fermerRepartitionMasse();
+    }
+  }
+  choisirCompteMasse(c: any): void {
+    this.compteMasse = String(c.code);
+    this.selecteurMasse.recherche = `${c.code} — ${c.libelle}`;
+  }
+
+  /** Applique le compte choisi à tous les flux sélectionnés : montant du flux au débit (sortie) ou crédit (entrée), contrepartie 512 auto. */
+  appliquerRepartitionMasse(): void {
+    if (!this.compteMasse || this.selection.size === 0) return;
+    const ids = [...this.selection];
+    const lignesParFlux: Record<number, any[]> = {};
+    for (const id of ids) {
+      const f = this.flux.find((x) => x.id === id);
+      if (!f) continue;
+      const m = Math.abs(Number(f.montant ?? 0));
+      const ligne = {
+        compteCode: this.compteMasse,
+        libelle: this.libelleMasse.trim() || f.libelle || "",
+        debit: f.montant < 0 ? m : 0,
+        credit: f.montant >= 0 ? m : 0,
+      };
+      const banque = this.ligneBanque([ligne]);
+      lignesParFlux[id] = banque ? [ligne, banque] : [ligne];
+    }
+    this.statutDepot = `Affectation du compte ${this.compteMasse} sur ${ids.length} ligne(s)…`;
+    this.api.validerSelection(this.exerciceId, ids, lignesParFlux).subscribe({
+      next: (r: any) => {
+        this.statutDepot = `${r.valides} flux affecté(s) avec le compte ${this.compteMasse} — sources : ` +
+          (r.details ?? []).map((d: any) => `${d.fluxId}:${d.source}`).join(", ");
+        this.selection.clear();
+        this.editionManuelle = {};
+        this.editionOuverte = {};
+        this.fermerRepartitionMasse();
+        this.ngOnInit();
+      },
+      error: (err) => (this.statutDepot = "Affectation impossible : " + (err?.error?.message ?? err.status)),
     });
   }
 
