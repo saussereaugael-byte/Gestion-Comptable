@@ -20,7 +20,7 @@ maquettes HTML (`maquettes/`), spécifications (`docs/`). Base **SQLite** en loc
 ## Pour qui et comment lire ce dépôt
 
 - **Humain** : `README.md`, `GUIDE-UTILISATION.md`, et les schémas visuels Mermaid dans `docs/modeles/` (rendus automatiquement sur GitHub).
-- **IA (agent)** : lire ce fichier, puis `docs/modeles/README.md` (convention de restitution), `MCD.md`, `MLD.md`, `MPD.md`. **Source de vérité du schéma** : `app/api/prisma/schema.prisma` (18 modèles).
+- **IA (agent)** : lire ce fichier, puis `docs/modeles/README.md` (convention de restitution), `MCD.md`, `MLD.md`, `MPD.md`. **Source de vérité du schéma** : `app/api/prisma/schema.prisma` (19 modèles).
 
 ## Commandes essentielles (depuis `app/api`)
 
@@ -42,9 +42,10 @@ Front (`app/web`) : `npm install`, `npm start` (ng serve), `npm run build`. Ne j
 app/api/src/server.ts        — entrée Express (helmet, cors, routes)
 app/api/src/auth.ts          — JWT + Argon2id + rôles (SAISIE | VALIDATION | CLOTURE), 2FA TOTP
 app/api/src/chiffrement.ts   — AES-256-GCM (clés API)
-app/api/src/services/        — logique métier (compta, affectation, banque, TVA, FEC, EDI, facturation, pièces…)
-app/api/prisma/schema.prisma — schéma de données (source de vérité, 18 modèles, voir docs/modeles/)
-app/api/tests/               — tests Vitest + fixtures
+app/api/src/routes/          — routeurs montés dans server.ts (banque-oauth : flux OAuth2 Shine)
+app/api/src/services/        — logique métier (compta, affectation, banque + connecteurs Studio/Shine, IA, OCR, TVA, FEC, EDI, facturation, pièces, TOTP, CSV/OFX/QIF…)
+app/api/prisma/schema.prisma — schéma de données (source de vérité, 19 modèles, voir docs/modeles/)
+app/api/tests/               — 24 tests Vitest + fixtures
 app/web/src/app/             — application Angular (PWA)
 maquettes/                   — maquettes HTML statiques
 docs/                        — CDC/SFD/STD, hébergement, plan de tests, modèles Merise (docs/modeles/)
