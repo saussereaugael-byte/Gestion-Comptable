@@ -66,7 +66,7 @@ interface ProfilRegul {
         <span class="badge ok" *ngIf="equilibre()">équilibrée</span><span class="badge ko" *ngIf="!equilibre()">déséquilibrée</span></p>
       <button type="button" class="btn-small" (click)="ajouterLigne()">+ Ligne</button>
       <button type="submit" class="btn-primary" [disabled]="!equilibre() || !libelle">Enregistrer (brouillard)</button>
-      <p class="error" *ngIf="error">{{ error }}</p>
+      <p class="error" *ngIf="error" role="alert">{{ error }}</p>
     </form>
 
     <!-- Pop-up de sélection de compte (identique à l'écran Affectation) -->

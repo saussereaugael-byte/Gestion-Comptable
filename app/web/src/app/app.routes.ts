@@ -16,23 +16,25 @@ import { ConfigurationComponent } from "./configuration/configuration.component"
 import { FacturesComponent } from "./factures/factures.component";
 import { AccessibiliteComponent } from "./accessibilite/accessibilite.component";
 
+// ACC-07 : chaque écran déclare un titre unique et explicite, repris par le routeur
+// (DefaultTitleStrategy) pour renseigner la balise <title> du document.
 export const routes: Routes = [
-  { path: "login", component: LoginComponent },
-  { path: "tableau-de-bord", component: DashboardComponent, canActivate: [authGuard] },
-  { path: "affectation", component: AffectationComponent, canActivate: [authGuard] },
-  { path: "od", component: OdComponent, canActivate: [authGuard] },
-  { path: "etats", component: EtatsComponent, canActivate: [authGuard] },
-  { path: "banque", component: BanqueComponent, canActivate: [authGuard] },
-  { path: "factures", component: FacturesComponent, canActivate: [authGuard] },
-  { path: "fe", component: FeComponent, canActivate: [authGuard] },
-  { path: "tva", component: TvaComponent, canActivate: [authGuard] },
-  { path: "edi", component: EdiComponent, canActivate: [authGuard] },
-  { path: "configuration", component: ConfigurationComponent, canActivate: [authGuard] },
-  { path: "accessibilite", component: AccessibiliteComponent },
-  { path: "ecritures", component: EcrituresComponent, canActivate: [authGuard] },
-  { path: "ecritures/nouvelle", component: EcritureFormComponent, canActivate: [authGuard] },
-  { path: "ecritures/:id/editer", component: EcritureFormComponent, canActivate: [authGuard] },
-  { path: "balance", component: BalanceComponent, canActivate: [authGuard] },
+  { path: "login", component: LoginComponent, title: "Connexion — Gestion comptable TPE/PME" },
+  { path: "tableau-de-bord", component: DashboardComponent, canActivate: [authGuard], title: "Tableau de bord — Gestion comptable TPE/PME" },
+  { path: "affectation", component: AffectationComponent, canActivate: [authGuard], title: "Affectation bancaire — Gestion comptable TPE/PME" },
+  { path: "od", component: OdComponent, canActivate: [authGuard], title: "Opérations diverses — Gestion comptable TPE/PME" },
+  { path: "etats", component: EtatsComponent, canActivate: [authGuard], title: "États financiers — Gestion comptable TPE/PME" },
+  { path: "banque", component: BanqueComponent, canActivate: [authGuard], title: "Banque — Gestion comptable TPE/PME" },
+  { path: "factures", component: FacturesComponent, canActivate: [authGuard], title: "Factures clients — Gestion comptable TPE/PME" },
+  { path: "fe", component: FeComponent, canActivate: [authGuard], title: "Facturation électronique — Gestion comptable TPE/PME" },
+  { path: "tva", component: TvaComponent, canActivate: [authGuard], title: "TVA — Gestion comptable TPE/PME" },
+  { path: "edi", component: EdiComponent, canActivate: [authGuard], title: "EDI fiscal — Gestion comptable TPE/PME" },
+  { path: "configuration", component: ConfigurationComponent, canActivate: [authGuard], title: "Configuration — Gestion comptable TPE/PME" },
+  { path: "accessibilite", component: AccessibiliteComponent, title: "Déclaration d'accessibilité — Gestion comptable TPE/PME" },
+  { path: "ecritures", component: EcrituresComponent, canActivate: [authGuard], title: "Écritures — Gestion comptable TPE/PME" },
+  { path: "ecritures/nouvelle", component: EcritureFormComponent, canActivate: [authGuard], title: "Nouvelle écriture — Gestion comptable TPE/PME" },
+  { path: "ecritures/:id/editer", component: EcritureFormComponent, canActivate: [authGuard], title: "Corriger une écriture — Gestion comptable TPE/PME" },
+  { path: "balance", component: BalanceComponent, canActivate: [authGuard], title: "Balance générale — Gestion comptable TPE/PME" },
   { path: "", redirectTo: "/tableau-de-bord", pathMatch: "full" },
   { path: "**", redirectTo: "/tableau-de-bord" },
 ];

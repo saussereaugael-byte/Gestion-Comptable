@@ -2,6 +2,8 @@ import { Component, OnInit } from "@angular/core";
 
 import { CommonModule } from "@angular/common";
 
+import { FormsModule } from "@angular/forms";
+
 import { RouterLink } from "@angular/router";
 
 import { ApiService } from "../api.service";
@@ -10,11 +12,15 @@ import { ApiService } from "../api.service";
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <header class="topbar">
       <h1>Tableau de bord</h1>
       <p class="muted" *ngIf="exercice">Exercice {{ exercice.annee }} — société {{ societe?.denomination }}</p>
+      <label for="annee-filtre" class="sr-only">Année affichée</label>
+      <select id="annee-filtre" [ngModel]="anneeSelectionnee" (ngModelChange)="changerAnnee($event)">
+        <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
+      </select>
       <button class="btn-small" (click)="charger()">↻ Rafraîchir</button>
     </header>
 
@@ -41,8 +47,8 @@ import { ApiService } from "../api.service";
 
     <!-- Graphique 1 : trésorerie mensuelle (compte 512), courbe cumulée -->
     <section aria-labelledby="t-tresorerie" class="graphique">
-      <h2 id="t-tresorerie">Trésorerie mensuelle (compte 512) — exercice {{ exercice?.annee }}</h2>
-      <svg *ngIf="courbe.length" viewBox="0 0 640 240" role="img" aria-label="Courbe du solde cumulé du compte 512 par mois de l'exercice" class="svg-chart">
+      <h2 id="t-tresorerie">Trésorerie mensuelle (compte 512) — année {{ anneeSelectionnee }}</h2>
+      <svg *ngIf="courbe.length" viewBox="0 0 640 240" role="img" aria-label="Courbe du solde cumulé du compte 512 par mois de l'année affichée" class="svg-chart">
         <title>Trésorerie mensuelle</title>
         <path [attr.d]="airePath" fill="var(--ice-accent-ink)" opacity="0.12" />
         <path [attr.d]="lignePath" fill="none" stroke="var(--ice-accent-ink)" stroke-width="2.5" />
@@ -58,7 +64,7 @@ import { ApiService } from "../api.service";
 
     <!-- Graphique 2 : répartition des charges par poste (donut) -->
     <section aria-labelledby="t-charges" class="graphique">
-      <h2 id="t-charges">Répartition des charges par poste — exercice {{ exercice?.annee }}</h2>
+      <h2 id="t-charges">Répartition des charges par poste — année {{ anneeSelectionnee }}</h2>
       <div class="donut-legende" *ngIf="chargesPostes.length">
         <svg viewBox="0 0 140 140" role="img" aria-label="Donut de la répartition des charges par poste" class="svg-donut">
           <title>Répartition des charges par poste</title>
@@ -126,6 +132,9 @@ import { ApiService } from "../api.service";
 export class DashboardComponent implements OnInit {
   exercice: any = null;
   societe: any = null;
+  /** Années constatées dans les écritures (alimentent le filtre d'année) + année de l'exercice. */
+  annees: number[] = [];
+  anneeSelectionnee: number | null = null;
   tresorerie = 0;
   fluxEnAttente = 0;
   ca = 0;
@@ -173,15 +182,15 @@ export class DashboardComponent implements OnInit {
       next: (r: any) => {
         this.exercice = (r.exercices ?? [])[0];
         if (!this.exercice) return;
+        // Filtre d'année : années réellement constatées dans les écritures, exercice en cours en tête
+        const annees: number[] = r.anneesEcritures ?? [];
+        if (!annees.includes(this.exercice.annee)) annees.unshift(this.exercice.annee);
+        this.annees = annees;
+        if (!this.anneeSelectionnee || !annees.includes(this.anneeSelectionnee)) {
+          this.anneeSelectionnee = this.exercice.annee;
+        }
         const id = this.exercice.id;
-        this.api.compteDeResultat(id).subscribe({
-          next: (r: any) => {
-            const cr = r.compteDeResultat ?? r; // l'API enveloppe dans { compteDeResultat }
-            this.ca = cr.totalProduits ?? 0;
-            this.resultat = cr.resultat ?? 0;
-            this.calculerChargesPostes(cr.lignes ?? []);
-          },
-        });
+        this.chargerAnnee(id);
         this.api.balance(id).subscribe({
           next: (r: any) => {
             const lignes: any[] = r.balance ?? r.soldes ?? (Array.isArray(r) ? r : []); // l'API enveloppe dans { balance }
@@ -196,10 +205,6 @@ export class DashboardComponent implements OnInit {
         });
         this.api.flux("A_AFFECTER").subscribe({
           next: (r: any) => (this.fluxEnAttente = (r.flux ?? []).length),
-        });
-        this.api.grandLivre(id, "512").subscribe({
-          next: (r: any) => this.calculerCourbeTresorerie((r.grandLivre ?? r ?? []) as any[]),
-          error: () => (this.courbe = []),
         });
         // comparaison N vs première année passée constatée dans les écritures (ex. 2022)
         const anneesPassees = ((r.anneesEcritures ?? []) as number[]).filter((a) => a !== this.exercice.annee);
@@ -218,9 +223,32 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  /** Graphique 1 : solde cumulé du 512 par mois de l'année de l'exercice (dernier solde du mois, reporté). */
+  /** Change l'année affichée et recalcule les deux graphiques filtrés (trésorerie + charges). */
+  changerAnnee(a: number): void {
+    this.anneeSelectionnee = Number(a);
+    if (this.exercice) this.chargerAnnee(this.exercice.id);
+  }
+
+  /** (Re)charge le compte de résultat et le grand-livre du 512 filtrés sur l'année sélectionnée. */
+  private chargerAnnee(exerciceId: number): void {
+    const annee = this.anneeSelectionnee ?? undefined;
+    this.api.compteDeResultat(exerciceId, annee).subscribe({
+      next: (r: any) => {
+        const cr = r.compteDeResultat ?? r; // l'API enveloppe dans { compteDeResultat }
+        this.ca = cr.totalProduits ?? 0;
+        this.resultat = cr.resultat ?? 0;
+        this.calculerChargesPostes(cr.lignes ?? []);
+      },
+    });
+    this.api.grandLivre(exerciceId, "512", annee).subscribe({
+      next: (r: any) => this.calculerCourbeTresorerie((r.grandLivre ?? r ?? []) as any[]),
+      error: () => (this.courbe = []),
+    });
+  }
+
+  /** Graphique 1 : solde cumulé du 512 par mois de l'année affichée (dernier solde du mois, reporté). */
   private calculerCourbeTresorerie(lignes: any[]): void {
-    const annee = this.exercice?.annee;
+    const annee = this.anneeSelectionnee;
     if (!annee) return;
     const parMois = new Map<number, number>();
     for (const l of lignes) {

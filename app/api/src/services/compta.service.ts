@@ -284,10 +284,15 @@ export async function listerLettrage(societeId: number, code?: string) {
   });
 }
 
-export async function grandLivre(exerciceId: number, compteCode?: string) {
+export async function grandLivre(exerciceId: number, compteCode?: string, annee?: number) {
   const lignes = await prisma.ligneEcriture.findMany({
     where: {
-      ecriture: { exerciceId, statut: "VALIDEE" },
+      ecriture: {
+        exerciceId,
+        statut: "VALIDEE",
+        // filtre par année de la date d'écriture (JJ/MM/AAAA) — ex. consultation d'une année passée
+        ...(annee && Number.isFinite(annee) ? { date: { endsWith: `/${annee}` } } : {}),
+      },
       ...(compteCode
         ? { compte: { code: compteCode } }
         : {}),

@@ -23,17 +23,30 @@ import { ApiService } from "../api.service";
         <td class="num">{{ c.solde | number: '1.2-2' }}</td>
       </tr>
     </table>
+    <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
   `,
 })
 export class BalanceComponent implements OnInit {
   lignes: any[] = [];
+  statut = "";
 
   constructor(private api: ApiService) {}
 
   ngOnInit(): void {
-    this.api.exercices().subscribe((r: any) => {
-      const ex = r.exercices[0]?.id;
-      if (ex) this.api.balance(ex).subscribe((x: any) => (this.lignes = x.balance));
+    this.statut = "Chargement de la balance…";
+    this.api.exercices().subscribe({
+      next: (r: any) => {
+        const ex = r.exercices[0]?.id;
+        if (ex) {
+          this.api.balance(ex).subscribe({
+            next: (x: any) => { this.lignes = x.balance; this.statut = ""; },
+            error: (e) => (this.statut = `Erreur de chargement : ${e.error?.message ?? e.message}`),
+          });
+        } else {
+          this.statut = "Aucun exercice trouvé.";
+        }
+      },
+      error: (e) => (this.statut = `Erreur de chargement : ${e.error?.message ?? e.message}`),
     });
   }
 }

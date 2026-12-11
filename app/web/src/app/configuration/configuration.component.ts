@@ -67,6 +67,56 @@ import { ApiService } from "../api.service";
       <p *ngIf="conservation">Durée de conservation : {{ conservation.dureeConservationAnnees }} ans — conforme : {{ conservation.conforme ? "oui" : "non" }}.</p>
     </section>
 
+    <section aria-labelledby="t-societe">
+      <h2 id="t-societe">Paramètres société (CFG-07/08)</h2>
+      <p class="muted">Dénomination, SIREN, forme juridique, régimes et type de société pilotent les états, les formulaires EDI proposés et les contrôles (CFG-09). Modification réservée au rôle CLOTURE, tracée dans la piste d'audit.</p>
+      <form (ngSubmit)="enregistrerSociete()" *ngIf="societeForm">
+        <fieldset>
+          <legend>Identité et régimes</legend>
+          <label for="s-denomination">Dénomination</label>
+          <input id="s-denomination" name="denomination" [(ngModel)]="societeForm.denomination" required />
+          <label for="s-siren">SIREN (9 chiffres)</label>
+          <input id="s-siren" name="siren" [(ngModel)]="societeForm.siren" required pattern="[0-9]{9}" inputmode="numeric" />
+          <label for="s-forme">Forme juridique</label>
+          <input id="s-forme" name="formeJuridique" [(ngModel)]="societeForm.formeJuridique" />
+          <label for="s-type">Type de société (CFG-08)</label>
+          <select id="s-type" name="typeSociete" [(ngModel)]="societeForm.typeSociete">
+            <option value="NUMERIQUE">Société numérique (commerciale / prestations de services)</option>
+            <option value="SCI">SCI (société civile immobilière)</option>
+          </select>
+          <label for="s-fiscal">Régime fiscal</label>
+          <select id="s-fiscal" name="regimeFiscal" [(ngModel)]="societeForm.regimeFiscal">
+            <option value="IS">IS — impôt sur les sociétés</option>
+            <option value="IR">IR — impôt sur le revenu (transparence)</option>
+          </select>
+          <label for="s-tva">Régime de TVA</label>
+          <select id="s-tva" name="regimeTva" [(ngModel)]="societeForm.regimeTva">
+            <option value="REEL_NORMAL">Réel normal (CA3 mensuelle/trimestrielle)</option>
+            <option value="REEL_SIMPLIFIE">Réel simplifié (CA12 annuelle)</option>
+            <option value="FRANCHISE">Franchise en base (art. 293 B CGI)</option>
+            <option value="NON_ASSUJETTI">Non assujetti</option>
+          </select>
+        </fieldset>
+        <fieldset>
+          <legend>Paramètres comptables</legend>
+          <label for="s-ouverture">Date d'ouverture de l'exercice en cours (JJ/MM/AAAA)</label>
+          <input id="s-ouverture" name="dateOuvertureExercice" [(ngModel)]="societeForm.dateOuvertureExercice" required pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" />
+          <label for="s-seuil">Seuil d'immobilisation (€)</label>
+          <input id="s-seuil" name="seuilImmobilisation" type="number" step="0.01" min="0" [(ngModel)]="societeForm.seuilImmobilisation" required />
+          <label for="s-conservation">Durée de conservation des données (ans, BAN-09)</label>
+          <input id="s-conservation" name="dureeConservationAn" type="number" min="1" step="1" [(ngModel)]="societeForm.dureeConservationAn" required />
+          <label for="s-guide">Guide de comptabilité interne (markdown)</label>
+          <textarea id="s-guide" name="guideInterne" rows="4" [(ngModel)]="societeForm.guideInterne"></textarea>
+        </fieldset>
+        <button type="submit" class="btn-primary">Enregistrer les paramètres société</button>
+      </form>
+
+      <h3>Normes comptables françaises applicables (CFG-09)</h3>
+      <ul>
+        <li *ngFor="let n of normesApplicables()">{{ n }}</li>
+      </ul>
+    </section>
+
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
   `
 })
@@ -80,6 +130,7 @@ export class ConfigurationComponent implements OnInit {
   code2fa = "";
   mdp = { ancien: "", nouveau: "", confirm: "" };
   statut = "";
+  societeForm: any = null;
 
   constructor(private api: ApiService) {}
 
@@ -91,6 +142,53 @@ export class ConfigurationComponent implements OnInit {
       },
     });
     this.api.conservation().subscribe({ next: (r: any) => (this.conservation = r) });
+    this.api.societe().subscribe({
+      next: (r: any) => (this.societeForm = { ...(r.societe ?? {}) }),
+      error: (e) => (this.statut = `Erreur chargement société : ${e.error?.message ?? e.message}`),
+    });
+  }
+
+  /** CFG-09 : normes comptables françaises applicables selon le type de société et les régimes choisis. */
+  normesApplicables(): string[] {
+    const s = this.societeForm ?? {};
+    const normes = [
+      "PCG — règlement ANC n° 2014-03 modifié (comptes, écritures, états)",
+      "Piste d'audit et export FEC (art. L.47 A LPF ; NF Z 42-020 / NF 20-306)",
+      "Conservation des pièces 10 ans (art. L.123-22 C. com.)",
+      "Facturation électronique (art. 289 CGI, réforme 2026-2027)",
+    ];
+    if (s.typeSociete === "SCI") {
+      normes.push(
+        s.regimeFiscal === "IS"
+          ? "SCI à l'IS : liasse fiscale 2072 (+ 2050-SD)"
+          : "SCI à l'IR (transparence) : déclaration 2044 des revenus fonciers",
+        "TVA selon le type de location : nue non assujettie, meublée assujettie (CA3/CA12)",
+        "Comptes spécifiques SCI : 26/27 (titres), 61/70 (loyers), inventaire des biens détenus"
+      );
+    } else {
+      normes.push(
+        s.regimeFiscal === "IS"
+          ? "Société numérique à l'IS : liasse 2050-2059 (réel normal) ou 2033 (simplifié), déclaration 2065"
+          : "Société numérique à l'IR : déclaration 2035 / 2042",
+        "Compte de résultat par nature (classes 6/7) avec soldes intermédiaires de gestion"
+      );
+    }
+    normes.push(
+      s.regimeTva === "FRANCHISE"
+        ? "TVA : franchise en base — mention art. 293 B CGI, CA3/CA12"
+        : s.regimeTva === "NON_ASSUJETTI"
+          ? "TVA : non assujetti — aucune déclaration CA3/CA12"
+          : "TVA : régime réel (CA3 mensuelle/trimestrielle ou CA12 annuelle selon le régime)"
+    );
+    return normes;
+  }
+
+  enregistrerSociete(): void {
+    if (!this.societeForm) return;
+    this.api.updateSociete(this.societeForm).subscribe({
+      next: (r: any) => { this.societeForm = { ...r.societe }; this.statut = "Paramètres société enregistrés (modification tracée dans l'audit)"; },
+      error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
+    });
   }
 
   changerMdp(): void {
