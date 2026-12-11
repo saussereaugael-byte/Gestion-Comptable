@@ -18,7 +18,7 @@ import { ApiService } from "../api.service";
         <option [ngValue]="''">Toutes les années</option>
         <option *ngFor="let a of anneesFiltre" [ngValue]="a">{{ a }}</option>
       </select>
-      <button type="button" class="btn-ia-icon" (click)="identifierAnneeAncienne()" title="Interroger le connecteur Studio Shine : années disponibles et plus ancienne écriture" [attr.aria-label]="'Identifier les années disponibles et la plus ancienne écriture chez Shine via le connecteur Studio'"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path d="M10 2 L11.7 8.3 L18 10 L11.7 11.7 L10 18 L8.3 11.7 L2 10 L8.3 8.3 Z" fill="#FFC107"/><path d="M18 13 L18.9 16.1 L22 17 L18.9 17.9 L18 21 L17.1 17.9 L14 17 L17.1 16.1 Z" fill="#FFC107"/></svg></button>
+      <button type="button" class="btn-ia-icon" (click)="identifierAnneeAncienne()" title="Années disponibles chez Shine (lecture seule, aucune écriture importée) — peuple le filtre et sélectionne la plus ancienne" aria-label="Années disponibles chez Shine, lecture seule, peuple le filtre d'années"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#FFC107" stroke-width="2.4"/><path d="M15.5 15.5 L21 21" stroke="#FFC107" stroke-width="2.4" stroke-linecap="round"/></svg></button>
       <table>
         <caption class="sr-only">Fournisseurs de connexion bancaire et leur état</caption>
         <tr><th scope="col">Fournisseur</th><th scope="col">État</th><th scope="col">Identifiants</th><th scope="col">Actions</th></tr>
