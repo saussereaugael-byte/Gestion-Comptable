@@ -35,6 +35,7 @@ import { genererLiasse, validerLiasse, envoyerLiasse, suivreLiasse, listerLiasse
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "./services/totp.service";
 import { ocrImage } from "./services/ocr.service";
 import { aCleIA } from "./services/ia.service";
+import banqueOauthRouter from "./routes/banque-oauth";
 
 const prisma = new PrismaClient();
 const app = express();
@@ -922,6 +923,8 @@ app.get("/api/v1/configuration/cles/statut", authMiddleware, requireRole("CLOTUR
 
 // ---------- Connexions bancaires réelles Qonto / Shine (BAN-01/02/03/10) ----------
 // Identifiants chiffrés au repos (cleApi BANQUE_<FOURNISSEUR>, AES-256-GCM), jamais renvoyés.
+// OAuth2 Shine par redirection (authorization_code) : /SHINE/oauth/autoriser + /SHINE/oauth/callback.
+app.use("/api/v1/connexions-bancaires", banqueOauthRouter);
 app.get("/api/v1/connexions-bancaires", authMiddleware, async (req: AuthRequest, res) => {
   res.json(await listerFournisseurs(req.user!.societeId));
 });

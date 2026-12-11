@@ -91,7 +91,14 @@ describe("OAuth2 Shine par redirection (authorization_code)", () => {
     const r = await request(app).post("/api/v1/connexions-bancaires/SHINE/tester").set(H());
     expect(r.status).toBe(200);
     const fetchMock = vi.mocked(fetch);
-    const appelsToken = fetchMock.mock.calls.filter(([u]) => String(u).includes("oauth/token"));
-    expect(appelsToken.length).toBe(0);
+    // Après le callback, aucun repli oauth/token (client_credentials ou refresh) :
+    // l'access_token de la redirection est réutilisé tel quel.
+    const repliToken = fetchMock.mock.calls.filter(
+      ([u, init]) => String(u).includes("oauth/token") && !String(init?.body ?? "").includes("grant_type=authorization_code")
+    );
+    expect(repliToken.length).toBe(0);
+    // L'appel à l'API Shine part bien avec l'access_token reçu par la redirection OAuth.
+    const appelMe = fetchMock.mock.calls.find(([u]) => String(u).includes("api.shine.fr/1.0/me"));
+    expect((appelMe?.[1]?.headers as any)?.Authorization).toBe("Bearer tok-oauth");
   });
 });
