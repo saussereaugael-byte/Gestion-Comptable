@@ -166,5 +166,29 @@ export async function suggestionAffectationIA(
       ...(l.auxiliaire ? { auxiliaire: String(l.auxiliaire) } : {}),
     }));
   if (lignes.length === 0) return null;
-  return { lignes, rule: String(j.rule ?? "Suggestion IA") };
+  return { lignes: normaliserSensBanque(lignes, flux.montant), rule: String(j.rule ?? "Suggestion IA") };
+}
+
+/**
+ * Normalisation déterministe du sens débit/crédit d'une suggestion IA :
+ * la contrepartie banque (512) doit être au DÉBIT pour un flux entrant (montant > 0)
+ * et au CRÉDIT pour un flux sortant (montant < 0). Si le modèle a inversé, on inverse
+ * toutes les lignes. Sans ligne 512, on se base sur l'équilibre global.
+ */
+function normaliserSensBanque(lignes: { debit: number; credit: number }[], montantFlux: number): typeof lignes {
+  const banque = lignes.find((l, i) => lignes[i] && String((l as any).compteCode) === "512") as any;
+  const totalDebit = lignes.reduce((s, l) => s + l.debit, 0);
+  const totalCredit = lignes.reduce((s, l) => s + l.credit, 0);
+  let inverse = false;
+  if (banque) {
+    const banqueAuDebit = banque.debit > 0 && banque.credit === 0;
+    const banqueAuCredit = banque.credit > 0 && banque.debit === 0;
+    if (montantFlux >= 0 && banqueAuCredit) inverse = true; // entrée : 512 doit être au débit
+    if (montantFlux < 0 && banqueAuDebit) inverse = true; // sortie : 512 doit être au crédit
+  } else {
+    if (montantFlux >= 0 && totalCredit < totalDebit) inverse = true;
+    if (montantFlux < 0 && totalDebit < totalCredit) inverse = true;
+  }
+  if (!inverse) return lignes;
+  return lignes.map((l) => ({ ...l, debit: l.credit, credit: l.debit }));
 }
