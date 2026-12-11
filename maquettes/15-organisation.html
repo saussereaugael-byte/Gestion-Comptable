@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 · Organisation — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+<script src="assets/theme-saison.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
+<div class="app">
+
+  <nav class="sidebar" aria-label="Navigation principale">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Divers</div>
+      <a href="15-organisation.html" class="active" aria-current="page">Organisation</a>
+      <a href="11-configuration.html">Configuration</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
+  </nav>
+  <main class="main" id="contenu">
+
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Organisation</li></ol></nav>
+    <div class="topbar">
+      <div><h1>Organisation</h1><div class="subtitle">Société, guide de comptabilité interne, normes applicables et droits &amp; rôles des utilisateurs de la société (ORG-01)</div></div>
+      <a class="btn btn-primary small" href="#">Enregistrer</a>
+    </div>
+
+    <div class="card">
+      <h2>Informations société (ORG-01 — reprend STE-03)</h2>
+      <div class="grid cols-3">
+        <div><label for="org-denom">Dénomination sociale</label><input id="org-denom" autocomplete="organization" type="text" value="[Nom de la société]"></div>
+        <div>
+          <label for="org-siren">SIREN / SIRET</label><input id="org-siren" inputmode="numeric" pattern="[0-9]{9,14}" aria-describedby="org-siren-note" type="text" value="[9 ou 14 chiffres]">
+          <div class="field-note" id="org-siren-note">Récupération automatique des informations sur saisie du n° (STE-02) — saisie manuelle possible en mode dégradé.</div>
+        </div>
+        <div>
+          <label for="org-type">Type de société (CFG-08)</label><select id="org-type">
+            <option>Société numérique (commerciale / prestations de services)</option>
+            <option selected>SCI — Société civile immobilière</option>
+          </select>
+          <div class="field-note">Détermine les normes et formulaires applicables (volet ci-dessous).</div>
+        </div>
+        <div><label for="org-forme">Forme juridique</label><select id="org-forme"><option>SCI</option><option>SARL</option><option>SAS</option><option>EI / EURL</option></select></div>
+        <div><label for="org-fiscal">Régime fiscal</label><select id="org-fiscal"><option>IS — Impôt sur les sociétés</option><option>IR — BIC/BNC (SCI transparente)</option></select></div>
+        <div><label for="org-tva">Régime de TVA</label><select id="org-tva"><option>Réel normal</option><option>Réel simplifié</option><option>Franchise en base</option><option>Non assujetti (location nue SCI)</option></select></div>
+        <div><label for="org-ouv">Date d'ouverture de l'exercice</label><input id="org-ouv" type="text" value="01/01/2026"></div>
+        <div><label for="org-seuil">Seuil d'immobilisation (€ HT)</label><input id="org-seuil" type="number" value="500"></div>
+        <div><label for="org-plan">Plan de comptes</label><select id="org-plan"><option>PCG 2026 (exercice ouvert en 2026)</option><option>PCG 2025</option></select></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Guide de comptabilité interne — lecture seule (ORG-02)</h2>
+      <div class="callout warn">
+        <span class="t">Document de travail interne</span>
+        Ce guide fonde les suggestions de l'assistant IA. Les taux et formulaires fiscaux doivent être vérifiés chaque année auprès des sources officielles ; la validation finale relève de l'expert-comptable de l'entité.
+      </div>
+      <div class="guide-rendu">
+        <h3>Écritures types</h3>
+        <ul class="small">
+          <li><strong>Achats de biens et services</strong> : compte 60x selon la nature, TVA déductible 44566 (réel normal).</li>
+          <li><strong>Ventes / loyers</strong> : compte 70x / 706x, TVA collectée 44571.</li>
+          <li><strong>Frais bancaires</strong> : 627, TVA non déductible ; <strong>assurances</strong> : 616.</li>
+          <li><strong>Dividendes de participations</strong> : 76 — titres de SCI détenus au compte 26/27.</li>
+          <li><strong>Seuils d'immobilisation</strong> : au-delà du seuil société (500 € HT), constat au compte 2xx puis amortissement (OD récurrente).</li>
+        </ul>
+        <h3>Règles de clôture</h3>
+        <ul class="small">
+          <li>Inventaire des biens détenus (SCI) ; régularisations 486/487, FNP/FEC 4181/4187.</li>
+          <li>Constatation de l'IS (D 695 / C 444) puis affectation du résultat (120/129).</li>
+        </ul>
+      </div>
+      <p class="small muted">Le guide est consultable ici en lecture seule ; aucun champ d'édition sur cette page. Le document source (Markdown) reste modifiable hors application.</p>
+      <a class="btn btn-secondary small" href="#">Télécharger le guide (Markdown)</a>
+    </div>
+
+    <div class="card">
+      <h2>Normes comptables françaises applicables (ORG-03 — reprend CFG-09)</h2>
+      <p class="small muted">Référentiels communs aux deux types de société : PCG (règlement ANC n° 2014-03 modifié) · piste d'audit et FEC (art. L.47 A LPF, normes NF Z 42-020 / NF 20306) · conservation 10 ans (art. L.123-22 C. com.) · facturation électronique (art. 289 CGI, réforme 2026-2027) · TVA (CGI, art. 293 B pour la franchise en base).</p>
+      <div class="grid cols-2">
+        <div>
+          <h3>Société numérique</h3>
+          <ul class="small">
+            <li>Liasse fiscale 2050-2059 (réel normal IS) ou 2033 (simplifié) + déclaration 2065 (IS) ou 2035/2042 (IR)</li>
+            <li>TVA : CA3 / CA12 selon régime</li>
+            <li>Comptes de résultat par nature (classe 6/7), SIG</li>
+          </ul>
+        </div>
+        <div>
+          <h3>SCI</h3>
+          <ul class="small">
+            <li>Si option IS : liasse 2072 + 2050-SD ; si IR (transparence) : déclaration 2044 (revenus fonciers) / 2072-C</li>
+            <li>TVA : location nue non assujettie ; location meublée assujettie (CA3/CA12)</li>
+            <li>Comptes spécifiques : 26/27 (titres SCI), 61/70 (loyers), 512 banque, inventaire des biens détenus</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Droits &amp; rôles — utilisateurs de la société (ORG-04 / ORG-05)</h2>
+      <p class="small muted">Le dirigeant (rôle <strong>CLÔTURE</strong>) voit <strong>tous les utilisateurs rattachés à sa société</strong> et peut modifier leur rôle (SAISIE / VALIDATION / CLÔTURE). Chaque modification est tracée dans la piste d'audit ; un utilisateur ne peut pas modifier son propre rôle. Un appelant non CLÔTURE ou visant un utilisateur d'une autre société reçoit une erreur 403.</p>
+      <table>
+        <caption class="small muted">Utilisateurs rattachés à la société — rôles éditables par le dirigeant</caption>
+        <tr><th scope="col">Utilisateur</th><th scope="col">Rôle</th><th scope="col">Dernière connexion</th></tr>
+        <tr>
+          <td>dirigeant@exemple.fr <span class="badge info">vous</span></td>
+          <td><span class="badge info">CLÔTURE</span> <span class="small muted">(votre propre rôle n'est pas modifiable ici)</span></td>
+          <td>05/12/2026</td>
+        </tr>
+        <tr>
+          <td><label class="sr-only" for="role-2">Rôle de expert@externe.fr</label>expert@externe.fr</td>
+          <td><select id="role-2"><option>SAISIE</option><option selected>VALIDATION</option><option>CLÔTURE</option></select></td>
+          <td>04/12/2026</td>
+        </tr>
+        <tr>
+          <td><label class="sr-only" for="role-3">Rôle de collaborateur@exemple.fr</label>collaborateur@exemple.fr</td>
+          <td><select id="role-3"><option selected>SAISIE</option><option>VALIDATION</option><option>CLÔTURE</option></select></td>
+          <td>03/12/2026</td>
+        </tr>
+      </table>
+      <p><a class="btn btn-primary small" href="#">Enregistrer les rôles</a></p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

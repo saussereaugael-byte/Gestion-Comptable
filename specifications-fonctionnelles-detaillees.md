@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
-| **Version du document** | 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
+| **Version du document** | 1.6 (12/2026 : §6.14 page Organisation ORG-01…06 — infos société + lecture du guide interne + normes comptables + droits & rôles éditables par le dirigeant pour les utilisateurs de sa société) ; 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
 | **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
 | **Thème de design** | **Iceberg** (voir §3) |
 
@@ -125,6 +125,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 ├── 6.11 Accessibilité numérique (RGAA 4.1.2) et déclaration d'accessibilité
 ├── 6.12 Écran Société (récupération auto SIRET/SIREN, paramètres société, utilisateur actif)
 └── 6.13 Authentification et habilitations (P4 : auto-enregistrement, validation admin, mot de passe oublié)
+└── 6.14 Page Organisation (infos société, lecture du guide interne, normes, droits & rôles éditables par le dirigeant)
 ```
 
 ---
@@ -334,6 +335,21 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | AUT-04 | **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse correspond bien à un utilisateur existant (et validé), un **email contenant un lien de réinitialisation** lui est envoyé. Réponse générique identique que l'email existe ou non, pour ne pas divulguer la liste des utilisateurs. |
 | AUT-05 | Le lien de réinitialisation embarque un **jeton à usage unique et à durée limitée** ; à l'ouverture, l'utilisateur définit un nouveau mot de passe (règles de complexité identiques à la création). Le jeton est invalidé après usage. |
 | AUT-06 | Sécurité : mots de passe **hachés** (Argon2id), jetons signés et expirables, aucune information sensible (mot de passe, jeton) jamais journalisée ni transmise en clair ; conformité RGPD (minimisation, information de l'utilisateur). Les nouveaux écrans (connexion, enregistrement, cloche) respectent le RGAA AA (§6.11) : cloche actionnable au clavier avec libellé explicite, badge complété d'un texte alternatif, formulaires étiquetés, messages restitués (`role="status"`/`role="alert"`). |
+
+---
+
+### 6.14 Page Organisation
+
+| ID | Exigence fonctionnelle |
+
+| --- | --- |
+
+| ORG-01 | **Page « Organisation »** dans le menu principal, regroupant en un seul écran : les informations société (reprend STE-01/STE-03 : dénomination, SIREN/SIRET avec récupération automatique, forme juridique, régime fiscal, régime de TVA, type de société, date d'ouverture de l'exercice, plan de comptes, seuil d'immobilisation), la lecture du guide de comptabilité interne, les normes comptables applicables et le tableau des droits & rôles. |
+| ORG-02 | Volet **« Guide de comptabilité interne » en lecture seule** : rendu du document `guideInterne` de la société (Markdown), avec l'avertissement systématique que les taux et formulaires fiscaux sont à vérifier chaque année auprès des sources officielles. Aucun champ d'édition sur cette page (le document source reste modifiable hors application). |
+| ORG-03 | Volet **« Normes comptables applicables »** selon le type de société (reprend CFG-09 : PCG/ANC 2014-03, FEC NF Z 42-020/NF 20306, conservation 10 ans, art. 289 CGI, liasses 2050/2033/2065 ou 2072/2044 selon le type, CA3/CA12, art. 293 B CGI). |
+| ORG-04 | Volet **« Droits & rôles »** : liste de **tous les utilisateurs rattachés à la société de l'utilisateur connecté** (email, rôle, dernière connexion), filtrée côté serveur par `societeId` du JWT. |
+| ORG-05 | Le **dirigeant (rôle CLÔTURE)** peut modifier lui-même le rôle (SAISIE / VALIDATION / CLÔTURE) de chaque utilisateur de sa société via un sélecteur ; la modification est tracée dans la piste d'audit (qui, quand, ancien/nouveau rôle) ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : **403** si l'appelant n'est pas CLÔTURE ou si l'utilisateur visé appartient à une autre société. |
+| ORG-06 | La page respecte le RGAA AA (§6.11) : champs étiquetés, tableaux scopés (`caption`, `th scope`), sélecteurs de rôle actionnables au clavier, messages de confirmation restitués (`role="status"`). |
 
 ---
 

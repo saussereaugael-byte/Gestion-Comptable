@@ -39,6 +39,7 @@ Contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) pour les 4 pal
 | `12-facturation-clients.html` | Facturation clients (TRV-01) |
 | `13-comparaison-exercices.html` | **Comparaison d'exercices** : structure conforme au compte de résultats annuel (liasse 2052), 5 exercices 2026→2022, SIG inclus (HIS-02) |
 | `14-accessibilite.html` | Déclaration d'accessibilité RGAA v4.1.2 + plan du site (ACC-01…08) |
+| `15-organisation.html` | Page **Organisation** (ORG-01…06) : informations société (reprend STE-03), **lecture seule** du guide de comptabilité interne (ORG-02), normes comptables applicables (ORG-03, reprend CFG-09), et tableau des **droits & rôles** listant tous les utilisateurs de la société avec édition des rôles par le dirigeant (rôle CLÔTURE) (ORG-04/05) |
 
 ## Accessibilité (RGAA v4.1.2, niveau AA)
 

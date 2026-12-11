@@ -177,6 +177,13 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 ---
 
+### 2.12 Page Organisation
+
+- **Page « Organisation »** dans le menu principal, regroupant en un seul écran : les **informations société** (reprend §2.10 : dénomination, SIREN/SIRET avec récupération automatique, forme juridique, régime fiscal, régime de TVA, type de société, date d'ouverture de l'exercice, plan de comptes, seuil d'immobilisation), la **lecture du guide de comptabilité interne** de la société (rendu en lecture seule, avec l'avertissement annuel de vérification des taux et formulaires fiscaux auprès des sources officielles), le volet **normes comptables applicables** selon le type de société, et le tableau des **droits et rôles**.
+- **Droits et rôles** : le **dirigeant (rôle CLÔTURE)** voit **tous les utilisateurs rattachés à sa société** (email, rôle, dernière connexion) et peut **modifier lui-même leur rôle** (SAISIE / VALIDATION / CLÔTURE) ; chaque changement est tracé dans la piste d'audit ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : 403 si l'appelant n'a pas le rôle CLÔTURE ou vise un utilisateur d'une autre société.
+
+---
+
 ## 3. Exigences non fonctionnelles
 
 | Exigence | Détail |
