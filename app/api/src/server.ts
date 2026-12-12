@@ -634,7 +634,7 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
   const cr = await compteDeResultat(exerciceId);
   const s = await sig(exerciceId);
   if (format === "pdf") {
-    // Rendu comparatif N / N-1 selon la maquette 16 (3 niveaux, n° de compte uniquement au niveau détaillé)
+    // Rendu comparatif N / N-1 selon la maquette 16 (bloc / grand poste / sous-poste / compte, n° de compte uniquement au niveau détaillé)
     const societe = await prisma.societe.findUniqueOrThrow({ where: { id: req.user!.societeId } });
     const comp = await crComparatif(exerciceId);
     const siren = societe.siren ?? "";
@@ -643,8 +643,11 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
       v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ | /g, " ");
     const fmtPct = (n: number, n1: number) =>
       n1 === 0 ? (n !== 0 ? "n/a" : "0,0%") : `${((n - n1) / Math.abs(n1) * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+    const classeOf = (l: (typeof comp.lignes)[number]): LignePdfTableau["classe"] =>
+      l.niveau === 0 ? "bloc" : l.niveau === 1 ? "poste" : l.niveau === 2 ? "sous" : l.niveau === 3 ? "compte"
+      : l.resultat ? "resultat" : "total";
     const lignesPdf: LignePdfTableau[] = comp.lignes.map((l) => ({
-      niveau: l.niveau,
+      classe: classeOf(l),
       libelle: l.libelle,
       compte: l.compte,
       pct: fmtPct(l.n, l.n1),
@@ -656,7 +659,7 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
       titre: "Compte de résultats",
       societe: { nom: societe.denomination, siren, adresse: societe.adresse ?? undefined, tva: cleTva ? `FR${cleTva}${siren}` : undefined },
       periode: `Exercice du ${ex.dateOuverture} au 31/12/${comp.anneeN}` + (comp.anneeN1 ? ` — comparatif avec ${comp.anneeN1}` : ""),
-      colonnes: ["%", `Balance ${comp.anneeN} (EUR)`, comp.anneeN1 ? `Balance ${comp.anneeN1} (EUR)` : "Balance N-1 (EUR)"],
+      colonnes: ["%", `Balance ${comp.anneeN} (€)`, comp.anneeN1 ? `Balance ${comp.anneeN1} (€)` : "Balance N-1 (€)"],
       lignes: lignesPdf,
     });
     res.setHeader("Content-Type", "application/pdf");

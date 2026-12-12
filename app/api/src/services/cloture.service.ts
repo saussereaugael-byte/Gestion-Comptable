@@ -316,16 +316,35 @@ export async function deverrouillerExercice(exerciceId: number, societeId: numbe
 // ---------- CR comparatif N / N-1 pour l'export PDF (maquette 16) ----------
 
 export interface LigneCR {
-  niveau: 0 | 1 | 2 | 3;
+  niveau: 0 | 1 | 2 | 3 | 4; // 0=bloc (I, II…), 1=grand poste liasse, 2=sous-poste (groupe 2 chiffres), 3=compte (n° affiché), 4=total/résultat
   libelle: string;
   compte?: string;
   n: number;   // exercice N
   n1: number;  // exercice N-1
+  resultat?: boolean; // niveau 4 : ligne de résultat (fond sombre)
 }
 
 interface BlocCR { id: string; libelle: string; prefixes: string[]; sens: "PRODUIT" | "CHARGE"; }
 
 // Liasse 2052 simplifiée : grands blocs du compte de résultat
+// Grands postes de la liasse 2052 pour les blocs I et II (maquette 16, niveau 1) ;
+// les autres blocs (V à X) n'ont qu'un seul grand poste = le groupe 2 chiffres.
+const GRANDS_POSTES: Record<string, { prefixes: string[]; libelle: string }[]> = {
+  I: [
+    { prefixes: ["70"], libelle: "Ventes de marchandises" },
+    { prefixes: ["71", "72"], libelle: "Production vendue (biens et services)" },
+    { prefixes: ["73", "74", "75", "78"], libelle: "Autres produits" },
+  ],
+  II: [
+    { prefixes: ["60", "61"], libelle: "Achats (matières, marchandises, fournitures)" },
+    { prefixes: ["62"], libelle: "Autres achats et charges externes" },
+    { prefixes: ["63"], libelle: "Impôts et taxes" },
+    { prefixes: ["64"], libelle: "Charges de personnel" },
+    { prefixes: ["65"], libelle: "Autres charges de gestion courante" },
+    { prefixes: ["68"], libelle: "Dotations aux amortissements et provisions" },
+  ],
+};
+
 const BLOCS_CR: BlocCR[] = [
   { id: "I", libelle: "Produits d'exploitation (I)", prefixes: ["70", "71", "72", "73", "74", "75", "78"], sens: "PRODUIT" },
   { id: "II", libelle: "Charges d'exploitation (II)", prefixes: ["60", "61", "62", "63", "64", "65", "68"], sens: "CHARGE" },
@@ -363,9 +382,10 @@ async function soldesParCompte(exerciceId: number): Promise<Map<string, { libell
 }
 
 /**
- * Lignes du compte de résultat comparatif N / N-1, structurées en 3 niveaux (maquette 16) :
- * 0 = bloc (I, II, V…), 1 = groupe 2 chiffres (libellé seul), 2 = compte (n° affiché, uniquement
- * si le groupe est non nul en N ou N-1), 3 = totaux et résultats.
+ * Lignes du compte de résultat comparatif N / N-1, structurées selon la maquette 16 :
+ * 0 = bloc (I, II, V…), 1 = grand poste liasse (blocs I et II uniquement), 2 = sous-poste
+ * (groupe 2 chiffres, libellé seul), 3 = compte (n° affiché, uniquement si le groupe est non nul
+ * en N ou N-1), 4 = totaux et résultats (resultat=true → fond sombre).
  */
 export async function crComparatif(exerciceId: number): Promise<{ anneeN: number; anneeN1: number | null; lignes: LigneCR[] }> {
   const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
@@ -402,15 +422,26 @@ export async function crComparatif(exerciceId: number): Promise<{ anneeN: number
     }
     lignes.push({ niveau: 0, libelle: bloc.libelle, n: 0, n1: 0 });
     const groupesTriees = [...groupes.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-    for (const [g, tot] of groupesTriees) {
-      // libellé du groupe : libellé du premier compte mouvementé, sinon libellé standard
-      // niveau 1 : libellé STANDARD du groupe (pas le libellé d'un compte mouvementé)
+    const postes = GRANDS_POSTES[bloc.id] ?? [];
+    if (postes.length > 0) {
+      // blocs I et II : grand poste liasse (niveau 1) regroupant un ou plusieurs groupes 2 chiffres
+      for (const poste of postes) {
+        const groupesDuPoste = groupesTriees.filter(([g]) => poste.prefixes.some((p) => g.startsWith(p)));
+        if (groupesDuPoste.length === 0) continue;
+        const pn = groupesDuPoste.reduce((a, [, t]) => a + t.n, 0);
+        const pn1 = groupesDuPoste.reduce((a, [, t]) => a + t.n1, 0);
+        lignes.push({ niveau: 1, libelle: poste.libelle, n: pn, n1: pn1 });
+        for (const [g, tot] of groupesDuPoste) lignes.push(...lignesGroupe(g, tot));
+      }
+    } else {
+      for (const [g, tot] of groupesTriees) lignes.push(...lignesGroupe(g, tot));
+    }
+    function lignesGroupe(g: string, tot: { n: number; n1: number }): LigneCR[] {
+      const out: LigneCR[] = [];
       const libelle = LIBELLE_GROUPE[g] ?? `Groupe ${g}`;
-      const gn = tot.n;
-      const gn1 = tot.n1;
-      lignes.push({ niveau: 1, libelle, n: gn, n1: gn1 });
+      out.push({ niveau: 2, libelle, n: tot.n, n1: tot.n1 });
       bn += tot.n; bn1 += tot.n1;
-      // niveau 2 : comptes détaillés uniquement si le groupe est non nul (N ou N-1)
+      // niveau 3 : comptes détaillés uniquement si le groupe est non nul (N ou N-1)
       if (tot.n !== 0 || tot.n1 !== 0) {
         const comptes = [...new Set([...soldesN.keys(), ...soldesN1.keys()])]
           .filter((c) => c.startsWith(g))
@@ -418,25 +449,26 @@ export async function crComparatif(exerciceId: number): Promise<{ anneeN: number
         for (const code of comptes) {
           const v = montant(code, bloc.sens);
           if (v.n === 0 && v.n1 === 0) continue;
-          lignes.push({ niveau: 2, libelle: soldesN.get(code)?.libelle ?? soldesN1.get(code)?.libelle ?? code, compte: code, n: v.n, n1: v.n1 });
+          out.push({ niveau: 3, libelle: soldesN.get(code)?.libelle ?? soldesN1.get(code)?.libelle ?? code, compte: code, n: v.n, n1: v.n1 });
         }
       }
+      return out;
     }
     const v = { n: bn, n1: bn1 };
     totaux[bloc.id] = v;
-    lignes.push({ niveau: 3, libelle: `Total ${bloc.libelle}`, n: v.n, n1: v.n1 });
+    lignes.push({ niveau: 4, libelle: `Total ${bloc.libelle}`, n: v.n, n1: v.n1 });
   }
   const r1 = { n: totaux.I.n - totaux.II.n, n1: totaux.I.n1 - totaux.II.n1 };
   const r2 = { n: totaux.V.n - totaux.VI.n, n1: totaux.V.n1 - totaux.VI.n1 };
   const r3 = { n: r1.n + r2.n, n1: r1.n1 + r2.n1 };
   const r4 = { n: totaux.VII.n - totaux.VIII.n, n1: totaux.VII.n1 - totaux.VIII.n1 };
   const benef = { n: r3.n + r4.n - totaux.IX.n - totaux.X.n, n1: r3.n1 + r4.n1 - totaux.IX.n1 - totaux.X.n1 };
-  lignes.push({ niveau: 3, libelle: "1 — Résultat d'exploitation (I − II)", ...r1 });
-  lignes.push({ niveau: 3, libelle: "2 — Résultat financier (V − VI)", ...r2 });
-  lignes.push({ niveau: 3, libelle: "3 — Résultat courant avant impôts", ...r3 });
-  lignes.push({ niveau: 3, libelle: "4 — Résultat exceptionnel (VII − VIII)", ...r4 });
-  lignes.push({ niveau: 3, libelle: "Total des produits (I+V+VII)", n: totaux.I.n + totaux.V.n + totaux.VII.n, n1: totaux.I.n1 + totaux.V.n1 + totaux.VII.n1 });
-  lignes.push({ niveau: 3, libelle: "Total des charges (II+VI+VIII+IX+X)", n: totaux.II.n + totaux.VI.n + totaux.VIII.n + totaux.IX.n + totaux.X.n, n1: totaux.II.n1 + totaux.VI.n1 + totaux.VIII.n1 + totaux.IX.n1 + totaux.X.n1 });
-  lignes.push({ niveau: 3, libelle: "Bénéfice ou perte", ...benef });
+  lignes.push({ niveau: 4, resultat: true, libelle: "1 — Résultat d'exploitation (I − II)", ...r1 });
+  lignes.push({ niveau: 4, resultat: true, libelle: "2 — Résultat financier (V − VI)", ...r2 });
+  lignes.push({ niveau: 4, resultat: true, libelle: "3 — Résultat courant avant impôts", ...r3 });
+  lignes.push({ niveau: 4, resultat: true, libelle: "4 — Résultat exceptionnel (VII − VIII)", ...r4 });
+  lignes.push({ niveau: 4, libelle: "Total des produits (I+V+VII)", n: totaux.I.n + totaux.V.n + totaux.VII.n, n1: totaux.I.n1 + totaux.V.n1 + totaux.VII.n1 });
+  lignes.push({ niveau: 4, libelle: "Total des charges (II+VI+VIII+IX+X)", n: totaux.II.n + totaux.VI.n + totaux.VIII.n + totaux.IX.n + totaux.X.n, n1: totaux.II.n1 + totaux.VI.n1 + totaux.VIII.n1 + totaux.IX.n1 + totaux.X.n1 });
+  lignes.push({ niveau: 4, resultat: true, libelle: "Bénéfice ou perte", ...benef });
   return { anneeN: ex.annee, anneeN1: exN1?.annee ?? null, lignes };
 }

@@ -129,7 +129,7 @@ describe("HIS-05 — Export FEC (NF Z 42-020)", () => {
 });
 
 describe("HIS-05 — Export PDF Compte de résultats (rendu maquette 16)", () => {
-  it("renvoie un PDF valide avec encart société, niveaux 0-3 et comparatif N/N-1", async () => {
+  it("renvoie un PDF valide avec encart société, niveaux 0-4 et comparatif N/N-1", async () => {
     const r = await request(app)
       .get(`/api/v1/exports/compte-de-resultat?exerciceId=${exerciceId}&format=pdf`)
       .set("Authorization", `Bearer ${token}`)
@@ -151,7 +151,7 @@ describe("HIS-05 — Export PDF Compte de résultats (rendu maquette 16)", () =>
     expect(texte).toContain("Bénéfice ou perte");
     expect(texte).toContain("Résultat d'exploitation");
     expect(texte).toContain("6811"); // n° de compte au niveau détaillé (poste non nul)
-    expect(texte).toMatch(/Balance \d{4} \(EUR\)/); // colonnes comparatif N/N-1
+    expect(texte).toMatch(/Balance \d{4} \(.\)/); // colonnes comparatif N/N-1 « Balance 2026 (€) » (€ = 0x80 en WinAnsi)
     // structure : chaque page référence un stream de contenu distinct (pas elle-même)
     const brut = buf.toString("latin1");
     expect(brut).toMatch(/\/Contents 6 0 R/);
