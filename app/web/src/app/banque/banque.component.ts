@@ -2,6 +2,7 @@ import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { ApiService } from "../api.service";
+import { BanqueAnneesService } from "./banque-annees.service";
 
 /** Maquette 07 — Connexion bancaire : fournisseurs Qonto/Shine, connexions PSD2, import CSV, rapprochement (BAN-01…12). */
 @Component({
@@ -153,9 +154,16 @@ export class BanqueComponent implements OnInit {
   rapprochement: any[] = [];
   nouvelle = { banque: "", compteIban: "" };
   annees: number[] = [];
-  anneesDisponibles: number[] = []; // années réellement présentes chez le connecteur Studio (bouton IA)
-  plusAncienne: number | null = null;
   anneeSelectionnee: number | "" = "";
+
+  /** Années réellement présentes chez le connecteur Studio, historisées dans BanqueAnneesService (BAN-18) :
+   * elles restent disponibles dans le filtre même après un changement d'écran pendant le chargement. */
+  get anneesDisponibles(): number[] {
+    return this.banqueAnnees.anneesDisponibles;
+  }
+  get plusAncienne(): number | null {
+    return this.banqueAnnees.plusAncienne;
+  }
 
   /** Années proposées dans le filtre : celles du connecteur si connues, sinon les exercices ouverts. */
   get anneesFiltre(): number[] {
@@ -167,7 +175,7 @@ export class BanqueComponent implements OnInit {
   statutReleves = "";
   statut = "";
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService, private banqueAnnees: BanqueAnneesService) {}
 
   ngOnInit(): void {
     this.api.connexionsBancaires().subscribe({ next: (r: any) => (this.fournisseurs = r.fournisseurs ?? []), error: () => (this.statut = "Erreur chargement fournisseurs") });
@@ -213,13 +221,13 @@ export class BanqueComponent implements OnInit {
       error: (e) => (this.statut = `Erreur synchro : ${e.error?.message ?? e.message}`),
     });
   }
-  /** BAN-18 : interroge le connecteur Studio Shine pour connaître les années disponibles et la plus ancienne écriture. */
+  /** BAN-18 : interroge le connecteur Studio Shine pour connaître les années disponibles et la plus ancienne écriture.
+   * Le résultat est historisé dans BanqueAnneesService dès réception : il alimente le filtre « Année à charger »
+   * même si l'utilisateur a changé d'écran pendant le chargement. */
   identifierAnneeAncienne(): void {
     this.statut = "SHINE : interrogation du connecteur Studio pour les années disponibles…";
-    this.api.anneesDisponiblesBanque("SHINE").subscribe({
+    this.banqueAnnees.charger("SHINE").subscribe({
       next: (r: any) => {
-        this.anneesDisponibles = (r.annees ?? []).slice().sort((a: number, b: number) => a - b);
-        this.plusAncienne = r.plusAncienne ?? null;
         // Par défaut on part de la plus ancienne écriture disponible.
         if (this.anneeSelectionnee === "" && this.plusAncienne) this.anneeSelectionnee = this.plusAncienne;
         this.statut = `SHINE : ${r.totalLignes ?? 0} écritures sur ${r.comptes ?? 0} compte(s) — années disponibles : ${this.anneesDisponibles.join(", ") || "—"}, plus ancienne : ${this.plusAncienne ?? "—"}. Filtre réglé sur « ${this.anneeSelectionnee || "Toutes les années"} ».`;

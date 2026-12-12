@@ -13,6 +13,7 @@ model Societe {
   id                    Int                @id @default(autoincrement())
   denomination          String
   siren                 String
+  adresse               String? // adresse postale de la société (encart des exports PDF)
   formeJuridique        String             @default("SCI")
   regimeFiscal          String             @default("IS") // IS | IR
   regimeTva             String             @default("REEL_NORMAL") // REEL_NORMAL | REEL_SIMPLIFIE | FRANCHISE | NON_ASSUJETTI

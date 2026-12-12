@@ -15,7 +15,7 @@ import { ApiService } from "../api.service";
         <a routerLink="/affectation">Affectation bancaire</a>
         <a routerLink="/ecritures" class="active">Écritures</a>
         <a routerLink="/balance">Balance</a>
-        <a routerLink="/ecritures/nouvelle" class="btn-primary" [queryParams]="filtresQueryParams">+ Nouvelle écriture</a>
+        <a routerLink="/ecritures/nouvelle" class="btn-primary" [queryParams]="nouvelleEcritureParams">+ Nouvelle écriture</a>
         <button class="btn-small" (click)="memeAuxiliaire()" [disabled]="selection.size === 0">
           ☑ Même fournisseur / client
         </button>
@@ -46,7 +46,11 @@ import { ApiService } from "../api.service";
       <caption class="sr-only">Liste des écritures de l'exercice</caption>
       <tr>
         <th scope="col"><input type="checkbox" aria-label="Tout sélectionner" (change)="toggleAll($event)"></th>
-        <th scope="col">N°</th><th scope="col">Date</th><th scope="col">Journal</th><th scope="col">Libellé</th>
+        <th scope="col">N°</th>
+        <th scope="col" class="tri" (click)="basculerTriDate()" [attr.aria-label]="'Trier par date (' + (triDate === 'desc' ? 'du plus récent au plus ancien' : 'du plus ancien au plus récent') + ')'" tabindex="0" (keydown.enter)="basculerTriDate()">
+          Date
+          <span class="chevrons" aria-hidden="true"><span class="chev" [class.actif]="triDate === 'asc'">▲</span><span class="chev" [class.actif]="triDate === 'desc'">▼</span></span>
+        </th><th scope="col">Journal</th><th scope="col">Libellé</th>
         <th scope="col">Compte affecté (hors banque)</th><th scope="col">Tiers</th>
         <th scope="col">Statut</th><th scope="col" class="num">Montant</th><th scope="col"></th>
       </tr>
@@ -111,6 +115,17 @@ export class EcrituresComponent implements OnInit {
     return q;
   }
 
+  /** Query params du bouton « + Nouvelle écriture » : les filtres courants, plus les id des
+   *  écritures sélectionnées (une ou plusieurs, séparés par des virgules) en « source » — le
+   *  formulaire d'OD affiche alors ces écritures en lecture seule à droite, pour guider la
+   *  régularisation (extourne des comptes d'attente 486/487/4181… vers charge/produit, une OD
+   *  multi-lignes pouvant extourner plusieurs écritures en une seule fois). Le formulaire reste vierge. */
+  get nouvelleEcritureParams(): Record<string, any> {
+    const q: Record<string, any> = { ...this.filtresQueryParams };
+    if (this.selection.size > 0) q["source"] = [...this.selection].sort((a, b) => a - b).join(",");
+    return q;
+  }
+
   chargerEcritures(): void {
     this.api
       .ecritures(this.exerciceId, undefined, this.filtreCompte.trim() || undefined, this.filtreAnnee ?? undefined)
@@ -138,13 +153,30 @@ export class EcrituresComponent implements OnInit {
     return l?.auxiliaire ?? "";
   }
 
-  /** Écritures filtrées par le texte fournisseur/client (auxiliaire ou libellé), insensible à la casse. */
+  /** Tri date : « desc » = du plus récent au plus ancien (défaut, en haut le plus récent). */
+  triDate: "asc" | "desc" = "desc";
+
+  basculerTriDate(): void {
+    this.triDate = this.triDate === "desc" ? "asc" : "desc";
+  }
+
+  /** Clé de tri chronologique pour une date JJ/MM/AAAA. */
+  private cleDate(d: string): string {
+    const [j, m, a] = (d ?? "").split("/");
+    return `${a ?? ""}-${m ?? ""}-${j ?? ""}`;
+  }
+
+  /** Écritures filtrées par le texte fournisseur/client (auxiliaire ou libellé), insensible à la casse,
+   *  triées par date selon le tri demandé (défaut : plus récent en haut). */
   ecrituresAffichees(): any[] {
     const q = this.filtreTiers.trim().toLowerCase();
-    if (!q) return this.ecritures;
-    return this.ecritures.filter((e) =>
-      this.auxiliaireDe(e).toLowerCase().includes(q) || (e.libelle ?? "").toLowerCase().includes(q)
-    );
+    const filtres = q
+      ? this.ecritures.filter((e) =>
+          this.auxiliaireDe(e).toLowerCase().includes(q) || (e.libelle ?? "").toLowerCase().includes(q)
+        )
+      : [...this.ecritures];
+    const sens = this.triDate === "desc" ? -1 : 1;
+    return filtres.sort((a, b) => sens * (this.cleDate(a.date).localeCompare(this.cleDate(b.date)) || (b.id - a.id) * sens));
   }
 
   toggle(id: number): void {

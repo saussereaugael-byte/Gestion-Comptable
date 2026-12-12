@@ -24,6 +24,7 @@ CREATE TABLE "Societe" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   "denomination" TEXT NOT NULL,
   "siren" TEXT NOT NULL,
+  "adresse" TEXT,
   "formeJuridique" TEXT NOT NULL DEFAULT 'SCI',
   "regimeFiscal" TEXT NOT NULL DEFAULT 'IS',
   "regimeTva" TEXT NOT NULL DEFAULT 'REEL_NORMAL',

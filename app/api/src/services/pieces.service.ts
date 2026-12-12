@@ -47,15 +47,46 @@ function nettoiePdfString(s: string): string {
     .replace(/\\t/g, "\t");
 }
 
+/** Parse une CMap ToUnicode (bfchar/bfrange) → map code 16 bits → caractère. */
+function parseToUnicode(cmap: string): Map<number, string> {
+  const map = new Map<number, string>();
+  let cm: RegExpExecArray | null;
+  const reChar = /beginbfchar([\s\S]*?)endbfchar/g;
+  while ((cm = reChar.exec(cmap)) !== null) {
+    const re = /<([0-9A-Fa-f]{4})>\s*<([0-9A-Fa-f]+)>/g;
+    let x: RegExpExecArray | null;
+    while ((x = re.exec(cm[1])) !== null) {
+      const cp = parseInt(x[2], 16);
+      if (cp > 0) map.set(parseInt(x[1], 16), String.fromCodePoint(cp));
+    }
+  }
+  const reRange = /beginbfrange([\s\S]*?)endbfrange/g;
+  while ((cm = reRange.exec(cmap)) !== null) {
+    const re = /<([0-9A-Fa-f]{4})>\s*<([0-9A-Fa-f]{4})>\s*<([0-9A-Fa-f]+)>/g;
+    let x: RegExpExecArray | null;
+    while ((x = re.exec(cm[1])) !== null) {
+      const lo = parseInt(x[1], 16), hi = parseInt(x[2], 16), dst = parseInt(x[3], 16);
+      for (let c = lo; c <= hi && c - lo < 65536; c++) {
+        const cp = dst + (c - lo);
+        if (cp > 0) map.set(c, String.fromCodePoint(cp));
+      }
+    }
+  }
+  return map;
+}
+
 /**
  * Extraction de texte basique d'un PDF textuel (flux FlateDecode + opérateurs Tj/TJ).
  * Sans dépendance externe : zlib est fourni par Node. Les PDF image (scannés)
  * sont laissés à l'OCR du service IA (BAN-05).
+ * Supporte aussi les chaînes hexadécimales <...> Tj/TJ décodées via la CMap ToUnicode
+ * quand elle est embarquée (exports Shine/factures avec police sous-ensemble).
  */
 export function texteDepuisPdf(buf: Buffer): string | null {
   const brut = buf.toString("latin1");
   if (!brut.startsWith("%PDF")) return null;
   const morceaux: string[] = [];
+  const streams: Buffer[] = [];
   const reStream = /stream\r?\n([\s\S]*?)endstream/g;
   let m: RegExpExecArray | null;
   while ((m = reStream.exec(brut)) !== null) {
@@ -68,20 +99,65 @@ export function texteDepuisPdf(buf: Buffer): string | null {
         continue;
       }
     }
-    const texte = data.toString("latin1");
+    streams.push(data);
+  }
+  // 1) tables ToUnicode éventuelles (CMap embarquées)
+  let toUnicode = new Map<number, string>();
+  for (const s of streams) {
+    const t = s.toString("latin1");
+    if (/beginbfchar|beginbfrange/.test(t)) toUnicode = parseToUnicode(t);
+  }
+  // 2) streams de contenu (Tj/TJ)
+  for (const s of streams) {
+    const texte = s.toString("latin1");
     if (!/Tj|TJ/.test(texte)) continue;
+    // chaînes littérales ( ... )
     const re = /\(((?:\\.|[^()\\])*)\)/g;
-    let s: RegExpExecArray | null;
-    while ((s = re.exec(texte)) !== null) morceaux.push(nettoiePdfString(s[1]));
+    let x: RegExpExecArray | null;
+    while ((x = re.exec(texte)) !== null) morceaux.push(nettoiePdfString(x[1]));
+    // chaînes hexadécimales <...> (polices CID / sous-ensembles, ex. exports Shine)
+    const reHex = /<([0-9A-Fa-f\s]+)>/g;
+    while ((x = reHex.exec(texte)) !== null) {
+      const hexs = x[1].replace(/\s/g, "");
+      if (hexs.length < 4 || hexs.length % 4 !== 0) continue;
+      let out = "";
+      for (let k = 0; k + 4 <= hexs.length; k += 4) {
+        const code = parseInt(hexs.slice(k, k + 4), 16);
+        out += toUnicode.get(code) ?? String.fromCharCode(code);
+      }
+      morceaux.push(out);
+    }
   }
   const t = morceaux.join(" ").replace(/\s+/g, " ").trim();
   return t.length > 0 ? t : null;
 }
 
-/** Indexation : texte des documents textuels ; extraction PDF ; images → OCR IA (BAN-05). */
+/** HTML → texte lisible : les balises de structure (<tr>, <br>, <p>, titres…) deviennent des
+ *  sauts de ligne, les cellules (<td>/<th>) des espaces, le reste des balises est supprimé.
+ *  Évite que le parseur de tableaux lise du HTML brut (colonnes collées, en-têtes illisibles). */
+function htmlVersTexte(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<\/(tr|p|div|h[1-6]|li|table|thead|tbody|tfoot|section)>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(td|th)>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&euro;/gi, "€")
+    .replace(/[ \t]+/g, " ")
+    .replace(/\n\s*\n+/g, "\n")
+    .trim();
+}
+
+/** Indexation : texte des documents textuels ; HTML nettoyé ; extraction PDF ; images → OCR IA (BAN-05). */
 export function extraireTexte(nom: string, type: string, buf: Buffer): string | null {
   const ext = path.extname(nom).toLowerCase();
-  if ([".txt", ".csv", ".md", ".json", ".xml", ".html", ".log"].includes(ext) || type.startsWith("text/")) {
+  if (ext === ".html" || type === "text/html") {
+    return htmlVersTexte(buf.toString("utf8")).slice(0, 200000);
+  }
+  if ([".txt", ".csv", ".md", ".json", ".xml", ".log"].includes(ext) || type.startsWith("text/")) {
     return buf.toString("utf8").slice(0, 200000);
   }
   if (ext === ".pdf" || type === "application/pdf") return texteDepuisPdf(buf);

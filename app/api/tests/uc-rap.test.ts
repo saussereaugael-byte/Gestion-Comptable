@@ -5,6 +5,7 @@ import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
 import { assurerSocleTest, loginTest } from "./helpers";
 import { parserTableauAmortissement, normaliserTiers } from "../src/services/affectation.service";
+import { extraireTexte } from "../src/services/pieces.service";
 
 const prisma = new PrismaClient();
 
@@ -109,6 +110,30 @@ describe("Parser de tableau d'amortissement (AFF-12)", () => {
     expect(v[3]).toMatchObject({ principal: 830, interets: 170 });
     expect(v[4]).toMatchObject({ montant: 840, principal: 0, interets: 0 });
   });
+
+  it("parse un tableau d'amortissement HTML (en-têtes mensualité/intérêts/principal) sans inverser principal et intérêts", () => {
+    // extrait fidèle du HTML généré (tableau 2025) : en-tête + 2 lignes de données + note avec « assurance non incluse »
+    const html = [
+      "<table><thead><tr><th>N° échéance</th><th>Mois</th><th class=\"num\">Mensualité</th><th class=\"num\">Intérêts (courants + ICNE 2022 remboursés)</th><th class=\"num\">Principal (capital)</th><th class=\"num\">Capital restant dû</th></tr></thead><tbody>",
+      "<tr><td>25</td><td>janvier 2025</td><td class=\"num\">913,37 €</td><td class=\"num\">387,32 €</td><td class=\"num\">526,05 €</td><td class=\"num\">193 133,40 €</td></tr>",
+      "<tr><td>26</td><td>février 2025</td><td class=\"num\">913,37 €</td><td class=\"num\">386,27 €</td><td class=\"num\">527,10 €</td><td class=\"num\">192 606,30 €</td></tr>",
+      "</tbody></table>",
+      "<p>assurance décès-invalidité non incluse — différé avr.–déc. 2022, intérêts capitalisés : 3 324,21 € capitalisés</p>",
+    ].join("\n");
+    const texte = extraireTexte("tableau-amortissement-2025.html", "text/html", Buffer.from(html, "utf8"))!;
+    expect(texte).not.toContain("<td"); // balises supprimées
+    const v = parserTableauAmortissement(texte);
+    expect(v.length).toBe(2);
+    // ordre réel des colonnes : mensualité, intérêts, principal — PAS d'inversion
+    expect(v[0]).toMatchObject({ mois: expect.stringMatching(/janv/i), montant: 913.37, interets: 387.32, principal: 526.05 });
+    expect(v[1]).toMatchObject({ interets: 386.27, principal: 527.10 });
+    // jamais d'échéance à intérêts = 0 ici (sinon bascule à tort sur le compte charge 616)
+    expect(v.every((x) => x.interets > 0)).toBe(true);
+    // la note parasite « déc. 2022 … 3 324,21 € » (1 seul nombre) n'est pas une échéance
+    expect(v.every((x) => Math.abs(x.montant - 3324.21) > 0.01)).toBe(true);
+    // février accentué correctement mappé (mois 2)
+    expect(v[1].moisNum).toBe(2);
+  });
 });
 
 describe("UC-RAP-01 — ventilation propre par échéance depuis le document déposé", () => {
@@ -150,6 +175,61 @@ describe("UC-RAP-01 — ventilation propre par échéance depuis le document dé
     expect(f.suggestion).toContain("IA_DOCUMENT");
     expect(f.statut).toBe("A_AFFECTER");
     expect(f.ecritureId).toBeNull();
+  });
+
+  it("suggestion individuelle (bouton IA) : lit le tableau d'amortissement déposé sur le flux et prend la ventilation du mois du flux", async () => {
+    // flux de février 2025 + pièce = extrait du tableau d'amortissement HTML (avec en-tête mensualité)
+    await request(app).post("/api/v1/flux/import").set(H()).send([
+      { date: "05/02/2025", libelle: "PRLV CREDIT IMMO FEVRIER 2025 TRAPDOC", montant: -913.37, reference: "TRAPDOC1" },
+    ]);
+    const f = await prisma.fluxBancaire.findFirstOrThrow({ where: { reference: "TRAPDOC1" } });
+    const html = [
+      "<table><thead><tr><th>N° échéance</th><th>Mois</th><th class=\"num\">Mensualité</th><th class=\"num\">Intérêts</th><th class=\"num\">Principal</th><th class=\"num\">Capital restant dû</th></tr></thead><tbody>",
+      "<tr><td>28</td><td>février 2025</td><td class=\"num\">913,37 €</td><td class=\"num\">385,46 €</td><td class=\"num\">527,91 €</td><td class=\"num\">191 539,52 €</td></tr>",
+      "<tr><td>29</td><td>mars 2025</td><td class=\"num\">913,37 €</td><td class=\"num\">384,14 €</td><td class=\"num\">529,23 €</td><td class=\"num\">191 010,29 €</td></tr>",
+      "</tbody></table>",
+    ].join("\n");
+    const p = await request(app).post(`/api/v1/pieces?nom=tableau.html&fluxId=${f.id}`).set(H()).set("Content-Type", "text/html").send(Buffer.from(html, "utf8"));
+    expect(p.status).toBe(201);
+    const r = await request(app).post(`/api/v1/flux/${f.id}/suggestion`).set(H());
+    expect(r.status).toBe(200);
+    expect(r.body.suggestion.source).toBe("IA_DOCUMENT");
+    expect(r.body.suggestion.rule).toContain("févr");
+    const lignes = r.body.suggestion.lignes;
+    expect(lignes[0]).toMatchObject({ compteCode: "164", debit: 527.91 });
+    expect(lignes[1]).toMatchObject({ compteCode: "6611", debit: 385.46 });
+    expect(lignes[2].compteCode).toBe("512");
+    expect(lignes[2].credit).toBeCloseTo(913.37, 2);
+  });
+
+  it("repli sans pieceIds : les pièces rattachées aux flux sélectionnés sont lues automatiquement", async () => {
+    const r = await request(app)
+      .post("/api/v1/flux/suggestion-document")
+      .set(H())
+      .send({ fluxIds: ids12 }); // aucun pieceIds : la pièce déposée sur premierFluxId doit être trouvée via fluxId
+    expect(r.status).toBe(200);
+    expect(r.body.suggestions.length).toBe(12);
+  });
+
+  it("mapping par DATE : chaque flux bancaire reçoit l'échéance de son mois/année, pas par ordre d'index", async () => {
+    // deux flux volontairement dans l'ordre inverse du document
+    await request(app).post("/api/v1/flux/import").set(H()).send([
+      { date: "05/03/2026", libelle: "PRLV CREDIT IMMOBILIER MARS TRAPDATE", montant: -1000, reference: "TRAPDATE-MARS" },
+      { date: "05/01/2026", libelle: "PRLV CREDIT IMMOBILIER JANVIER TRAPDATE", montant: -1000, reference: "TRAPDATE-JANV" },
+    ]);
+    const flux = await prisma.fluxBancaire.findMany({ where: { reference: { startsWith: "TRAPDATE" } } });
+    const idMars = flux.find((f) => f.reference === "TRAPDATE-MARS")!.id;
+    const idJanv = flux.find((f) => f.reference === "TRAPDATE-JANV")!.id;
+    // document avec années explicites, lignes dans l'ordre janvier puis mars
+    const contenu = Buffer.from("Tableau d'amortissement\nJanvier 2026 800,00 200,00\nMars 2026 700,00 300,00\n", "utf8");
+    const p = await request(app).post(`/api/v1/pieces?nom=tableau_dates.txt&fluxId=${idMars}`).set(H()).set("Content-Type", "text/plain").send(contenu);
+    expect(p.status).toBe(201);
+    const r = await request(app).post("/api/v1/flux/suggestion-document").set(H()).send({ fluxIds: [idMars, idJanv], pieceIds: [p.body.piece.id] });
+    expect(r.status).toBe(200);
+    const parId = Object.fromEntries(r.body.suggestions.map((s: any) => [s.fluxId, s.suggestion.ventilation]));
+    // le flux de MARS 2026 reçoit l'échéance de mars (700/300), pas celle de janvier
+    expect(parId[idMars]).toMatchObject({ moisNum: 3, annee: 2026, principal: 700, interets: 300 });
+    expect(parId[idJanv]).toMatchObject({ moisNum: 1, annee: 2026, principal: 800, interets: 200 });
   });
 
   it("validation groupée applique les 12 ventilations propres en un seul acte", async () => {

@@ -9,6 +9,42 @@ const prisma = new PrismaClient();
  * Suggestion d'affectation (MVP : déterministe, fondée sur les règles de la société
  * + un mock « IA » par mots-clés ; la vraie IA sera branchée via la clé API en Configuration).
  */
+/** Construit les lignes d'écriture d'une ventilation (D 164/D 6611/C 512 pour un débit, inverse pour un crédit). */
+function lignesVentilation(f: { libelle: string; montant: number }, vent: Ventilation, comptePrincipal = "164", compteInterets = "6611"): LigneInput[] {
+  const total = vent.principal + vent.interets;
+  if (vent.interets > 0) {
+    return f.montant < 0
+      ? [
+          { compteCode: comptePrincipal, libelle: `${f.libelle} — principal ${vent.mois}`, debit: vent.principal, credit: 0 },
+          { compteCode: compteInterets, libelle: `${f.libelle} — intérêts ${vent.mois}`, debit: vent.interets, credit: 0 },
+          { compteCode: "512", libelle: "Banque", debit: 0, credit: total },
+        ]
+      : [
+          { compteCode: "512", libelle: "Banque", debit: total, credit: 0 },
+          { compteCode: comptePrincipal, libelle: `${f.libelle} — principal ${vent.mois}`, debit: 0, credit: vent.principal },
+          { compteCode: compteInterets, libelle: `${f.libelle} — intérêts ${vent.mois}`, debit: 0, credit: vent.interets },
+        ];
+  }
+  return f.montant < 0
+    ? [
+        { compteCode: comptePrincipal, libelle: `${f.libelle} — ${vent.mois}`, debit: vent.montant, credit: 0 },
+        { compteCode: "512", libelle: "Banque", debit: 0, credit: vent.montant },
+      ]
+    : [
+        { compteCode: "512", libelle: "Banque", debit: vent.montant, credit: 0 },
+        { compteCode: comptePrincipal, libelle: `${f.libelle} — ${vent.mois}`, debit: 0, credit: vent.montant },
+      ];
+}
+
+/** Ventilation du mois/année d'un flux, extraite d'un tableau d'amortissement (texte de pièce). */
+function ventilationPourFlux(texte: string, dateFlux: string): Ventilation | undefined {
+  const vents = parserTableauAmortissement(texte);
+  if (vents.length === 0) return undefined;
+  const [, mF, aF] = (dateFlux ?? "").split("/");
+  const mf = Number(mF), af = Number(aF);
+  return vents.find((v) => v.moisNum === mf && v.annee !== undefined && v.annee === af) ?? vents.find((v) => v.moisNum === mf);
+}
+
 export async function suggestionPourFlux(
   fluxId: number,
   societeId: number,
@@ -16,6 +52,18 @@ export async function suggestionPourFlux(
 ): Promise<{ lignes: LigneInput[]; source: string; rule: string }> {
   const flux = await prisma.fluxBancaire.findUnique({ where: { id: fluxId } });
   if (!flux || flux.societeId !== societeId) throw new Error("Flux introuvable");
+
+  // 0. Justificatif du flux identifié comme tableau d'amortissement → ventilation du mois concerné (mapping par date)
+  const piecesFlux = await prisma.piece.findMany({ where: { societeId, fluxId } });
+  const textePieces = piecesFlux.map((p) => p.texteExtrait ?? "").join("\n");
+  const ventDoc = textePieces ? ventilationPourFlux(textePieces, flux.date) : undefined;
+  if (ventDoc) {
+    return {
+      lignes: lignesVentilation(flux, ventDoc),
+      source: "IA_DOCUMENT",
+      rule: `Lecture de ${piecesFlux.map((p) => p.nom).join(", ")} — échéance ${ventDoc.mois}${ventDoc.annee ? " " + ventDoc.annee : ""} (P ${ventDoc.principal.toFixed(2)}, I ${ventDoc.interets.toFixed(2)})`,
+    };
+  }
 
   const regles = await prisma.regleAffectation.findMany({ where: { societeId, actif: true } });
   const lib = flux.libelle.toUpperCase();
@@ -235,6 +283,10 @@ export async function fluxMemeTiers(societeId: number, fluxId: number) {
 
 export interface Ventilation {
   mois: string;
+  /** Mois au format 1-12 (déduit du nom de mois ou de la date JJ/MM/AAAA) — pour le mapping par date. */
+  moisNum?: number;
+  /** Année de l'échéance (déduite de la ligne : « janvier 2025 » ou « 01/03/2026 »). */
+  annee?: number;
   principal: number;
   interets: number;
   montant: number;
@@ -246,6 +298,23 @@ function parseNombre(s: string): number {
   return Number(s.replace(/\s/g, "").replace(",", "."));
 }
 
+const MOIS_NUM: Record<string, number> = {
+  JANV: 1, JAN: 1, JANUARY: 1, FEV: 2, FÉV: 2, FVR: 2, FEB: 2, FEBRUARY: 2, MARS: 3, MARCH: 3,
+  AVR: 4, APR: 4, APRIL: 4, MAI: 5, MAY: 5, JUIN: 6, JUNE: 6, JUIL: 7, JUL: 7, JULY: 7,
+  AOUT: 8, AOÛ: 8, AUG: 8, AUGUST: 8, SEPT: 9, SEP: 9, SEPTEMBER: 9, OCT: 10, OCTOBER: 10,
+  NOV: 11, NOVEMBER: 11, DEC: 12, DÉC: 12, DECEMBER: 12,
+};
+
+/** Nom de mois (ou début) → numéro 1-12. Normalise les accents (févr→fevr, août→aout, déc→dec). */
+function moisToNum(m: string): number | undefined {
+  const k = m
+    .toUpperCase()
+    .replace(/[.]/g, "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "");
+  return MOIS_NUM[k] ?? MOIS_NUM[k.slice(0, 3)];
+}
+
 /**
  * Parse un tableau d'amortissement / échéancier extrait d'un document (texte, CSV).
  * Formats reconnus par ligne : « Janvier 800,00 200,00 » (principal, intérêts),
@@ -254,36 +323,95 @@ function parseNombre(s: string): number {
  */
 export function parserTableauAmortissement(texte: string): Ventilation[] {
   const out: Ventilation[] = [];
-  for (const ligne of texte.split(/\r?\n/)) {
+  // Détection d'une ligne d'en-tête de tableau (ex. HTML nettoyé : « N° échéance Mois Mensualité
+  // Intérêts Principal Capital restant dû ») pour mapper l'ordre RÉEL des colonnes numériques,
+  // au lieu de supposer « montant, principal, intérêts » (qui inverse principal et intérêts).
+  let ordre: string[] | null = null;
+  const lignes = texte.split(/\r?\n/);
+  for (const brut of lignes) {
+    const t = brut.trim();
+    if (!t) continue;
+    if (/MENSUALIT/i.test(t) && /INT[EÉ]R[EÊ]T/i.test(t)) {
+      const roles: string[] = [];
+      const re = /MENSUALIT|INT[EÉ]R[EÊ]T|PRINCIPAL|AMORTI|CAPITAL\s+RESTANT|RESTANT|N[EÉ]RO|MOIS|DATE/gi;
+      let m: RegExpExecArray | null;
+      while ((m = re.exec(t)) !== null) {
+        const r = m[0].toUpperCase();
+        if (r.startsWith("MENSUALIT")) roles.push("mensualite");
+        else if (r.startsWith("INT")) roles.push("interets");
+        else if (r.startsWith("PRINCIPAL") || r.startsWith("AMORTI")) roles.push("principal");
+        else if (r.includes("RESTANT")) roles.push("crd");
+      }
+      // ne retenir que les colonnes numériques utiles, dans l'ordre d'apparition
+      ordre = roles.filter((r) => ["mensualite", "interets", "principal", "crd"].includes(r));
+      if (ordre.length >= 2) break;
+      ordre = null;
+    }
+  }
+  // Tableau structuré (en-tête « mensualité ») : seules les lignes avec au moins 2 nombres sont
+  // des échéances — évite de lire une note (« déc. 2022 … 3 324,21 € ») comme une échéance à 1 montant.
+  const estTableauStructure = /MENSUALIT/i.test(texte);
+  for (const ligne of lignes) {
     const t = ligne.trim();
     if (!t) continue;
     const dateMatch = t.match(/\b\d{2}\/\d{2}\/\d{4}\b/);
     const moisMatch = t.match(MOIS);
+    // « mois » (ex. « 9 mois ») ne doit pas être lu comme « mai »
+    if (moisMatch && /^mois$/i.test(moisMatch[0])) continue;
     if (!moisMatch && !dateMatch) continue;
+    if (estTableauStructure) {
+      const nb = [...t.matchAll(/(?<!\d)(?:\d{1,3}(?:\s\d{3})*|\d+)[.,]\d{2}/g)].length;
+      if (nb < 2) continue;
+    }
     const mois = moisMatch?.[0] ?? dateMatch?.[0] ?? "";
-    const nombres = [...t.matchAll(/\d[\d\s]*[.,]\d{2}/g)].map((m) => parseNombre(m[0]));
+    // Pour le mapping par date du flux bancaire : mois 1-12 et année de l'échéance
+    let moisNum: number | undefined;
+    let annee: number | undefined;
+    if (dateMatch) {
+      const [, m, a] = dateMatch[0].split("/");
+      moisNum = Number(m);
+      annee = Number(a);
+    } else {
+      moisNum = moisMatch ? moisToNum(moisMatch[0]) : undefined;
+      const anneeMatch = t.match(/\b(19|20)\d{2}\b/);
+      if (anneeMatch) annee = Number(anneeMatch[0]);
+    }
+    // nombres avec séparateur de milliers (espaces) et 2 décimales — l'alternance à 1-3 chiffres
+    // d'abord évite que l'année « 2025 » colle au premier montant (« 2025 913,37 » → 2025913,37)
+    const nombres = [...t.matchAll(/(?<!\d)(?:\d{1,3}(?:\s\d{3})*|\d+)[.,]\d{2}/g)].map((m) => parseNombre(m[0]));
     if (nombres.length === 0) continue;
-    const hasPrincipal = /PRINCIPAL/i.test(t);
-    const hasInterets = /INT[EÉ]R[EÊ]T/i.test(t);
     let principal = 0;
     let interets = 0;
     let montant = 0;
-    if (hasPrincipal && hasInterets && nombres.length >= 2) {
-      principal = nombres[0];
-      interets = nombres[1];
-      montant = principal + interets;
-    } else if (nombres.length >= 3) {
-      montant = nombres[0];
-      principal = nombres[1];
-      interets = nombres[2];
-    } else if (nombres.length === 2) {
-      principal = nombres[0];
-      interets = nombres[1];
-      montant = principal + interets;
+    if (ordre && nombres.length >= ordre.length) {
+      // mapping selon l'en-tête détecté (ex. mensualité, intérêts, principal, CRD)
+      const vals: Record<string, number> = {};
+      ordre.forEach((r, i) => (vals[r] = nombres[i]));
+      montant = vals["mensualite"] ?? 0;
+      interets = vals["interets"] ?? 0;
+      principal = vals["principal"] ?? 0;
+      if (!montant && principal + interets > 0) montant = principal + interets;
+      if (!principal && !interets && montant) { principal = montant; }
     } else {
-      montant = nombres[0];
+      const hasPrincipal = /PRINCIPAL/i.test(t);
+      const hasInterets = /INT[EÉ]R[EÊ]T/i.test(t);
+      if (hasPrincipal && hasInterets && nombres.length >= 2) {
+        principal = nombres[0];
+        interets = nombres[1];
+        montant = principal + interets;
+      } else if (nombres.length >= 3) {
+        montant = nombres[0];
+        principal = nombres[1];
+        interets = nombres[2];
+      } else if (nombres.length === 2) {
+        principal = nombres[0];
+        interets = nombres[1];
+        montant = principal + interets;
+      } else {
+        montant = nombres[0];
+      }
     }
-    out.push({ mois, principal, interets, montant });
+    out.push({ mois, moisNum, annee, principal, interets, montant });
   }
   return out;
 }
@@ -335,39 +463,25 @@ export async function suggestionDepuisDocuments(
   const suggestions = [];
   for (let i = 0; i < idsValides.length; i++) {
     const f = flux[i];
-    const vent = ventilations[Math.min(i, ventilations.length - 1)];
+    // Mapping par date : le flux bancaire (JJ/MM/AAAA) est appairé à l'échéance du document
+    // de même mois (et même année si connue) — et non plus par simple ordre chronologique.
+    const [, mFlux, aFlux] = (f.date ?? "").split("/");
+    const moisFlux = Number(mFlux);
+    const anneeFlux = Number(aFlux);
+    let vent =
+      ventilations.find((v) => v.moisNum === moisFlux && v.annee !== undefined && v.annee === anneeFlux) ??
+      ventilations.find((v) => v.moisNum === moisFlux);
+    if (!vent) {
+      avertissements.push(`Flux ${f.reference ?? f.id} (${f.date}) : aucune échéance de ${String(moisFlux).padStart(2, "0")}/${anneeFlux} dans le document — repli sur l'appairage par ordre.`);
+      vent = ventilations[Math.min(i, ventilations.length - 1)];
+    }
     const attendu = Math.abs(f.montant);
     if (Math.abs(vent.montant - attendu) > Math.max(0.01, attendu * 0.001)) {
       avertissements.push(`Flux ${f.reference ?? f.id} (${f.date}) : montant bancaire ${attendu.toFixed(2)} € ≠ échéance du document ${vent.montant.toFixed(2)} € (${vent.mois}).`);
     }
-    let lignes: LigneInput[];
-    if (vent.interets > 0) {
-      // UC-RAP-01 : ventilation propre à l'échéance — D 164 principal / D 6611 intérêts / C 512 banque
-      lignes =
-        f.montant < 0
-          ? [
-              { compteCode: comptePrincipal, libelle: `${f.libelle} — principal ${vent.mois}`, debit: vent.principal, credit: 0 },
-              { compteCode: compteInterets, libelle: `${f.libelle} — intérêts ${vent.mois}`, debit: vent.interets, credit: 0 },
-              { compteCode: "512", libelle: "Banque", debit: 0, credit: vent.principal + vent.interets },
-            ]
-          : [
-              { compteCode: "512", libelle: "Banque", debit: vent.principal + vent.interets, credit: 0 },
-              { compteCode: comptePrincipal, libelle: `${f.libelle} — principal ${vent.mois}`, debit: 0, credit: vent.principal },
-              { compteCode: compteInterets, libelle: `${f.libelle} — intérêts ${vent.mois}`, debit: 0, credit: vent.interets },
-            ];
-    } else {
-      // UC-RAP-02 : échéancier simple (ex. primes d'assurance) — une charge, contrepartie banque
-      lignes =
-        f.montant < 0
-          ? [
-              { compteCode: compteCharge, libelle: `${f.libelle} — ${vent.mois}`, debit: vent.montant, credit: 0 },
-              { compteCode: "512", libelle: "Banque", debit: 0, credit: vent.montant },
-            ]
-          : [
-              { compteCode: "512", libelle: "Banque", debit: vent.montant, credit: 0 },
-              { compteCode: compteCharge, libelle: `${f.libelle} — ${vent.mois}`, debit: 0, credit: vent.montant },
-            ];
-    }
+    // UC-RAP-01/02 : ventilation propre à l'échéance — D 164 principal / D 6611 intérêts / C 512 banque
+    // (ou une seule charge compteCharge pour un échéancier simple sans intérêts)
+    const lignes = lignesVentilation(f, vent, vent.interets > 0 ? comptePrincipal : compteCharge, compteInterets);
     const suggestion = {
       source: "IA_DOCUMENT",
       rule: `Lecture de ${pieces.map((p) => p.nom).join(", ")} — échéance ${vent.mois}`,

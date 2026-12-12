@@ -25,6 +25,7 @@ describe("Maquette 15 — Organisation (ORG-01…06)", () => {
       expect(html).toContain('lang="fr"');
       expect((html.match(/<title>/g) || []).length).toBe(1);
       expect((html.match(/<h1>/g) || []).length).toBe(1);
+      expect(html).toMatch(/<h1>\s*Organisation\s*<\/h1>/); // titre de l'écran : Organisation (fusion STE + ORG)
     });
 
     it("skip link vers #contenu et fil d'Ariane", () => {

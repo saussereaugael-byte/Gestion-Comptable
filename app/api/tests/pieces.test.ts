@@ -5,7 +5,7 @@ import * as path from "path";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
 import { assurerSocleTest, loginTest } from "./helpers";
-import { dossierPieces, cheminAbsolu } from "../src/services/pieces.service";
+import { dossierPieces, cheminAbsolu, texteDepuisPdf } from "../src/services/pieces.service";
 
 const prisma = new PrismaClient();
 
@@ -143,5 +143,57 @@ describe("Dépôt de pièces justificatives", () => {
     expect(fs.existsSync(abs)).toBe(false);
     const g = await request(app).get(`/api/v1/pieces/${pieceId}`).set(H());
     expect(g.status).toBe(404);
+  });
+});
+
+describe("Extraction texte PDF (exports Shine : chaînes hex + CMap ToUnicode)", () => {
+  it("décode un PDF avec texte en <hex> Tj via sa table ToUnicode", () => {
+    const { deflateSync } = require("zlib");
+    // CMap ToUnicode : codes 0001..0005 -> "Factu"
+    const cmap = `/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Suppl 0 >> def
+/CMapName /Adobe-Identity-UCS def
+/CMapType 2 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+5 beginbfchar
+<0001> <0046>
+<0002> <0061>
+<0003> <0063>
+<0004> <0074>
+<0005> <0075>
+endbfchar
+endcmap
+CMapName currentdict /CMap defineresource pop
+end
+end`;
+    // contenu : <00010002000300040005> Tj  puis une ligne avec montant
+    const content = `BT /F1 12 Tf <00010002000300040005> Tj ET
+BT /F1 12 Tf (Facture N 20261116 - Total 9,00 EUR) Tj ET`;
+    const pdf = `%PDF-1.7
+1 0 obj << /Type /Catalog >> endobj
+2 0 obj << /Length ${cmap.length} /Filter /FlateDecode >> stream
+${cmap}
+endstream endobj
+3 0 obj << /Length ${content.length} /Filter /FlateDecode >> stream
+${content}
+endstream endobj
+trailer << /Root 1 0 R >>
+%%EOF`;
+    // compresser les streams comme un vrai PDF
+    const zlib = require("zlib");
+    const parts = pdf.split("stream\n");
+    const rebuilt = "%PDF-1.7\n1 0 obj << /Filter /FlateDecode >> stream\n" +
+      zlib.deflateSync(Buffer.from(cmap, "latin1")).toString("latin1") + "\nendstream endobj\n" +
+      "2 0 obj << /Filter /FlateDecode >> stream\n" +
+      zlib.deflateSync(Buffer.from(content, "latin1")).toString("latin1") + "\nendstream endobj\n%%EOF";
+    const buf = Buffer.from(rebuilt, "latin1");
+    const texte = texteDepuisPdf(buf);
+    expect(texte).not.toBeNull();
+    expect(texte).toContain("Factu"); // décodé via ToUnicode
+    expect(texte).toContain("9,00");  // chaîne littérale classique
   });
 });

@@ -39,7 +39,7 @@ erDiagram
 
 | Entité | Rôle métier | Attributs principaux |
 | --- | --- | --- |
-| `SOCIETE` | Société (SCI, TPE/PME) gérée | id, dénomination, siren, formeJuridique, regimeFiscal (IS/IR), regimeTva, tvaDateEffet (TVA-03), typeSociete, seuilImmobilisation, dateOuvertureExercice, guideInterne, dureeConservationAn (BAN-09, 10 ans) |
+| `SOCIETE` | Société (SCI, TPE/PME) gérée | id, dénomination, siren, adresse (postale), formeJuridique, regimeFiscal (IS/IR), regimeTva, tvaDateEffet (TVA-03), typeSociete, seuilImmobilisation, dateOuvertureExercice, guideInterne, dureeConservationAn (BAN-09, 10 ans) |
 | `UTILISATEUR` | Compte d'accès | id, email (unique), passwordHash (Argon2id), totpSecret (2FA), role (SAISIE/VALIDATION/CLOTURE) |
 | `EXERCICE` | Exercice comptable | id, annee, dateOuverture, dateCloture, verrouille, planVersion (PCG 2023–2026) |
 | `COMPTE` | Compte du plan comptable | id, code, libelle, classe (1–8), sensUsuel (debit/credit/mixte) |

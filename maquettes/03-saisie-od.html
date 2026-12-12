@@ -26,9 +26,10 @@
       <div><a class="btn btn-secondary small" href="#">Modèles récurrents</a><a class="btn btn-primary small" href="#">Valider l'écriture</a></div>
     </div>
 
+    <div class="grid" style="grid-template-columns: 3fr 2fr"><!-- OD-09 : layout 2 colonnes quand une écriture source est sélectionnée en amont (query param « source ») -->
     <div class="card">
-      <h2>Écriture OD — modèle « Abonnement logiciel » (généré auto le 01/12/2026) <span class="ai-chip">IA · pré-remplir</span></h2>
-      <div class="grid cols-3">
+      <h2>Écriture OD — nouvelle écriture (vierge) <span class="ai-chip">IA · pré-remplir</span></h2>
+      <div class="grid" style="grid-template-columns: minmax(240px, 1fr) minmax(200px, 0.8fr) 3fr">
         <div><label for="fld-1">Journal</label><select id="fld-1"><option>OD — Opérations diverses</option></select></div>
         <div><label for="fld-2">Date</label><input id="fld-2" type="text" value="01/12/2026"></div>
         <div><label for="fld-3">Libellé</label><input id="fld-3" type="text" value="Abonnement logiciel — décembre 2026"></div>
@@ -46,6 +47,31 @@
         <a class="btn btn-ghost small" href="#">+ Ajouter une ligne</a>
       </p>
       <p class="ai-note">La puce IA pré-remplit sur demande uniquement ; l'utilisateur peut corriger, modifier ou créer chaque ligne et déposer une pièce jointe (OD-05).</p>
+    </div>
+
+    <aside class="card" aria-label="Vision consolidée par compte à extourner (lecture seule)"><!-- OD-09 : affiché quand plusieurs écritures sont sélectionnées — l'OD d'extourne se saisit par compte mouvementé -->
+      <h2>Vision consolidée par compte à extourner</h2>
+      <p style="font-size:12.5px">2 écritures sélectionnées — totaux par compte (et auxiliaire) :</p>
+      <table>
+        <caption class="sr-only">Totaux par compte des écritures sélectionnées</caption>
+        <tr><th scope="col">Compte</th><th scope="col">Auxiliaire</th><th class="num" scope="col">Débit</th><th class="num" scope="col">Crédit</th></tr>
+        <tr><td><code class="account">486</code> Charges constatées d'avance</td><td>—</td><td class="num">2 400,00</td><td class="num"></td></tr>
+        <tr><td><code class="account">401</code> Fournisseurs</td><td><code class="account">401ASSUR</code></td><td class="num"></td><td class="num">1 200,00</td></tr>
+        <tr><td><code class="account">401</code> Fournisseurs</td><td><code class="account">401FOURN2</code></td><td class="num"></td><td class="num">1 200,00</td></tr>
+      </table>
+    </aside>
+
+    <aside class="card" aria-label="Écriture à extourner (lecture seule)"><!-- OD-09 / SOC-10 : écriture(s) sélectionnée(s) sur l'écran Écritures, transmises via ?source=<id,id,…> — un panneau par écriture ; une OD multi-lignes peut extourner plusieurs écritures -->
+      <h2>Écriture à extourner (1/2)</h2>
+      <p style="font-size:12.5px">N° <strong>OD-00042</strong> — 31/12/2026 — journal <strong>AC</strong> — Charge constatée d'avance : assurance annuelle</p>
+      <table>
+        <caption class="sr-only">Lignes de l'écriture sélectionnée (lecture seule)</caption>
+        <tr><th scope="col">Compte</th><th scope="col">Libellé de ligne</th><th scope="col">Analytique</th><th class="num" scope="col">Débit</th><th class="num" scope="col">Crédit</th></tr>
+        <tr><td><code class="account">486</code></td><td>Charges constatées d'avance — assurance</td><td>—</td><td class="num">1 200,00</td><td class="num"></td></tr>
+        <tr><td><code class="account">401</code> <code class="account">401ASSUR</code></td><td>Fournisseur assurance</td><td>—</td><td class="num"></td><td class="num">1 200,00</td></tr>
+      </table>
+      <div class="callout note"><span class="t">Cas d'usage</span>Saisissez à gauche l'OD de régularisation : extournez le compte d'attente <code class="account">486</code> et imputez la charge (classe 6, ex. <code class="account">616</code> Primes d'assurance) de l'année concernée.</div>
+    </aside>
     </div>
 
     <div class="grid cols-2">

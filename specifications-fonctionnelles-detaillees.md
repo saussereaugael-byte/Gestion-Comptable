@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
-| **Version du document** | 1.6 (12/2026 : §6.14 page Organisation ORG-01…06 — infos société + lecture du guide interne + normes comptables + droits & rôles éditables par le dirigeant pour les utilisateurs de sa société) ; 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
+| **Version du document** | 1.8 (12/2026 : OD-09 panneau « écriture à extourner » dans le formulaire OD quand une écriture est sélectionnée en amont (query param `source` transmis par le bouton « Nouvelle écriture » de l'écran Écritures, SOC-10) ; AFF-17 filtre année de l'écran Affectation alimenté par les **années des flux bancaires** elles-mêmes (`anneesFlux` renvoyé par `GET /api/v1/flux`), et non plus seulement par les années des écritures comptables — un flux non affecté n'a pas encore d'écriture) ; 1.7 (12/2026 : fusion §6.12 + §6.14 — page unique « Organisation » regroupant l'ex-écran Société (STE-01…05) et ORG-01…06 ; titre de l'écran : **Organisation**, maquette `maquettes/15-organisation.html`) ; 1.6 (12/2026 : §6.14 page Organisation ORG-01…06 — infos société + lecture du guide interne + normes comptables + droits & rôles éditables par le dirigeant pour les utilisateurs de sa société) ; 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
 | **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
 | **Thème de design** | **Iceberg** (voir §3) |
 
@@ -123,9 +123,8 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 ├── 6.9  Télétransmission EDI des formulaires fiscaux annuels
 ├── 6.10 Modules transverses (facturation clients, multi-sociétés, tableaux de bord)
 ├── 6.11 Accessibilité numérique (RGAA 4.1.2) et déclaration d'accessibilité
-├── 6.12 Écran Société (récupération auto SIRET/SIREN, paramètres société, utilisateur actif)
+├── 6.12 Page « Organisation » (fusion ex-écran Société STE-01…05 + ORG-01…06 : infos société, guide interne, normes, droits & rôles éditables par le dirigeant — titre écran : Organisation)
 └── 6.13 Authentification et habilitations (P4 : auto-enregistrement, validation admin, mot de passe oublié)
-└── 6.14 Page Organisation (infos société, lecture du guide interne, normes, droits & rôles éditables par le dirigeant)
 ```
 
 ---
@@ -156,6 +155,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | SOC-07 | Affectation analytique éventuelle par ligne d'écriture. |
 | SOC-08 | **Correction d'une écriture (livré 12/2026)** : écriture en **brouillard** modifiable directement (édition des lignes) ; écriture **validée** dévalidable pour repasser en brouillard, et annulable uniquement par **OD inverse** (traçabilité) ; **validation en masse** d'une sélection d'écritures (même fournisseur/client) en un seul acte. |
 | SOC-09 | **Écran Écritures (livré 12/2026)** : colonne « compte affecté (hors banque) » avec **sens D/C** et montant, filtre par fournisseur/client (auxiliaire ou libellé), filtre par compte (préfixe), filtre par **année**, sélection multiple + validation en masse, mise à jour du statut **sans rechargement**, et **conservation des filtres** à l'ouverture/retour du formulaire d'édition (query params). |
+| SOC-10 | **Bouton « + Nouvelle écriture » avec écriture(s) sélectionnée(s) (livré 12/2026)** : le bouton ouvre **toujours** une nouvelle écriture **vierge** (« en blanc ») ; si la sélection contient une ou plusieurs écritures, leurs id sont transmis au formulaire via le query param `source` (séparés par des virgules, triés) — une OD multi-lignes pouvant extourner plusieurs écritures en une seule fois (les filtres courants `aux`/`compte`/`annee` restent transmis). |
 
 ### 6.2 Affectation des écritures bancaires et aide à la saisie (Priorité 1)
 
@@ -177,7 +177,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | AFF-14 | **Sélecteur de compte en pop-up (livré 12/2026)** : recherche texte filtrable (n° ou libellé), navigation clavier **↑/↓**, **Entrée** pour choisir — si une seule occurrence, elle est sélectionnée directement ; **ergonomie clavier (12/2026)** : si la saisie correspond exactement au n° d'un compte (ex. « 616 »), ce compte est **présélectionné sans clic** dans la liste et **Entrée valide directement** la sélection. |
 | AFF-15 | **Validation groupée (livré 12/2026)** : sélection de plusieurs flux rattachés au **même fournisseur/client** et affectation comptable appliquée à toute la sélection en un seul acte (`POST /flux/valider-selection`). |
 | AFF-16 | **Correction d'affectation (livré 12/2026)** : bouton « Corriger » — écriture en brouillard : retour modifiable sans OD ; écriture validée : **OD inverse + annulation tracée** (`POST /flux/{id}/corriger`). |
-| AFF-17 | **Filtres écran Affectation (livré 12/2026)** : statut, fournisseur/client (texte), **année** ; colonnes **Débit / Crédit** avec n° et libellé des comptes affectés. L'**IA reste hors du chemin critique** : aucun appel IA à la validation, puce « IA » à la demande avec repli mock (`ia: false`). |
+| AFF-17 | **Filtres écran Affectation (livré 12/2026)** : statut, fournisseur/client (texte), **année** ; colonnes **Débit / Crédit** avec n° et libellé des comptes affectés. L'**IA reste hors du chemin critique** : aucun appel IA à la validation, puce « IA » à la demande avec repli mock (`ia: false`). **Correction 12/2026 (v1.8)** : la liste des années proposées est alimentée par les **années constatées dans les flux bancaires** (`anneesFlux`, renvoyé par `GET /api/v1/flux`), et non plus par les seules années des écritures comptables — un flux non encore affecté n'a généré aucune écriture, son année doit pourtant rester sélectionnable (ex. 2025 et 2026 présents tous deux). |
 
 #### Cas d'usage de rapprochement multi-lignes
 
@@ -206,6 +206,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | OD-06 | **Produits constatés d'avance (livré 12/2026)** : produits courants pré-remplis au compte **7611** ; encaissements de **janvier** correspondant aux PCA de l'exercice passé : **D 512 / C 487** ; constatation de PCA à la clôture N-1 (OD) : **D 487 / C 7611**. |
 | OD-07 | **Sélecteur de compte en pop-up dans le formulaire OD (livré 12/2026)** : bouton « choisir un compte » ouvrant une modale identique à l'écran Affectation (AFF-14) — recherche par n° ou libellé, navigation clavier ↑/↓, Entrée pour choisir, Échap pour fermer, auto-sélection si un seul résultat ; **saisie du n° exact (ex. 616) = présélection sans clic, Entrée valide** (AFF-14, ergonomie 12/2026). |
 | OD-08 | **Profils de régularisation prédéfinis (livré 12/2026)** : l'utilisateur préenregistre des structures d'OD (nom, description, lignes avec compte + sens Débit/Crédit). À la saisie d'une OD, il sélectionne un profil : les lignes sont pré-remplies avec les comptes du profil, il ne reste qu'à saisir les montants et le libellé. Gestion CRUD des profils dans l'onglet OD (création, liste, suppression). |
+| OD-09 | **Extourne guidé depuis l'écran Écritures (livré 12/2026)** : quand une ou plusieurs écritures sont sélectionnées et que l'utilisateur clique sur « + Nouvelle écriture » (SOC-10), le formulaire d'OD s'ouvre **vierge** mais affiche **à droite** un panneau « Écriture à extourner » en lecture seule **par écriture sélectionnée** : en-tête (n°, date, journal, libellé) + tableau de **structure identique au formulaire** (Compte — libellé, Auxiliaire, Libellé, Débit, Crédit). Cas d'usage : régulariser des CCA (486) / PCA (487) / FNP-FEC (4181/4187…) par OD en extournant le(s) compte(s) d'attente vers la charge (classe 6) ou le produit (classe 7) de l'année concernée — **une seule OD multi-lignes peut extourner plusieurs écritures** (comptablement valide : l'écriture équilibrée mouvement les comptes d'attente de chaque écriture d'origine) ; les écritures d'origine restent visibles pour guider la saisie. Quand **plusieurs** écritures sont sélectionnées, un panneau « **Vision consolidée par compte à extourner** » s'affiche en tête de la colonne de droite : totaux débit/crédit **agrégés par compte (et auxiliaire)** sur l'ensemble des écritures sources — l'OD d'extourne se saisissant par compte mouvementé, pas par écriture d'origine. Maquette : `maquettes/03-saisie-od.html`. |
 
 ### 6.4 Historique et clôture des exercices (Priorité 1)
 
@@ -315,7 +316,9 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | ACC-07 | **Structure** (thèmes 8/9) : doctype, `lang="fr"`, titre de page explicite et unique par écran, un seul h1 par page avec hiérarchie sans saut, listes structurées en listes réelles. |
 | ACC-08 | **Robustesse** (thèmes 1/6/7/10) : alternatives textuelles ou éléments décoratifs ignorés, liens à intitulés explicites, scripts compatibles technologies d'assistance avec messages de statut restitués (`aria-live`/`role="status"`), contenu lisible à 200 % de zoom et avec espacement de texte modifié. |
 
-### 6.12 Écran Société
+### 6.12 Page « Organisation » (fusion ex-« Écran Société » STE-01…05 + ex-§6.14 ORG-01…06)
+
+> **Fusion (v1.7)** : l'ex-« Écran Société » et la page Organisation ne forment qu'un seul écran, titré **« Organisation »** — maquette `maquettes/15-organisation.html`. Les deux familles d'ID (STE-xx, ORG-xx) sont conservées ci-dessous.
 
 | ID | Exigence fonctionnelle |
 | --- | --- |
@@ -325,20 +328,6 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | STE-04 | **Affichage sur le même écran des informations de l'utilisateur actif** : email, rôle (SAISIE / VALIDATION / CLOTURE / ADMINISTRATEUR) et société rattachée. |
 | STE-05 | L'écran Société respecte le RGAA AA (§6.11) : champs étiquetés, messages de récupération automatique restitués (`role="status"`), la récupération automatique reste **non bloquante** (saisie manuelle possible à tout moment). |
 
-### 6.13 Authentification et habilitations (Priorité 4)
-
-| ID | Exigence fonctionnelle |
-| --- | --- |
-| AUT-01 | **Auto-enregistrement** : depuis l'écran de connexion, un nouvel utilisateur peut s'enregistrer en saisissant son **login, son mot de passe et son email**. Le compte est créé avec le statut **EN_ATTENTE** ; il ne peut **pas se connecter** tant que l'administrateur ne l'a pas validé. Un accusé d'enregistrement est affiché (« votre compte est en attente de validation par l'administrateur »). |
-| AUT-02 | **Notification administrateur** : une **cloche en haut à droite** de l'application affiche un badge avec le nombre de demandes d'habilitation en attente (visible uniquement pour un utilisateur avec le rôle ADMINISTRATEUR). |
-| AUT-03 | **Validation / refus** : depuis la cloche, l'administrateur ouvre la liste des demandes (login, email, date de demande) et peut **valider ou refuser** chaque demande. La décision est tracée (qui, quand, motif éventuel) ; l'utilisateur concerné en est informé. Une fois validé, l'utilisateur peut se connecter ; en cas de refus, le compte est désactivé (ou supprimé) avec trace. |
-| AUT-04 | **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse correspond bien à un utilisateur existant (et validé), un **email contenant un lien de réinitialisation** lui est envoyé. Réponse générique identique que l'email existe ou non, pour ne pas divulguer la liste des utilisateurs. |
-| AUT-05 | Le lien de réinitialisation embarque un **jeton à usage unique et à durée limitée** ; à l'ouverture, l'utilisateur définit un nouveau mot de passe (règles de complexité identiques à la création). Le jeton est invalidé après usage. |
-| AUT-06 | Sécurité : mots de passe **hachés** (Argon2id), jetons signés et expirables, aucune information sensible (mot de passe, jeton) jamais journalisée ni transmise en clair ; conformité RGPD (minimisation, information de l'utilisateur). Les nouveaux écrans (connexion, enregistrement, cloche) respectent le RGAA AA (§6.11) : cloche actionnable au clavier avec libellé explicite, badge complété d'un texte alternatif, formulaires étiquetés, messages restitués (`role="status"`/`role="alert"`). |
-
----
-
-### 6.14 Page Organisation
 
 | ID | Exigence fonctionnelle |
 
@@ -350,6 +339,17 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | ORG-04 | Volet **« Droits & rôles »** : liste de **tous les utilisateurs rattachés à la société de l'utilisateur connecté** (email, rôle, dernière connexion), filtrée côté serveur par `societeId` du JWT. |
 | ORG-05 | Le **dirigeant (rôle CLÔTURE)** peut modifier lui-même le rôle (SAISIE / VALIDATION / CLÔTURE) de chaque utilisateur de sa société via un sélecteur ; la modification est tracée dans la piste d'audit (qui, quand, ancien/nouveau rôle) ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : **403** si l'appelant n'est pas CLÔTURE ou si l'utilisateur visé appartient à une autre société. |
 | ORG-06 | La page respecte le RGAA AA (§6.11) : champs étiquetés, tableaux scopés (`caption`, `th scope`), sélecteurs de rôle actionnables au clavier, messages de confirmation restitués (`role="status"`). |
+
+### 6.13 Authentification et habilitations (Priorité 4)
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| AUT-01 | **Auto-enregistrement** : depuis l'écran de connexion, un nouvel utilisateur peut s'enregistrer en saisissant son **login, son mot de passe et son email**. Le compte est créé avec le statut **EN_ATTENTE** ; il ne peut **pas se connecter** tant que l'administrateur ne l'a pas validé. Un accusé d'enregistrement est affiché (« votre compte est en attente de validation par l'administrateur »). |
+| AUT-02 | **Notification administrateur** : une **cloche en haut à droite** de l'application affiche un badge avec le nombre de demandes d'habilitation en attente (visible uniquement pour un utilisateur avec le rôle ADMINISTRATEUR). |
+| AUT-03 | **Validation / refus** : depuis la cloche, l'administrateur ouvre la liste des demandes (login, email, date de demande) et peut **valider ou refuser** chaque demande. La décision est tracée (qui, quand, motif éventuel) ; l'utilisateur concerné en est informé. Une fois validé, l'utilisateur peut se connecter ; en cas de refus, le compte est désactivé (ou supprimé) avec trace. |
+| AUT-04 | **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse correspond bien à un utilisateur existant (et validé), un **email contenant un lien de réinitialisation** lui est envoyé. Réponse générique identique que l'email existe ou non, pour ne pas divulguer la liste des utilisateurs. |
+| AUT-05 | Le lien de réinitialisation embarque un **jeton à usage unique et à durée limitée** ; à l'ouverture, l'utilisateur définit un nouveau mot de passe (règles de complexité identiques à la création). Le jeton est invalidé après usage. |
+| AUT-06 | Sécurité : mots de passe **hachés** (Argon2id), jetons signés et expirables, aucune information sensible (mot de passe, jeton) jamais journalisée ni transmise en clair ; conformité RGPD (minimisation, information de l'utilisateur). Les nouveaux écrans (connexion, enregistrement, cloche) respectent le RGAA AA (§6.11) : cloche actionnable au clavier avec libellé explicite, badge complété d'un texte alternatif, formulaires étiquetés, messages restitués (`role="status"`/`role="alert"`). |
 
 ---
 
@@ -375,7 +375,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | **P1 — MVP** | Socle comptable (§6.1), affectation bancaire + aide IA + rapprochement multi-lignes (§6.2), OD (§6.3), historique exercices (§6.4), connexion bancaire + justificatifs (§6.5), Configuration de base avec clé API IA (§6.8), accessibilité RGAA AA (§6.11) | Cœur du métier, usage quotidien ; l'accessibilité est une exigence réglementaire transversale. |
 | **P2** | Facturation électronique (§6.6), TVA activable/désactivable (§6.7), EDI fiscal annuel (§6.9), clés API associées en Configuration | Conformité réglementaire, différenciation forte. |
 | **P3** | Notes de frais, tableaux de bord avancés, espace collaboratif étendu | Montée en gamme. |
-| **P4** | Écran Société (§6.12 : récupération automatique des informations sur saisie SIRET/SIREN, paramètres société, affichage de l'utilisateur actif), volet authentification / habilitations (§6.13 : auto-enregistrement avec validation administrateur par cloche en haut à droite, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé. |
+| **P4** | Page « Organisation » (§6.12 fusionnée : récupération auto SIRET/SIREN, infos société + guide interne + normes, droits & rôles éditables par le dirigeant, utilisateur actif), volet authentification / habilitations (§6.13 : auto-enregistrement avec validation administrateur par cloche en haut à droite, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé. |
 
 ---
 

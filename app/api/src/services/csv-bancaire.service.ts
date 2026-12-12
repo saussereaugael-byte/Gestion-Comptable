@@ -203,10 +203,35 @@ export async function importerCsvBancaire(societeId: number, contenu: string): P
   return { lignes: lignes.length, importes, doublons, dejaEnComptabilite, erreurs, ids };
 }
 
+/** Clé de tri pour une date JJ/MM/AAAA → "AAAA-MM-JJ" (tri chronologique correct, la chaîne brute se trierait mal). */
+export function cleDate(date: string): string {
+  const [j, m, a] = (date ?? "").split("/");
+  return `${a ?? ""}-${m ?? ""}-${j ?? ""}`;
+}
+
 export async function listerFlux(societeId: number, statut?: string, annee?: number) {
-  return prisma.fluxBancaire.findMany({
+  const flux = await prisma.fluxBancaire.findMany({
     // BAN-18 : si une année est sélectionnée, seules les écritures bancaires de cette année sont listées
     where: { societeId, ...(statut ? { statut } : {}), ...(annee ? { date: { endsWith: `/${annee}` } } : {}) },
-    orderBy: [{ date: "desc" }, { id: "desc" }],
   });
+  // Tri chronologique réel (date JJ/MM/AAAA parsée), du plus récent au plus ancien par défaut
+  flux.sort((a, b) => cleDate(b.date).localeCompare(cleDate(a.date)) || b.id - a.id);
+  return flux;
+}
+
+/**
+ * Années réellement constatées dans les flux bancaires (dates JJ/MM/AAAA), triées desc.
+ * Sert au filtre « Année » de l'onglet Affectation : un flux non encore affecté n'a
+ * généré aucune écriture comptable, donc ne figure pas dans les années des écritures.
+ */
+export async function anneesFlux(societeId: number): Promise<number[]> {
+  const dates = await prisma.fluxBancaire.findMany({
+    where: { societeId },
+    select: { date: true },
+    distinct: ["date"],
+  });
+  return [...new Set(dates.map((f) => (f.date ?? "").split("/")[2]).filter(Boolean))]
+    .map(Number)
+    .filter((a) => Number.isFinite(a))
+    .sort((a, b) => b - a);
 }

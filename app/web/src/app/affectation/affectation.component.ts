@@ -2,6 +2,7 @@ import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
+import { forkJoin } from "rxjs";
 import { ApiService } from "../api.service";
 
 interface LigneEdit {
@@ -83,7 +84,10 @@ interface LigneEdit {
       <tr>
         <th scope="col"><input type="checkbox" aria-label="Tout sélectionner" (change)="toggleAll($event)"></th>
         <th scope="col">Contexte</th>
-        <th scope="col">Date</th><th scope="col">Libellé</th><th scope="col" class="num">Montant</th>
+        <th scope="col" class="tri" (click)="basculerTriDate()" [attr.aria-label]="'Trier par date (' + (triDate === 'desc' ? 'du plus récent au plus ancien' : 'du plus ancien au plus récent') + ')'" tabindex="0" (keydown.enter)="basculerTriDate()">
+          Date
+          <span class="chevrons" aria-hidden="true"><span class="chev" [class.actif]="triDate === 'asc'">▲</span><span class="chev" [class.actif]="triDate === 'desc'">▼</span></span>
+        </th><th scope="col">Libellé</th><th scope="col" class="num">Montant</th>
         <th scope="col">Pièce</th><th scope="col">Statut</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
       </tr>
       <tr *ngFor="let f of fluxAffiches()" [class.selected]="contexteId === f.id">
@@ -182,6 +186,11 @@ interface LigneEdit {
     </div>
   `,
   styles: [`
+    th.tri { cursor: pointer; user-select: none; white-space: nowrap; }
+    th.tri:hover { background: #0e2a42; }
+    .chevrons { display: inline-flex; flex-direction: column; margin-left: 4px; vertical-align: middle; line-height: 1; }
+    .chev { font-size: 9px; color: #7d93a8; }
+    .chev.actif { color: #fff; }
     .sous-tableau { border-collapse: collapse; margin-top: 4px; font-size: 12px; }
     .sous-tableau th, .sous-tableau td { border: 1px solid var(--ice-border, #d0d7de); padding: 2px 6px; text-align: left; }
     .sous-tableau .num { text-align: right; font-family: Consolas, monospace; }
@@ -234,17 +243,37 @@ export class AffectationComponent implements OnInit {
   chargerFlux(): void {
     this.api.flux(this.filtreStatut || undefined, this.filtreAnnee ?? undefined).subscribe((x: any) => {
       this.flux = x.flux;
+      // Le filtre « Année » porte sur les flux bancaires eux-mêmes : un flux non encore
+      // affecté n'a généré aucune écriture, son année ne figure donc pas dans anneesEcritures.
+      if (Array.isArray(x.anneesFlux)) this.annees = x.anneesFlux;
       if (!this.contexteId && this.flux.length > 0) this.choisirContexte(this.flux[0].id);
     });
   }
 
-  /** Flux filtrés par le texte fournisseur/client (tiers ou libellé), insensible à la casse. */
+  /** Tri date : « desc » = du plus récent au plus ancien (défaut, en haut le plus récent). */
+  triDate: "asc" | "desc" = "desc";
+
+  basculerTriDate(): void {
+    this.triDate = this.triDate === "desc" ? "asc" : "desc";
+  }
+
+  /** Clé de tri chronologique pour une date JJ/MM/AAAA. */
+  private cleDate(d: string): string {
+    const [j, m, a] = (d ?? "").split("/");
+    return `${a ?? ""}-${m ?? ""}-${j ?? ""}`;
+  }
+
+  /** Flux filtrés par le texte fournisseur/client (tiers ou libellé), insensible à la casse,
+   *  triés par date selon le tri demandé (défaut : plus récent en haut). */
   fluxAffiches(): any[] {
     const q = this.filtreTiers.trim().toLowerCase();
-    if (!q) return this.flux;
-    return this.flux.filter((f) =>
-      (f.tiers ?? "").toLowerCase().includes(q) || (f.libelle ?? "").toLowerCase().includes(q)
-    );
+    const filtres = q
+      ? this.flux.filter((f) =>
+          (f.tiers ?? "").toLowerCase().includes(q) || (f.libelle ?? "").toLowerCase().includes(q)
+        )
+      : [...this.flux];
+    const sens = this.triDate === "desc" ? -1 : 1;
+    return filtres.sort((a, b) => sens * (this.cleDate(a.date).localeCompare(this.cleDate(b.date)) || (b.id - a.id) * sens));
   }
 
   /**
@@ -469,17 +498,35 @@ export class AffectationComponent implements OnInit {
     });
   }
 
-  /** AFF-10/12 : suggestion depuis les justificatifs déposés (un ou N documents) — à la demande. */
+  /** AFF-10/12 : suggestion depuis les justificatifs déposés (un ou N documents) — à la demande.
+   *  On envoie les pièces du contexte (radio) ET celles rattachées à chaque flux sélectionné :
+   *  la facture déposée peut être sur n'importe quel flux sélectionné, pas forcément le contexte. */
   suggererDocument(): void {
     const ids = [...this.selection];
-    const pieceIds = this.pieces.map((p: any) => p.id);
-    this.api.suggestionDocument(ids, pieceIds).subscribe({
-      next: (r: any) => {
-        this.statutDepot = `${r.suggestions.length} suggestion(s) depuis le document.` +
-          (r.avertissements?.length ? " Avertissements : " + r.avertissements.join(" | ") : "");
-        this.ngOnInit();
+    const pieceIdsContexte = this.pieces.map((p: any) => p.id);
+    forkJoin(ids.map((id) => this.api.pieces(id))).subscribe({
+      next: (listes: any[]) => {
+        const pieceIds = [...new Set([...pieceIdsContexte, ...listes.flat().map((p: any) => p.id)])];
+        this.api.suggestionDocument(ids, pieceIds).subscribe({
+          next: (r: any) => {
+            this.statutDepot = `${r.suggestions.length} suggestion(s) depuis le document.` +
+              (r.avertissements?.length ? " Avertissements : " + r.avertissements.join(" | ") : "");
+            this.ngOnInit();
+          },
+          error: (err) => (this.statutDepot = "Suggestion impossible : " + (err?.error?.message ?? err.status)),
+        });
       },
-      error: (err) => (this.statutDepot = "Suggestion impossible : " + (err?.error?.message ?? err.status)),
+      error: () => {
+        // repli : pièces du contexte seul
+        this.api.suggestionDocument(ids, pieceIdsContexte).subscribe({
+          next: (r: any) => {
+            this.statutDepot = `${r.suggestions.length} suggestion(s) depuis le document.` +
+              (r.avertissements?.length ? " Avertissements : " + r.avertissements.join(" | ") : "");
+            this.ngOnInit();
+          },
+          error: (err) => (this.statutDepot = "Suggestion impossible : " + (err?.error?.message ?? err.status)),
+        });
+      },
     });
   }
 

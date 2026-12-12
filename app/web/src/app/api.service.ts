@@ -186,6 +186,17 @@ export class ApiService {
   }
   ediCalendrier() { return this.http.get(`${this.base}/edi/calendrier`, { headers: this.headers() }); }
 
+  // Exports états : via HttpClient (header Authorization) + responseType adapté — jamais en lien <a href> direct
+  exportFec(exerciceId: number) {
+    return this.http.get(`${this.base}/exports/fec?exerciceId=${exerciceId}`, { headers: this.headers(), responseType: "text" });
+  }
+  exportCRCsv(exerciceId: number) {
+    return this.http.get(`${this.base}/exports/compte-de-resultat?exerciceId=${exerciceId}&format=csv`, { headers: this.headers(), responseType: "text" });
+  }
+  exportCRPdf(exerciceId: number) {
+    return this.http.get(`${this.base}/exports/compte-de-resultat?exerciceId=${exerciceId}&format=pdf`, { headers: this.headers(), responseType: "blob" });
+  }
+
   clesStatut() { return this.http.get(`${this.base}/configuration/cles/statut`, { headers: this.headers() }); }
   conservation() { return this.http.get(`${this.base}/configuration/conservation`, { headers: this.headers() }); }
   totpInit() { return this.http.post(`${this.base}/auth/totp/init`, {}, { headers: this.headers() }); }

@@ -19,9 +19,9 @@ import {
   creerModele, listerModeles, supprimerModele, genererDepuisModele, executerModelesDus,
   odRegularisation, suggestionOD, suggestionODia, REGULARISATIONS,
 } from "./services/od.service";
-import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice } from "./services/cloture.service";
-import { genererPdf } from "./services/pdf.service";
-import { importerCsvBancaire, listerFlux } from "./services/csv-bancaire.service";
+import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice, crComparatif } from "./services/cloture.service";
+import { genererPdf, genererPdfTableau, LignePdfTableau } from "./services/pdf.service";
+import { anneesFlux, cleDate, importerCsvBancaire, listerFlux } from "./services/csv-bancaire.service";
 import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
 import {
   connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
@@ -116,6 +116,7 @@ app.put("/api/v1/societe", authMiddleware, requireRole("CLOTURE"), async (req: A
       if (!/^\d{9}$/.test(v)) return res.status(422).json({ code: "UNPROCESSABLE", message: "SIREN invalide : 9 chiffres requis" });
       data.siren = v;
     }
+    if (b.adresse !== undefined) data.adresse = b.adresse === null ? null : String(b.adresse).trim();
     if (b.formeJuridique !== undefined) data.formeJuridique = String(b.formeJuridique).trim();
     if (b.regimeFiscal !== undefined) {
       const v = String(b.regimeFiscal);
@@ -208,8 +209,9 @@ app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
       ...(annee && Number.isFinite(Number(annee)) ? { date: { endsWith: `/${Number(annee)}` } } : {}),
     },
     include: { lignes: { include: { compte: true } }, journal: true },
-    orderBy: [{ date: "desc" }, { id: "desc" }],
   });
+  // Tri chronologique réel (date JJ/MM/AAAA parsée), du plus récent au plus ancien par défaut
+  ecritures.sort((a, b) => cleDate(b.date).localeCompare(cleDate(a.date)) || b.id - a.id);
   res.json({ ecritures });
 });
 
@@ -372,7 +374,10 @@ app.get("/api/v1/flux", authMiddleware, async (req: AuthRequest, res) => {
     req.query.statut ? String(req.query.statut) : undefined,
     annee && Number.isFinite(annee) ? annee : undefined
   );
-  res.json({ flux, annee: annee ?? null });
+  // Années des flux eux-mêmes (pas des seules écritures comptables) : un flux non affecté
+  // n'a pas encore d'écriture, son année doit pourtant rester sélectionnable dans le filtre.
+  const annees = await anneesFlux(req.user!.societeId);
+  res.json({ flux, annee: annee ?? null, anneesFlux: annees });
 });
 
 app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) => {
@@ -629,19 +634,31 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
   const cr = await compteDeResultat(exerciceId);
   const s = await sig(exerciceId);
   if (format === "pdf") {
-    const lignes = [
-      `Compte de résultat — exercice ${exerciceId}`,
-      "",
-      ...cr.lignes.map((l) => `${l.code} ${l.libelle} : ${l.montant.toFixed(2).replace(".", ",")} EUR`),
-      "",
-      `Total produits : ${cr.totalProduits.toFixed(2).replace(".", ",")} EUR`,
-      `Total charges : ${cr.totalCharges.toFixed(2).replace(".", ",")} EUR`,
-      `RÉSULTAT : ${cr.resultat.toFixed(2).replace(".", ",")} EUR`,
-      "",
-      "Soldes intermédiaires de gestion :",
-      ...s.map((x) => `${x.libelle} : ${x.montant.toFixed(2).replace(".", ",")} EUR`),
-    ];
-    const pdf = genererPdf(`Compte de résultat — exercice ${exerciceId}`, lignes);
+    // Rendu comparatif N / N-1 selon la maquette 16 (3 niveaux, n° de compte uniquement au niveau détaillé)
+    const societe = await prisma.societe.findUniqueOrThrow({ where: { id: req.user!.societeId } });
+    const comp = await crComparatif(exerciceId);
+    const siren = societe.siren ?? "";
+    const cleTva = siren ? String((12 + (3 * (Number(siren) % 97))) % 97).padStart(2, "0") : "";
+    const fmtEur = (v: number) =>
+      v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ | /g, " ");
+    const fmtPct = (n: number, n1: number) =>
+      n1 === 0 ? (n !== 0 ? "n/a" : "0,0%") : `${((n - n1) / Math.abs(n1) * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+    const lignesPdf: LignePdfTableau[] = comp.lignes.map((l) => ({
+      niveau: l.niveau,
+      libelle: l.libelle,
+      compte: l.compte,
+      pct: fmtPct(l.n, l.n1),
+      n: fmtEur(l.n),
+      n1: fmtEur(l.n1),
+    }));
+    const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+    const pdf = genererPdfTableau({
+      titre: "Compte de résultats",
+      societe: { nom: societe.denomination, siren, adresse: societe.adresse ?? undefined, tva: cleTva ? `FR${cleTva}${siren}` : undefined },
+      periode: `Exercice du ${ex.dateOuverture} au 31/12/${comp.anneeN}` + (comp.anneeN1 ? ` — comparatif avec ${comp.anneeN1}` : ""),
+      colonnes: ["%", `Balance ${comp.anneeN} (EUR)`, comp.anneeN1 ? `Balance ${comp.anneeN1} (EUR)` : "Balance N-1 (EUR)"],
+      lignes: lignesPdf,
+    });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}.pdf"`);
     return res.send(pdf);

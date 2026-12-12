@@ -77,6 +77,21 @@ describe("SOC-02 — Création d'écritures (journal OD, multi-lignes)", () => {
     expect(r.body.ecriture.lignes).toHaveLength(2);
   });
 
+  it("liste les écritures triées par date décroissante (tri chronologique réel sur JJ/MM/AAAA)", async () => {
+    await creer(ecritureOd({ libelle: "TRI janv 2025", date: "05/01/2025" }));
+    await creer(ecritureOd({ libelle: "TRI 31 dec 2026", date: "31/12/2026" }));
+    await creer(ecritureOd({ libelle: "TRI mars 2025", date: "15/03/2025" }));
+    const r = await request(app).get(`/api/v1/ecritures?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
+    expect(r.status).toBe(200);
+    const libelles = r.body.ecritures.map((e: any) => e.libelle);
+    const iJanv = libelles.indexOf("TRI janv 2025");
+    const i31dec = libelles.indexOf("TRI 31 dec 2026");
+    const iMars = libelles.indexOf("TRI mars 2025");
+    expect(i31dec).toBeGreaterThanOrEqual(0);
+    expect(i31dec).toBeLessThan(iMars); // 31/12/2026 avant 15/03/2025
+    expect(iMars).toBeLessThan(iJanv);  // 15/03/2025 avant 05/01/2025
+  });
+
   it("accepte une origine explicite (ex. BANQUE pour un flux bancaire)", async () => {
     const r = await creer(ecritureOd({ origine: "BANQUE" }));
     expect(r.status).toBe(201);

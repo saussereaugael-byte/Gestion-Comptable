@@ -127,3 +127,34 @@ describe("HIS-05 — Export FEC (NF Z 42-020)", () => {
     expect(r.text).not.toContain("BROUILLARD-NON-EXPORTÉ");
   });
 });
+
+describe("HIS-05 — Export PDF Compte de résultats (rendu maquette 16)", () => {
+  it("renvoie un PDF valide avec encart société, niveaux 0-3 et comparatif N/N-1", async () => {
+    const r = await request(app)
+      .get(`/api/v1/exports/compte-de-resultat?exerciceId=${exerciceId}&format=pdf`)
+      .set("Authorization", `Bearer ${token}`)
+      .buffer(true)
+      .parse((res: any, cb: any) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(r.status).toBe(200);
+    expect(r.headers["content-type"]).toContain("application/pdf");
+    const buf: Buffer = r.body;
+    expect(buf.slice(0, 5).toString("latin1")).toBe("%PDF-");
+    // lu par l'extracteur interne : encart société, titre, résultats, n° de compte au niveau détaillé
+    const { texteDepuisPdf } = await import("../src/services/pieces.service");
+    const texte = texteDepuisPdf(buf)!;
+    expect(texte).toContain("COMPTE DE RÉSULTATS");
+    expect(texte).toContain("SIREN");
+    expect(texte).toContain("Bénéfice ou perte");
+    expect(texte).toContain("Résultat d'exploitation");
+    expect(texte).toContain("6811"); // n° de compte au niveau détaillé (poste non nul)
+    expect(texte).toMatch(/Balance \d{4} \(EUR\)/); // colonnes comparatif N/N-1
+    // structure : chaque page référence un stream de contenu distinct (pas elle-même)
+    const brut = buf.toString("latin1");
+    expect(brut).toMatch(/\/Contents 6 0 R/);
+    expect(brut).not.toMatch(/\/Contents 5 0 R/);
+  });
+});

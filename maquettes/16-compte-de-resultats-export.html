@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 · Maquette export PDF « Compte de résultats » — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+<script src="assets/theme-saison.js" defer></script>
+<style>
+  /* Aperçu A4 du PDF exporté : le rendu PDF reprend cette mise en page (tables, totaux, pied de page). */
+  .page { background:#fff; max-width: 900px; margin: 18px auto; padding: 28px 34px; border:1px solid var(--ice-line); box-shadow: 0 2px 10px rgba(18,49,78,.08); }
+  .page h1 { font-size: 18px; text-align:center; letter-spacing:.12em; margin: 0 0 2px; }
+  .page .entete { text-align:center; color: var(--ice-muted); font-size: 12.5px; margin-bottom: 14px; }
+  .entete-page { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 8px; }
+  .encart-societe { background: var(--ice-note-bg); border: 1px solid var(--ice-line); border-left: 4px solid var(--ice-accent-ink); border-radius: 8px; padding: 10px 14px; font-size: 12px; line-height: 1.5; min-width: 240px; }
+  .encart-societe .nom { font-weight: 700; font-size: 13px; }
+  .encart-societe b { color: var(--ice-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; display: inline-block; min-width: 52px; }
+  .entete-page .titre-centre { flex: 1; text-align: center; }
+  table.cr { margin: 10px 0 4px; font-size: 12px; }
+  table.cr th { font-size: 10.5px; }
+  table.cr td.num, table.cr th.num { text-align: right; font-family: Consolas, monospace; white-space: nowrap; }
+  table.cr td.lib { width: 46%; }
+  tr.bloc td { font-weight: 700; background: var(--ice-note-bg); border-top: 2px solid var(--ice-ink); }
+  tr.total td { font-weight: 700; background: #EAF4FB; border-top: 2px solid var(--ice-accent-ink); }
+  tr.sous td.lib { padding-left: 22px; color: var(--ice-muted); }
+  tr.compte td.lib { padding-left: 44px; font-size: 11px; color: var(--ice-muted); }
+  tr.compte td.lib code { color: var(--ice-accent-ink); }
+  tr.resultat td { font-weight: 700; background: var(--ice-ink); color: #fff; }
+  tr.resultat td.num { color: #fff; }
+  .pied { display:flex; justify-content: space-between; color: var(--ice-muted); font-size: 11px; border-top: 1px solid var(--ice-line); margin-top: 14px; padding-top: 6px; }
+  .legende { font-size: 11.5px; color: var(--ice-muted); margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
+<div class="app">
+  <nav class="sidebar" aria-label="Navigation principale">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Maquettes</div>
+      <a href="index.html">Galerie</a>
+      <a href="16-compte-de-resultats-export.html" class="active" aria-current="page">Export CR (PDF)</a>
+    </div>
+  </nav>
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Export CR</li></ol></nav>
+    <div class="topbar">
+      <div><h1>Maquette — Export PDF « Compte de résultats »</h1><div class="subtitle">Format attendu : comparatif N / N-1 avec % de variation, grands postes du PCG, totaux et résultat — inspiré de <code>compte_de_résultats.pdf</code> (GAEL ET ASEL Compta 2025)</div></div>
+    </div>
+
+    <!-- ======= Aperçu page 1 du PDF ======= -->
+    <div class="page" aria-label="Aperçu page 1 du PDF exporté">
+      <div class="entete-page">
+        <div class="encart-societe" aria-label="Informations société">
+          <div class="nom">GAEL &amp; ASEL</div>
+          <div><b>SIREN</b> 909 130 999</div>
+          <div><b>Adresse</b> 27 rue de l'Église, 78500 Sartrouville, FR</div>
+          <div><b>TVA</b> FR18 828 701 557</div>
+        </div>
+        <div class="titre-centre">
+          <h1>COMPTE DE RÉSULTATS</h1>
+          <p class="entete">Exercice du 01/01/2026 au 31/12/2026</p>
+        </div>
+        <div style="min-width:240px"></div>
+      </div>
+      <table class="cr">
+        <caption class="sr-only">Compte de résultats comparatif 2026 / 2025</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="lib"></th>
+            <th scope="col" class="num">%</th>
+            <th scope="col" class="num">Balance 2026 (€)</th>
+            <th scope="col" class="num">Balance 2025 (€)</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="bloc"><td class="lib">Produits d'exploitation (I)</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+          <tr><td class="lib">Production vendue (biens et services)</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr><td class="lib">Autres produits</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr class="total"><td class="lib">Total Produits d'exploitation (I)</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+
+          <tr class="bloc"><td class="lib">Charges d'exploitation (II)</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+          <tr class="sous"><td class="lib">Achats (matières, marchandises, fournitures)</td><td class="num">12,4%</td><td class="num">600,00</td><td class="num">534,00</td></tr>
+          <tr class="sous"><td class="lib">Autres achats et charges externes</td><td class="num">3 315,3%</td><td class="num">712,44</td><td class="num">20,86</td></tr>
+          <tr class="compte"><td class="lib"><code>6221</code> Honoraires non stockés</td><td class="num">n/a</td><td class="num">400,00</td><td class="num">0,00</td></tr>
+          <tr class="compte"><td class="lib"><code>6226</code> Honoraires d'intermédiation</td><td class="num">1 400,0%</td><td class="num">312,44</td><td class="num">20,86</td></tr>
+          <tr class="sous"><td class="lib">Impôts et taxes</td><td class="num">1 335,4%</td><td class="num">22,68</td><td class="num">1,58</td></tr>
+          <tr class="compte"><td class="lib"><code>6354</code> Taxes diverses</td><td class="num">1 335,4%</td><td class="num">22,68</td><td class="num">1,58</td></tr>
+          <tr class="sous"><td class="lib">Charges de personnel</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr class="sous"><td class="lib">Dotations aux amortissements et provisions</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr class="total"><td class="lib">Total Charges d'exploitation (II)</td><td class="num">3 175,9%</td><td class="num">1 335,12</td><td class="num">556,44</td></tr>
+
+          <tr class="resultat"><td class="lib">1 — Résultat d'exploitation (I − II)</td><td class="num">…</td><td class="num">−1 335,12</td><td class="num">−556,44</td></tr>
+
+          <tr class="bloc"><td class="lib">Produits financiers (V)</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+          <tr class="sous"><td class="lib">Revenus des titres de participation</td><td class="num">370,5%</td><td class="num">9 464,80</td><td class="num">2 011,50</td></tr>
+          <tr class="compte"><td class="lib"><code>761101</code> Revenu SCPI Immorente</td><td class="num">n/a</td><td class="num">7 024,00</td><td class="num">0,00</td></tr>
+          <tr class="compte"><td class="lib"><code>761102</code> Revenu SCPI EFImmo</td><td class="num">21,2%</td><td class="num">2 440,80</td><td class="num">2 011,50</td></tr>
+          <tr class="sous"><td class="lib">Autres intérêts et produits assimilés</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr class="total"><td class="lib">Total Produits financiers (V)</td><td class="num">370,5%</td><td class="num">9 464,80</td><td class="num">2 011,50</td></tr>
+
+          <tr class="bloc"><td class="lib">Charges financières (VI)</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+          <tr class="sous"><td class="lib">Intérêts et charges assimilées</td><td class="num">n/a</td><td class="num">4 937,69</td><td class="num">0,00</td></tr>
+          <tr class="compte"><td class="lib"><code>661160</code> Emprunts et dettes assimilées</td><td class="num">n/a</td><td class="num">4 937,69</td><td class="num">0,00</td></tr>
+          <tr class="total"><td class="lib">Total Charges financières (VI)</td><td class="num">n/a</td><td class="num">4 937,69</td><td class="num">0,00</td></tr>
+
+          <tr class="resultat"><td class="lib">2 — Résultat financier (V − VI)</td><td class="num">125,1%</td><td class="num">4 527,11</td><td class="num">2 011,50</td></tr>
+          <tr class="resultat"><td class="lib">3 — Résultat courant avant impôts</td><td class="num">90,6%</td><td class="num">3 191,99</td><td class="num">1 455,06</td></tr>
+        </tbody>
+      </table>
+      <div class="pied"><span>12/12/2026 20:15</span><span>Gael &amp; Asel</span><span>1 / 3</span></div>
+    </div>
+
+    <!-- ======= Aperçu pages 2–3 (suite + totaux + résultat) ======= -->
+    <div class="page" aria-label="Aperçu pages 2 et 3 du PDF exporté">
+      <table class="cr">
+        <tbody>
+          <tr class="bloc"><td class="lib">Produits exceptionnels (VII)</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+          <tr class="total"><td class="lib">Total Produits exceptionnels (VII)</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr class="bloc"><td class="lib">Charges exceptionnelles (VIII)</td><td class="num"></td><td class="num"></td><td class="num"></td></tr>
+          <tr class="sous"><td class="lib">Charges exceptionnelles</td><td class="num">n/a</td><td class="num">39,00</td><td class="num">0,00</td></tr>
+          <tr class="compte"><td class="lib"><code>671200</code> Pénalités, amendes fiscales et pénales</td><td class="num">n/a</td><td class="num">39,00</td><td class="num">0,00</td></tr>
+          <tr class="total"><td class="lib">Total Charges exceptionnelles (VIII)</td><td class="num">n/a</td><td class="num">39,00</td><td class="num">0,00</td></tr>
+          <tr class="resultat"><td class="lib">4 — Résultat exceptionnel (VII − VIII)</td><td class="num">n/a</td><td class="num">−39,00</td><td class="num">0,00</td></tr>
+          <tr><td class="lib">Participation des salariés (IX)</td><td class="num">0,0%</td><td class="num">0,00</td><td class="num">0,00</td></tr>
+          <tr class="sous"><td class="lib">Impôts sur les bénéfices</td><td class="num">n/a</td><td class="num">789,00</td><td class="num">0,00</td></tr>
+          <tr class="compte"><td class="lib"><code>695100</code> Impôts sur les bénéfices dus en France</td><td class="num">n/a</td><td class="num">789,00</td><td class="num">0,00</td></tr>
+          <tr class="total"><td class="lib">Total des produits (I+III+V+VII)</td><td class="num">370,5%</td><td class="num">9 464,80</td><td class="num">2 011,50</td></tr>
+          <tr class="total"><td class="lib">Total des charges (II+IV+VI+VIII+IX+X)</td><td class="num">…</td><td class="num">6 500,81</td><td class="num">556,44</td></tr>
+          <tr class="resultat"><td class="lib">Bénéfice ou perte</td><td class="num">49,0%</td><td class="num">2 963,99</td><td class="num">1 455,06</td></tr>
+        </tbody>
+      </table>
+      <div class="pied"><span>12/12/2026 20:15</span><span>Gael &amp; Asel</span><span>3 / 3</span></div>
+    </div>
+
+    <p class="legende">Règles de restitution : en-tête société + exercice ; colonnes « % / Balance N (€) / Balance N-1 (€) » ; <strong>niveau 1 = grands postes du PCG</strong> (70, 60–68, 69, 74–79, 695) ; <strong>niveau 2 = sous-postes (classe 2 chiffres)</strong> ; <strong>niveau 3 = comptes individuels</strong>, affiché <strong>uniquement pour les postes dont le montant N ou N-1 est non nul</strong> (ex. 6221/6226 sous « Autres achats et charges externes », 761101/761102 sous « Revenus des titres de participation », 661160, 671200, 695100) — <strong>seul ce niveau affiche le n° de compte ; les niveaux supérieurs n'affichent que le libellé</strong>. Les postes à 0,00 n'ont pas de détail. Totaux par bloc en gras, résultats (1 à 4, bénéfice/perte) sur fond sombre ; pied de page date de génération + pagination.</p>
+  </main>
+</div>
+</body>
+</html>

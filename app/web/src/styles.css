@@ -39,11 +39,17 @@ label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; }
 input, select { width: 100%; padding: 8px 10px; border: 1px solid #9FB8C9; border-radius: 8px; font: inherit; background: #fff; color: var(--ice-ink); }
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #0B5FFF; outline-offset: 2px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+/* En-têtes de tableau triables : deux chevrons ▲▼, celui du sens actif allumé */
+th.tri { cursor: pointer; user-select: none; white-space: nowrap; }
+th.tri:hover { background: #0e2a42; }
+.chevrons { display: inline-flex; flex-direction: column; margin-left: 4px; vertical-align: middle; line-height: 1; }
+.chev { font-size: 9px; color: #7d93a8; }
+.chev.actif { color: #fff; }
 .login-card { max-width: 360px; margin: 10vh auto; background: var(--ice-surface); border: 1px solid var(--ice-line); border-radius: 12px; padding: 24px; box-shadow: 0 1px 2px rgba(18,49,78,.06); }
 .login-card h1 { margin-bottom: 4px; }
 .login-card .btn-primary { width: 100%; margin-top: 14px; }
 .error { color: var(--ice-danger); font-size: 12px; font-weight: 600; margin-top: 8px; }
-main, form { display: block; padding: 0 24px 40px; max-width: 1100px; }
+main, form { display: block; width: 100%; max-width: none; padding: 0 24px 40px; } /* pleine largeur : la mise en page (tableaux, panneaux) s'ajuste à la résolution de l'écran */
 
 /* ---------- Encarts glisser-déposer (justificatifs, export bancaire, factures, relevés) ---------- */
 fieldset.justificatifs { border: 1px solid var(--ice-line); border-radius: 10px; background: var(--ice-surface); padding: 14px 16px; margin: 0 0 16px; }

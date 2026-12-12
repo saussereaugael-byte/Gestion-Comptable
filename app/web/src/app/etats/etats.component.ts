@@ -28,9 +28,9 @@ import { ApiService } from "../api.service";
       </select>
       <p class="muted" *ngIf="anneeFiltre">États filtrés sur l'année {{ anneeFiltre }} (écritures datées de {{ anneeFiltre }}, exercice {{ exerciceId }})</p>
       <p class="muted">Exports :
-        <a [href]="'api/v1/exports/fec?exerciceId=' + exerciceId">FEC</a> ·
-        <a [href]="'api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=csv'">Compte de résultat (CSV)</a> ·
-        <a [href]="'api/v1/exports/compte-de-resultat?exerciceId=' + exerciceId + '&format=pdf'">Compte de résultat (PDF)</a>
+        <a href="#" (click)="telechargerFec(); $event.preventDefault()">FEC</a> ·
+        <a href="#" (click)="telechargerCR('csv'); $event.preventDefault()">Compte de résultat (CSV)</a> ·
+        <a href="#" (click)="telechargerCR('pdf'); $event.preventDefault()">Compte de résultat (PDF)</a>
       </p>
     </section>
 
@@ -199,5 +199,37 @@ export class EtatsComponent implements OnInit {
       next: () => { this.statut = "Dérogation tracée dans la piste d'audit (motif : " + this.motif + ")."; this.ngOnInit(); },
       error: (e) => (this.statut = "Erreur : " + (e?.error?.message ?? e.status)),
     });
+  }
+
+  /** Téléchargement d'un export via l'ApiService (header Authorization) puis blob — jamais de lien <a href> direct vers l'API (401 « Token manquant »). */
+  private telecharger(nom: string, contenu: Blob | string, type: string): void {
+    const blob = contenu instanceof Blob ? contenu : new Blob([contenu], { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = nom;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  telechargerFec(): void {
+    this.api.exportFec(this.exerciceId).subscribe({
+      next: (csv) => this.telecharger(`FEC-exercice-${this.exerciceId}.csv`, csv, "text/csv"),
+      error: (e) => (this.statut = "Export FEC impossible : " + (e?.error?.message ?? e.status)),
+    });
+  }
+
+  telechargerCR(format: "csv" | "pdf"): void {
+    if (format === "csv") {
+      this.api.exportCRCsv(this.exerciceId).subscribe({
+        next: (csv: string) => this.telecharger(`compte-de-resultat-${this.exerciceId}.csv`, csv, "text/csv"),
+        error: (e: any) => (this.statut = "Export CR impossible : " + (e?.error?.message ?? e.status)),
+      });
+    } else {
+      this.api.exportCRPdf(this.exerciceId).subscribe({
+        next: (pdf: Blob) => this.telecharger(`compte-de-resultat-${this.exerciceId}.pdf`, pdf, "application/pdf"),
+        error: (e: any) => (this.statut = "Export CR impossible : " + (e?.error?.message ?? e.status)),
+      });
+    }
   }
 }

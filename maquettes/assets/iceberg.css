@@ -86,7 +86,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   background: var(--ice-note-bg); color: var(--ice-accent-ink); font-weight: 600;
   box-shadow: inset 3px 0 0 var(--ice-accent);
 }
-.main { flex: 1; padding: 26px 34px 60px; max-width: 1200px; }
+.main { flex: 1; padding: 26px 34px 60px; } /* pleine largeur : la mise en page s'ajuste à la résolution */
 .topbar {
   display: flex; align-items: center; justify-content: space-between;
   margin-bottom: 22px; gap: 12px; flex-wrap: wrap;

@@ -10,6 +10,7 @@ erDiagram
   SOCIETE {
     int id PK
     string siren
+    string? adresse // adresse postale (encart exports PDF)
   }
   UTILISATEUR {
     int id PK

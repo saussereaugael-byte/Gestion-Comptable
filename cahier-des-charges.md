@@ -62,6 +62,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Saisie d'OD libre : journal OD, multi-lignes, équilibrage débit/crédit contrôlé
 - OD récurrentes : modèles (abonnements, salaires, amortissements), génération périodique
 - OD de régularisation : charges et produits constatés d'avance, FNP/FEC, régularisation TVA
+- **Extourne guidé depuis l'écran Écritures** : une ou plusieurs écritures sélectionnées + clic sur « + Nouvelle écriture » → le formulaire d'OD s'ouvre vierge et affiche à droite, en lecture seule, le tableau de chaque écriture à extourner (structure identique) pour guider la régularisation d'une CCA/PCA/FNP/FEC (486/487/4181/4187…) vers la charge ou le produit de l'année concernée — une seule OD multi-lignes peut extourner plusieurs écritures
 - **Produits constatés d'avance (PCA)** : produits courants pré-remplis au compte **7611** ; encaissements de janvier correspondant à des PCA de l'exercice passé : **D 512 / C 487** ; constatation à la clôture N-1 : **D 487 / C 7611**
 - Écriture validée non modifiable ; annulation uniquement par OD inverse (traçabilité)
 - Affectation analytique éventuelle par ligne
@@ -162,9 +163,9 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Notes de frais
 - Tableaux de bord : trésorerie, créances en retard, dettes, CA, **bouton de rafraîchissement** et **graphiques intégrés** (courbe mensuelle de la trésorerie compte 512, répartition des charges par poste, comparaison N / N-1 en barres)
 
-### 2.10 Écran Société
+### 2.10 Page « Organisation » (fusion ex-« Écran Société » + page Organisation — titre de l'écran : **Organisation**, maquette `maquettes/15-organisation.html`)
 
-- **Écran dédié « Société »** dans le menu principal, regroupant les informations et paramètres de la société.
+- **Page dédiée « Organisation »** dans le menu principal, regroupant les informations et paramètres de la société, la **lecture du guide de comptabilité interne**, les **normes comptables applicables** et les **droits & rôles**.
 - **Récupération automatique sur saisie du SIRET ou SIREN** : à la saisie d'un numéro SIRET (14 chiffres) ou SIREN (9 chiffres), l'application interroge un service public d'identification des entreprises (type API Sirene) et **pré-remplit automatiquement** la dénomination, la forme juridique, l'adresse du siège et les autres informations disponibles ; contrôle de format et de clé du numéro ; **mode dégradé** : saisie manuelle si le service est indisponible.
 - Enregistrement des paramètres société : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, **type de société** (société numérique / SCI), date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation, avec affichage des **normes comptables applicables** correspondantes.
 - **Affichage sur le même écran des informations de l'utilisateur actif** : email, rôle (saisie / validation / clôture / administrateur) et société rattachée.
@@ -175,11 +176,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - **Validation par l'administrateur** : l'administrateur reçoit une **notification sur une cloche en haut à droite** de l'application (badge avec le nombre de demandes en attente) ; il peut **valider ou refuser** chaque demande. Une fois validé, l'utilisateur peut se connecter ; en cas de refus, il en est informé.
 - **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse figure bien dans la liste des utilisateurs, un **email de réinitialisation** lui est envoyé (lien avec jeton à usage unique et expiration) lui permettant de définir un nouveau mot de passe.
 
----
 
-### 2.12 Page Organisation
-
-- **Page « Organisation »** dans le menu principal, regroupant en un seul écran : les **informations société** (reprend §2.10 : dénomination, SIREN/SIRET avec récupération automatique, forme juridique, régime fiscal, régime de TVA, type de société, date d'ouverture de l'exercice, plan de comptes, seuil d'immobilisation), la **lecture du guide de comptabilité interne** de la société (rendu en lecture seule, avec l'avertissement annuel de vérification des taux et formulaires fiscaux auprès des sources officielles), le volet **normes comptables applicables** selon le type de société, et le tableau des **droits et rôles**.
 - **Droits et rôles** : le **dirigeant (rôle CLÔTURE)** voit **tous les utilisateurs rattachés à sa société** (email, rôle, dernière connexion) et peut **modifier lui-même leur rôle** (SAISIE / VALIDATION / CLÔTURE) ; chaque changement est tracé dans la piste d'audit ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : 403 si l'appelant n'a pas le rôle CLÔTURE ou vise un utilisateur d'une autre société.
 
 ---
@@ -207,7 +204,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 | P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs | Cœur du métier expert-comptable, utilisé quotidiennement |
 | P2 | Facturation électronique État, TVA activable/désactivable, EDI fiscal annuel | Conformité réglementaire, différenciation forte |
 | P3 | Modules complémentaires (notes de frais, tableaux de bord avancés, espace collaboratif étendu) | Montée en gamme |
-| P4 | Écran Société (récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif), volet authentification/habilitations (auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé |
+| P4 | Page « Organisation » (récupération auto SIRET/SIREN, infos société + guide interne + normes, droits & rôles éditables par le dirigeant, utilisateur actif), volet authentification/habilitations (auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé |
 
 ---
 
@@ -230,14 +227,16 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 6. En tant qu'utilisateur expert, je veux générer et transmettre la liasse fiscale annuelle par EDI depuis l'exercice clôturé, avec accusé de réception archivé.
 7. En tant qu'utilisateur expert, je veux connecter le compte bancaire professionnel de la société et récupérer automatiquement les justificatifs déposés sur l'espace bancaire.
 8. En tant qu'utilisateur expert, je veux que l'IA, à la lecture du tableau d'amortissement d'un prêt (PDF ou photo), récupère la ventilation de chaque échéance mensuelle (12 mois = une année, une ventilation distincte par mois : la part d'intérêts diminue, celle du remboursement du principal augmente) et propose pour chaque ligne bancaire sélectionnée sa propre ventilation, modifiable mois par mois avant validation groupée.
+9. En tant qu'utilisateur expert, je veux que, depuis l'écran Écritures, la sélection d'une ou plusieurs écritures de CCA/PCA/FNP/FEC puis le clic sur « + Nouvelle écriture » m'ouvre une OD vierge avec, affichée(s) à droite, le(s) tableau(x) de l'écriture à extourner — afin de régulariser en une seule OD le(s) compte(s) d'attente (486/487/4181/4187…) vers la charge ou le produit de l'année concernée.
 
 ---
 
 ## 7. Avancement livré (MVP, décembre 2026)
 
 - **Affectation bancaire** : saisie manuelle libre (répartition ligne à ligne, contrepartie 512 automatique), pop-up de choix de compte filtrable au clavier (texte, ↑/↓, Entrée), sélection multi-flux d'un même tiers + validation groupée, filtres statut / fournisseur / année, colonnes débit-crédit avec n° et libellé des comptes, correction d'affectation (OD inverse si validée, retour en brouillard sinon), dépôt de pièces jusqu'à **25 Mo**, IA **hors chemin critique** (puce à la demande, repli mock).
-- **Écritures** : colonne compte affecté + sens (D/C), filtre fournisseur/client, filtre compte, filtre année, sélection multiple + validation en masse, dévalidation unitaire, édition d'une écriture en brouillard avec **conservation des filtres** au retour.
-- **OD** : OD libres, modèles récurrents, régularisations guidées (dont PCA : 7611 produits courants, D 512 / C 487 en janvier, D 487 / C 7611 à la clôture), puce IA à la demande.
+- **Écritures** : colonne compte affecté + sens (D/C), filtre fournisseur/client, filtre compte, filtre année, sélection multiple + validation en masse, dévalidation unitaire, édition d'une écriture en brouillard avec **conservation des filtres** au retour ; bouton « + Nouvelle écriture » qui, avec une écriture sélectionnée, ouvre l'OD vierge avec **l'écriture à extourner affichée à droite** (panneau lecture seule).
+- **Affectation** : le filtre **année** est alimenté par les années réellement constatées dans les **flux bancaires** (y compris non affectés), et non plus seulement dans les écritures comptables.
+- **OD** : OD libres, modèles récurrents, régularisations guidées (dont PCA : 7611 produits courants, D 512 / C 487 en janvier, D 487 / C 7611 à la clôture), puce IA à la demande, **extourne guidé** depuis l'écran Écritures (panneau latéral « Écriture à extourner »).
 - **États** : balance, grand livre, compte de résultat, bilan, SIG, comparaison N / N-k (exercices et années passées) — **comptabilisation limitée par défaut à l'année de l'exercice**, filtre année partout, drill-down CR → Écritures (compte + année).
 - **Tableau de bord** : cartes trésorerie / CA / créances / dettes + 3 graphiques SVG natifs (courbe mensuelle 512, donut des charges par poste, barres N vs N-1), bouton « Rafraîchir ».
 - **Socle** : auto-validation autorisée (créateur = validateur, tracée), piste d'audit, rôles, clôture guidée avec report à nouveau et déverrouillage tracé, exports FEC/CSV/PDF, 218 tests API au vert.
