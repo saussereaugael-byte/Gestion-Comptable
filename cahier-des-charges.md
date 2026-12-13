@@ -190,7 +190,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - **Conservation 10 ans** (art. L.123-22 C. com.) : la pièce est conservée avec l'exercice auquel elle se rapporte, y compris après clôture ; **origine tracée** (bancaire automatique, dépôt manuel, photo mobile, OCR).
 - **Valeur probante de la dématérialisation** : intégrité, authenticité de l'origine et lisibilité garanties (art. A.123-1 et suivants du PCG) ; **empreinte SHA-256** calculée à l'enregistrement (anti-doublon, piste d'audit) ; une pièce déposée n'est jamais modifiée, une nouvelle version constitue une nouvelle pièce.
 - **Export FEC** : la référence de la pièce (**PieceRef**) et sa date (**PieceDate**) figurent dans le fichier FEC pour chaque écriture (art. L.47 A LPF ; NF Z 42-020 / NF 20306).
-- **Classement** : pièces classées par exercice et par ordre chronologique ; lien **bidirectionnel** pièce ↔ écriture consultable dans les deux sens (depuis l'écriture, voir ses pièces ; depuis une pièce, voir l'écriture rattachée).
+- **Classement** : pièces classées par exercice et par ordre chronologique ; lien **bidirectionnel** pièce ↔ écriture(s) consultable dans les deux sens (depuis l'écriture, voir ses pièces ; depuis une pièce, voir la ou les écritures rattachées — un justificatif peut couvrir plusieurs écritures, voir échéancier ci-dessous).
 
 #### Indicateur « justifiée / non justifiée » par écriture
 
@@ -199,6 +199,14 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Affiché sur tous les écrans concernés : Écritures (liste et détail), brouillard, affectation bancaire, grand livre, journaux, OD.
 - **Filtre « non justifiées »** : par société, exercice/année, journal, période, tiers (fournisseur/client) — hors OD exonérées.
 - Une écriture **validée peut recevoir une pièce a posteriori** : le rattachement ne modifie pas l'écriture (écriture validée immutable), il met à jour l'indicateur et la piste d'audit.
+
+#### Justificatif commun par échéancier (tableau d'amortissement, assurance)
+
+- Un **justificatif commun** — ex. **tableau d'amortissement d'un crédit** ou **contrat d'assurance de type emprunteur** — peut être rattaché à **plusieurs écritures** : chaque ligne d'échéance (remboursement du crédit, prime d'assurance) est justifiée par ce même document (lien one-to-many pièce → écritures).
+- L'indicateur de chaque écriture concernée passe **« justifiée »** dès le rattachement du document commun.
+- **Échéancier associé** : liste des échéances prévues (date, montant, ventilation intérêts/principal pour un crédit, ou prime pour une assurance) rapprochée des écritures constatées ; alerte en cas d'écart de montant/date ou d'échéance prévue non constatée.
+- Le document commun est conservé **10 ans**, empreinte SHA-256 à l'enregistrement ; une nouvelle version (ex. avenant au contrat) constitue une **nouvelle pièce**, rattachable aux échéances restantes.
+- Ce mécanisme s'applique aux **écritures du compte 512** concernées (remboursements de crédit, primes d'assurance) ; les OD restent exonérées.
 
 #### Suivi des justificatifs à transmettre
 
@@ -265,6 +273,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 9. En tant qu'utilisateur expert, je veux que, depuis l'écran Écritures, la sélection d'une ou plusieurs écritures de CCA/PCA/FNP/FEC puis le clic sur « + Nouvelle écriture » m'ouvre une OD vierge avec, affichée(s) à droite, le(s) tableau(x) de l'écriture à extourner — afin de régulariser en une seule OD le(s) compte(s) d'attente (486/487/4181/4187…) vers la charge ou le produit de l'année concernée.
 10. En tant qu'utilisateur expert, je veux voir sur chaque écriture bancaire (compte 512) si elle est justifiée par une pièce jointe (indicateur « justifiée / non justifiée », les OD étant exonérées) et filtrer les écritures non justifiées par journal, période et tiers.
 11. En tant qu'utilisateur expert, je veux constituer un lot de justificatifs à transmettre à mon expert-comptable, suivre son statut (à transmettre / transmis / accusé de réception) et être alerté à la clôture s'il reste des écritures non justifiées.
+12. En tant qu'utilisateur expert, je veux déposer un seul justificatif commun (tableau d'amortissement d'un crédit, contrat d'assurance emprunteur) et le rattacher à toutes les écritures d'échéances concernées, afin que chaque ligne de remboursement ou prime du compte 512 soit justifiée par ce même document, avec le rapprochement échéancier prévu/constaté.
 
 ---
 
