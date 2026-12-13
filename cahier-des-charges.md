@@ -104,7 +104,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - Rapatriement automatique des justificatifs déposés sur l'espace client de la banque : avis d'opération, SWIFT/virements internationaux, avis de prélèvement, talons de chèques, RIB, contrats de crédit
 - Rattachement automatique de chaque pièce à l'écriture bancaire correspondante (référence, date, montant)
 - Bac de classement des pièces entrantes, avec rattachement manuel assisté et indexation OCR (montant, tiers, date)
-- Rapprochement à trois temps : flux bancaire + pièce justificative + écriture comptable, alerte en cas d'écart
+- Rapprochement à trois temps : flux bancaire + pièce justificative + écriture comptable, alerte en cas d'écart — ce rapprochement alimente l'indicateur « justifiée / non justifiée » de l'écriture (voir §2.12)
 - Virements internes : rattachement automatique entre comptes de la même société
 - Mode dégradé : si la banque ne propose pas l'API de justificatifs, dépôt manuel (glisser-déposer, photo mobile) avec détection de doublon par empreinte
 - Conservation des pièces avec l'exercice clôturé (10 ans), origine tracée
@@ -179,6 +179,41 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 - **Droits et rôles** : le **dirigeant (rôle CLÔTURE)** voit **tous les utilisateurs rattachés à sa société** (email, rôle, dernière connexion) et peut **modifier lui-même leur rôle** (SAISIE / VALIDATION / CLÔTURE) ; chaque changement est tracé dans la piste d'audit ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : 403 si l'appelant n'a pas le rôle CLÔTURE ou vise un utilisateur d'une autre société.
 
+### 2.12 Justification des écritures et suivi des pièces justificatives
+
+**Priorité 1**
+
+#### Cadre comptable et réglementaire (pratiques attendues)
+
+- **Principe de justification** : toute écriture comptable s'appuie sur une **pièce justificative** (art. L.123-12 C. com. ; règlement ANC n° 2014-03, art. 321-1 et suivants). La pièce doit être **datée**, porter une **référence unique** et permettre de reconstituer l'opération (date, montant, tiers, objet).
+- **Deux familles de pièces** : pièces **externes** (factures clients/fournisseurs, relevés et avis bancaires, quittances, contrats, fiches de paie) et pièces **internes** (bordereaux de calcul, tableaux d'amortissement, états de rapprochement) — les deux sont rattachables à une écriture (les OD étant exonérées de l'obligation de justificatif, voir ci-dessous).
+- **Conservation 10 ans** (art. L.123-22 C. com.) : la pièce est conservée avec l'exercice auquel elle se rapporte, y compris après clôture ; **origine tracée** (bancaire automatique, dépôt manuel, photo mobile, OCR).
+- **Valeur probante de la dématérialisation** : intégrité, authenticité de l'origine et lisibilité garanties (art. A.123-1 et suivants du PCG) ; **empreinte SHA-256** calculée à l'enregistrement (anti-doublon, piste d'audit) ; une pièce déposée n'est jamais modifiée, une nouvelle version constitue une nouvelle pièce.
+- **Export FEC** : la référence de la pièce (**PieceRef**) et sa date (**PieceDate**) figurent dans le fichier FEC pour chaque écriture (art. L.47 A LPF ; NF Z 42-020 / NF 20306).
+- **Classement** : pièces classées par exercice et par ordre chronologique ; lien **bidirectionnel** pièce ↔ écriture consultable dans les deux sens (depuis l'écriture, voir ses pièces ; depuis une pièce, voir l'écriture rattachée).
+
+#### Indicateur « justifiée / non justifiée » par écriture
+
+- **Périmètre** : seules les **écritures issues du compte 512 (journal banque)** sont soumises à l'obligation de justificatif. Chaque écriture concernée porte un **état de justification** : **justifiée** si au moins une pièce est rattachée à l'écriture (ou à l'une de ses lignes), **non justifiée** sinon.
+- **Exonération des OD** : les écritures du **journal OD** (opérations diverses) sont **exonérées** de l'obligation de justificatif — il s'agit principalement d'écritures de rééquilibrage comptable ; l'indicateur affiche « exonérée » (une pièce peut toutefois y être rattachée volontairement, sans changer cet état).
+- Affiché sur tous les écrans concernés : Écritures (liste et détail), brouillard, affectation bancaire, grand livre, journaux, OD.
+- **Filtre « non justifiées »** : par société, exercice/année, journal, période, tiers (fournisseur/client) — hors OD exonérées.
+- Une écriture **validée peut recevoir une pièce a posteriori** : le rattachement ne modifie pas l'écriture (écriture validée immutable), il met à jour l'indicateur et la piste d'audit.
+
+#### Suivi des justificatifs à transmettre
+
+- **Lot de transmission** : regrouper des écritures/pièces à transmettre (ex. dossier transmis à l'expert-comptable, pièces remises lors d'un contrôle fiscal) avec un statut par lot : **à transmettre / transmis / accusé de réception reçu**.
+- **Échéancier paramétrable par société** (mensuel, trimestriel, à la clôture de l'exercice) avec rappels et alertes sur les pièces en attente de transmission.
+- **Tableau de bord** : compteurs « écritures non justifiées » et « pièces en attente de transmission », par société et par exercice.
+- **Contrôle à la clôture** : liste des écritures **du compte 512** non justifiées de l'exercice ; la clôture déclenche un avertissement tracé (paramétrable : bloquant ou simple alerte) tant que des écritures bancaires restent non justifiées (OD exonérées).
+- **Traçabilité de la transmission** : date, utilisateur et empreinte SHA-256 des pièces transmises ; accusé de réception archivé avec l'exercice clôturé.
+
+#### Cohérence avec le socle existant
+
+- Le rapprochement à trois temps flux bancaire + pièce + écriture (§2.5) alimente l'indicateur : une écriture bancaire rapprochée de sa pièce passe « justifiée ».
+- Contrôle à la validation (paramétrable par société) : avertissement si une écriture **du compte 512** est validée sans pièce justificative (OD exonérées).
+- L'indicateur de justification et les PieceRef restent cohérents dans l'export FEC de l'exercice.
+
 ---
 
 ## 3. Exigences non fonctionnelles
@@ -201,7 +236,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 | Priorité | Modules | Justification |
 | --- | --- | --- |
-| P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs | Cœur du métier expert-comptable, utilisé quotidiennement |
+| P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs, **justification des écritures (indicateur justifiée / non justifiée) et suivi des justificatifs à transmettre** | Cœur du métier expert-comptable, utilisé quotidiennement |
 | P2 | Facturation électronique État, TVA activable/désactivable, EDI fiscal annuel | Conformité réglementaire, différenciation forte |
 | P3 | Modules complémentaires (notes de frais, tableaux de bord avancés, espace collaboratif étendu) | Montée en gamme |
 | P4 | Page « Organisation » (récupération auto SIRET/SIREN, infos société + guide interne + normes, droits & rôles éditables par le dirigeant, utilisateur actif), volet authentification/habilitations (auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé |
@@ -228,6 +263,8 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 7. En tant qu'utilisateur expert, je veux connecter le compte bancaire professionnel de la société et récupérer automatiquement les justificatifs déposés sur l'espace bancaire.
 8. En tant qu'utilisateur expert, je veux que l'IA, à la lecture du tableau d'amortissement d'un prêt (PDF ou photo), récupère la ventilation de chaque échéance mensuelle (12 mois = une année, une ventilation distincte par mois : la part d'intérêts diminue, celle du remboursement du principal augmente) et propose pour chaque ligne bancaire sélectionnée sa propre ventilation, modifiable mois par mois avant validation groupée.
 9. En tant qu'utilisateur expert, je veux que, depuis l'écran Écritures, la sélection d'une ou plusieurs écritures de CCA/PCA/FNP/FEC puis le clic sur « + Nouvelle écriture » m'ouvre une OD vierge avec, affichée(s) à droite, le(s) tableau(x) de l'écriture à extourner — afin de régulariser en une seule OD le(s) compte(s) d'attente (486/487/4181/4187…) vers la charge ou le produit de l'année concernée.
+10. En tant qu'utilisateur expert, je veux voir sur chaque écriture bancaire (compte 512) si elle est justifiée par une pièce jointe (indicateur « justifiée / non justifiée », les OD étant exonérées) et filtrer les écritures non justifiées par journal, période et tiers.
+11. En tant qu'utilisateur expert, je veux constituer un lot de justificatifs à transmettre à mon expert-comptable, suivre son statut (à transmettre / transmis / accusé de réception) et être alerté à la clôture s'il reste des écritures non justifiées.
 
 ---
 
