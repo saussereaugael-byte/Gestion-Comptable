@@ -1,20 +1,20 @@
 # -*- coding: utf-8 -*-
-"""Lance l'application comptable complète (API Node + front Angular).
+"""Lance l'application comptable complète (API Node + front statique).
 
-Démarre l'API (127.0.0.1:5060) en sous-processus si elle ne répond pas,
-puis démarre le front Angular (`ng serve` sur http://localhost:4200) et
-ouvre le navigateur sur la page de login.
+Lancé par le portail « accueil » (commande de config.json) : démarre l'API
+(127.0.0.1:5060) en sous-processus, attend qu'elle réponde, puis sert le
+build Angular + proxy /api sur 127.0.0.1:4200 (serveur-statique.py).
+L'arrêt par le portail (taskkill /T) tue tout l'arbre.
 """
 import os
 import socket
 import subprocess
 import sys
 import time
-import webbrowser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 API_PORT = int(os.environ.get("PORT_API", "5060"))
-WEB_PORT = int(os.environ.get("PORT_WEB", "4200"))
+STATIQUE_PORT = int(os.environ.get("PORT_STATIQUE", "4200"))
 
 
 def port_ouvert(port):
@@ -27,9 +27,10 @@ def port_ouvert(port):
 
 def main():
     if not port_ouvert(API_PORT):
+        api_dir = os.path.join(HERE, "api")
         subprocess.Popen(
             ["cmd", "/c", "npx tsx src/server.ts"],
-            cwd=os.path.join(HERE, "api"),
+            cwd=api_dir,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
@@ -39,23 +40,11 @@ def main():
                 break
             time.sleep(0.5)
         else:
-            print(f"API non joignable sur {API_PORT}", file=sys.stderr)
-    subprocess.Popen(
-        ["cmd", "/c", f"npx ng serve --port {WEB_PORT}"],
-        cwd=os.path.join(HERE, "web"),
-        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP,
-    )
-    for _ in range(120):
-        if port_ouvert(WEB_PORT):
-            break
-        time.sleep(0.5)
-    webbrowser.open(f"http://localhost:{WEB_PORT}/login")
-    print(f"Application ouverte sur http://localhost:{WEB_PORT}/login (API 127.0.0.1:{API_PORT})")
-    try:
-        while True:
-            time.sleep(3600)
-    except KeyboardInterrupt:
-        pass
+            print("API non joignable sur 5060", file=sys.stderr)
+    os.environ["PORT_STATIQUE"] = str(STATIQUE_PORT)
+    sys.path.insert(0, HERE)
+    import serveur_statique
+    serveur_statique.main()
 
 
 if __name__ == "__main__":
