@@ -49,6 +49,7 @@ erDiagram
   }
   PIECE {
     int id PK
+    int ecriture_id FK "nullable — rattachement principal"
     int flux_id FK "nullable"
     int societe_id FK
   }
@@ -126,7 +127,8 @@ erDiagram
   COMPTE ||--o{ LIGNE_ECRITURE : ""
   UTILISATEUR ||--o{ ECRITURE : "crée"
   UTILISATEUR ||--o{ AUDIT_LOG : ""
-  ECRITURE }o--o{ PIECE_ECRITURE : ""
+  ECRITURE }o--o{ PIECE : "rattachement principal (ecriture_id)"
+  ECRITURE }o--o{ PIECE_ECRITURE : "justificatif commun"
   PIECE }o--o{ PIECE_ECRITURE : ""
   FLUX_BANCAIRE ||--o{ PIECE : ""
   FLUX_BANCAIRE }o--o| ECRITURE : "affecté à"
@@ -146,8 +148,8 @@ erDiagram
 | `JOURNAL` | id | societe_id → SOCIETE | (societe_id, code) UNIQUE |
 | `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE ; `statutJustification` indexé (filtre non justifiées, JUS-13) |
 | `LIGNE_ECRITURE` | id | ecriture_id → ECRITURE, compte_id → COMPTE | — |
-| `PIECE` | id | flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
-| `PIECE_ECRITURE` | (piece_id, ecriture_id) | piece_id → PIECE, ecriture_id → ECRITURE | rattachement one-to-many pièce → écritures (JUS-20, justificatif commun) |
+| `PIECE` | id | ecriture_id → ECRITURE (nullable, rattachement principal), flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
+| `PIECE_ECRITURE` | (piece_id, ecriture_id) | piece_id → PIECE, ecriture_id → ECRITURE | rattachement one-to-many pièce → écritures (JUS-20, justificatif commun) — coexiste avec `PIECE.ecriture_id` |
 | `REGLE_AFFECTATION` | id | societe_id → SOCIETE | — |
 | `CLE_API` | id | societe_id → SOCIETE | (societe_id, service) UNIQUE |
 | `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — |

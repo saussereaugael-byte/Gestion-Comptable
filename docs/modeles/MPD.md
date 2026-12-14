@@ -110,6 +110,7 @@ CREATE TABLE "LigneEcriture" (
 
 CREATE TABLE "Piece" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "ecritureId" INTEGER REFERENCES "Ecriture"("id") ON DELETE SET NULL ON UPDATE CASCADE, -- rattachement principal (conservé)
   "fluxId" INTEGER REFERENCES "FluxBancaire"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "nom" TEXT NOT NULL,
@@ -307,8 +308,8 @@ CREATE UNIQUE INDEX "LiasseEdi_exerciceId_type_key" ON "LiasseEdi"("exerciceId",
 | `Journal` | `Journal` | codes BQ/CA/AC/VE/OD |
 | `Ecriture` | `Ecriture` | `empreinte` hash chaîné, `statutJustification` (JUS-10), relation nommée `EcritureCreateur` |
 | `LigneEcriture` | `LigneEcriture` | debit/credit `REAL`, `lettrage`/`dateLettrage` (AFF-04) |
-| `Piece` | `Piece` | rattachement flux (`fluxId`) + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14 |
-| `PieceEcriture` | `PieceEcriture` (table implicite `@relation` many-to-many) | justificatif commun rattaché à N écritures (JUS-20) |
+| `Piece` | `Piece` | rattachement principal `ecritureId` + flux `fluxId` + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14 |
+| `PieceEcriture` | table implicite many-to-many `@relation("PieceEcritures")` | justificatif commun rattaché à N écritures (JUS-20), coexiste avec `Piece.ecritureId` |
 | `RegleAffectation` | `RegleAffectation` | moteur d'affectation bancaire |
 | `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) |
 | `AuditLog` | `AuditLog` | `ON DELETE SET NULL` sur utilisateur |

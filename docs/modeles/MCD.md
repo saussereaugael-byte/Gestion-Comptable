@@ -76,7 +76,7 @@ erDiagram
 | COMPTE — LIGNE_ECRITURE | 1,1 / 1,n | un compte est imputé par 0 à n lignes |
 | UTILISATEUR — ECRITURE | 0,1 / 0,n | créateur de l'écriture |
 | UTILISATEUR — AUDIT_LOG | 0,1 / 0,n | trace des actions |
-| ECRITURE — PIECE | 0,n / 0,n | justificatifs de l'écriture ; une pièce peut justifier plusieurs écritures (justificatif commun, JUS-20) |
+| ECRITURE — PIECE | 0,1 / 0,n (rattachement principal `ecritureId`) + 0,n / 0,n (table de liaison `PIECE_ECRITURE`) | justificatifs de l'écriture ; une pièce peut justifier plusieurs écritures (justificatif commun, JUS-20) |
 | FLUX_BANCAIRE — PIECE | 1,1 / 0,n | pièces attachées au flux |
 | FLUX_BANCAIRE — ECRITURE | 0,1 / 0,1 | affectation du flux à une écriture |
 | FACTURE — LIGNE_FACTURE | 1,1 / 1,n | une facture détaille 1 à n lignes |
