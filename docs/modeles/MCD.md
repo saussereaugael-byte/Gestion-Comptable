@@ -29,7 +29,7 @@ erDiagram
   COMPTE ||--o{ LIGNE_ECRITURE : "impute"
   UTILISATEUR ||--o{ ECRITURE : "crée"
   UTILISATEUR ||--o{ AUDIT_LOG : "trace"
-  ECRITURE ||--o{ PIECE : "justifie"
+  ECRITURE }o--o{ PIECE : "justifie (one-to-many — JUS-20)"
   FLUX_BANCAIRE ||--o{ PIECE : "attache"
   FLUX_BANCAIRE }o--|| ECRITURE : "est affecté à"
   FACTURE ||--o{ LIGNE_FACTURE : "détaille"
@@ -44,7 +44,7 @@ erDiagram
 | `EXERCICE` | Exercice comptable | id, annee, dateOuverture, dateCloture, verrouille, planVersion (PCG 2023–2026) |
 | `COMPTE` | Compte du plan comptable | id, code, libelle, classe (1–8), sensUsuel (debit/credit/mixte) |
 | `JOURNAL` | Journal comptable | id, code (BQ, CA, AC, VE, OD), libelle |
-| `ECRITURE` | Écriture comptable | id, numero, date (JJ/MM/AAAA), libelle, origine (MANUELLE/REGLE/BANQUE/OD/EDI), statut (BROUILLARD/VALIDEE/ANNULEE), empreinte (hash chaîné) |
+| `ECRITURE` | Écriture comptable | id, numero, date (JJ/MM/AAAA), libelle, origine (MANUELLE/REGLE/BANQUE/OD/EDI), statut (BROUILLARD/VALIDEE/ANNULEE), empreinte (hash chaîné), **statutJustification (JUSTIFIEE/NON_JUSTIFIEE/EXONEREE — JUS-10, SFD §6.14)** |
 | `LIGNE_ECRITURE` | Ligne d'écriture (imputation) | id, auxiliaire, libelle, debit, credit, analytique, lettrage, dateLettrage (AFF-04) |
 | `PIECE` | Justificatif (facture, relevé…) | id, nom, type, empreinte (SHA-256 anti-doublon), stockage (LOCAL/S3), chemin, texteExtrait, categorie (FACTURE/RELEVE, BAN-13/14) |
 | `REGLE_AFFECTATION` | Règle d'affectation bancaire automatique | id, nom, critere (libelle_contient/montant/tiers/frequence), valeur, compteCode, actif |
@@ -76,7 +76,7 @@ erDiagram
 | COMPTE — LIGNE_ECRITURE | 1,1 / 1,n | un compte est imputé par 0 à n lignes |
 | UTILISATEUR — ECRITURE | 0,1 / 0,n | créateur de l'écriture |
 | UTILISATEUR — AUDIT_LOG | 0,1 / 0,n | trace des actions |
-| ECRITURE — PIECE | 1,1 / 0,n | justificatifs de l'écriture |
+| ECRITURE — PIECE | 0,n / 0,n | justificatifs de l'écriture ; une pièce peut justifier plusieurs écritures (justificatif commun, JUS-20) |
 | FLUX_BANCAIRE — PIECE | 1,1 / 0,n | pièces attachées au flux |
 | FLUX_BANCAIRE — ECRITURE | 0,1 / 0,1 | affectation du flux à une écriture |
 | FACTURE — LIGNE_FACTURE | 1,1 / 1,n | une facture détaille 1 à n lignes |
@@ -91,3 +91,4 @@ erDiagram
 - **RG6** — Exercice `verrouille` : plus aucune écriture.
 - **RG7** — Cycle de vie facture électronique tracé (BROUILLON → … → ACCEPTEE/REJETEE), accusé EDI archivé.
 - **RG8** — Consentement bancaire PSD2 renouvelé tous les 90 jours (SCA forte).
+- **RG9** — `ECRITURE.statutJustification` recalculé à chaque rattachement / détachement / suppression d'une pièce (écriture ou flux lié) : `JUSTIFIEE` si ≥ 1 pièce rattachée, `NON_JUSTIFIEE` sinon, `EXONEREE` si journal ≠ banque (512) (SFD §6.14, JUS-10/11).

@@ -100,11 +100,14 @@ model Ecriture {
   libelle    String
   origine    String          @default("MANUELLE") // MANUELLE | REGLE | BANQUE | OD | EDI
   statut     String          @default("BROUILLARD") // BROUILLARD | VALIDEE | ANNULEE
+  // JUS-10 (SFD §6.14) : indicateur de justification — JUSTIFIEE | NON_JUSTIFIEE | EXONEREE (journal OD)
+  // Recalculé à chaque rattachement/détachement de pièce (RG9) ; EXONEREE si journal != BQ (512).
+  statutJustification String @default("NON_JUSTIFIEE")
   empreinte  String? // hash chaîné (piste d'audit)
   createdBy  Int?
   createur   Utilisateur?    @relation("EcritureCreateur", fields: [createdBy], references: [id])
   lignes     LigneEcriture[]
-  pieces     Piece[]
+  pieces     Piece[]        @relation("PieceEcritures") // one-to-many : justificatif commun rattaché à N écritures (JUS-20)
   createdAt  DateTime        @default(now())
 
   @@unique([exerciceId, numero])
@@ -127,8 +130,9 @@ model LigneEcriture {
 
 model Piece {
   id           Int           @id @default(autoincrement())
-  ecritureId   Int?
-  ecriture     Ecriture?     @relation(fields: [ecritureId], references: [id])
+  // JUS-20 (SFD §6.14) : rattachement one-to-many pièce → écritures via table implicite
+  // (justificatif commun : tableau d'amortissement, contrat d'assurance)
+  ecritures    Ecriture[]    @relation("PieceEcritures")
   fluxId       Int?
   flux         FluxBancaire? @relation(fields: [fluxId], references: [id])
   societeId    Int
@@ -140,6 +144,8 @@ model Piece {
   texteExtrait String? // indexation : texte extrait du document (BAN-05)
   categorie    String? // dépôt sur l'écran bancaire : FACTURE | RELEVE (BAN-13/14)
   createdAt    DateTime      @default(now())
+
+  @@index([societeId])
 }
 
 model RegleAffectation {

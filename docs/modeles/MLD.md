@@ -38,6 +38,7 @@ erDiagram
     int journal_id FK
     string numero
     string statut
+    string statutJustification "JUSTIFIEE|NON_JUSTIFIEE|EXONEREE (JUS-10)"
   }
   LIGNE_ECRITURE {
     int id PK
@@ -48,9 +49,12 @@ erDiagram
   }
   PIECE {
     int id PK
-    int ecriture_id FK "nullable"
     int flux_id FK "nullable"
     int societe_id FK
+  }
+  PIECE_ECRITURE {
+    int piece_id PK, FK
+    int ecriture_id PK, FK
   }
   REGLE_AFFECTATION {
     int id PK
@@ -122,7 +126,8 @@ erDiagram
   COMPTE ||--o{ LIGNE_ECRITURE : ""
   UTILISATEUR ||--o{ ECRITURE : "crée"
   UTILISATEUR ||--o{ AUDIT_LOG : ""
-  ECRITURE ||--o{ PIECE : ""
+  ECRITURE }o--o{ PIECE_ECRITURE : ""
+  PIECE }o--o{ PIECE_ECRITURE : ""
   FLUX_BANCAIRE ||--o{ PIECE : ""
   FLUX_BANCAIRE }o--o| ECRITURE : "affecté à"
   FACTURE ||--o{ LIGNE_FACTURE : ""
@@ -139,9 +144,10 @@ erDiagram
 | `EXERCICE` | id | societe_id → SOCIETE | (societe_id, annee) UNIQUE |
 | `COMPTE` | id | exercice_id → EXERCICE | (exercice_id, code) UNIQUE |
 | `JOURNAL` | id | societe_id → SOCIETE | (societe_id, code) UNIQUE |
-| `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE |
+| `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE ; `statutJustification` indexé (filtre non justifiées, JUS-13) |
 | `LIGNE_ECRITURE` | id | ecriture_id → ECRITURE, compte_id → COMPTE | — |
-| `PIECE` | id | ecriture_id → ECRITURE (nullable), flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
+| `PIECE` | id | flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
+| `PIECE_ECRITURE` | (piece_id, ecriture_id) | piece_id → PIECE, ecriture_id → ECRITURE | rattachement one-to-many pièce → écritures (JUS-20, justificatif commun) |
 | `REGLE_AFFECTATION` | id | societe_id → SOCIETE | — |
 | `CLE_API` | id | societe_id → SOCIETE | (societe_id, service) UNIQUE |
 | `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — |
@@ -161,3 +167,4 @@ erDiagram
 - **RG3** (compte du plan de l'exercice) : cohérence `LIGNE_ECRITURE.compte_id` / `ECRITURE.exercice_id` contrôlée applicativement.
 - **RG6** (exercice verrouillé) : `EXERCICE.verrouille` bloque toute écriture de l'exercice.
 - **RG7/RG8** : cycle de vie facture et renouvellement SCA 90 j tracés dans les statuts.
+- **RG9** : `ECRITURE.statutJustification` recalculé à chaque rattachement/détachement/suppression de pièce (via `PIECE_ECRITURE` ou `PIECE.flux_id` lié à l'écriture) — JUSTIFIEE si ≥ 1 pièce, NON_JUSTIFIEE sinon, EXONEREE si journal ≠ BQ (SFD §6.14).
