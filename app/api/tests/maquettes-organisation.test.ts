@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
 import path from "path";
 
-// Conformité de la maquette 15-organisation.html (SFD §6.14 ORG-01…06 + RGAA §6.11 / ACC-01…08).
+// Conformité de la maquette 15-organisation.html (SFD §6.12 v1.10 ORG-01…06 + RGAA §6.11 / ACC-01…08).
 // Fichier statique uniquement : aucune base de données impliquée.
 
 const racine = path.resolve(__dirname, "..", "..", ".."); // app/api/tests → racine du dépôt
@@ -25,7 +25,7 @@ describe("Maquette 15 — Organisation (ORG-01…06)", () => {
       expect(html).toContain('lang="fr"');
       expect((html.match(/<title>/g) || []).length).toBe(1);
       expect((html.match(/<h1>/g) || []).length).toBe(1);
-      expect(html).toMatch(/<h1>\s*Organisation\s*<\/h1>/); // titre de l'écran : Organisation (fusion STE + ORG)
+      expect(html).toMatch(/<h1>\s*Organisation\s*<\/h1>/); // titre de l'écran : Organisation (SFD §6.12 v1.10)
     });
 
     it("skip link vers #contenu et fil d'Ariane", () => {
@@ -49,21 +49,28 @@ describe("Maquette 15 — Organisation (ORG-01…06)", () => {
   });
 
   describe("volets métier (ORG-01…05)", () => {
-    it("ORG-01 : les 4 volets sont présents dans la page", () => {
+    it("ORG-01 : les 4 volets sont présents dans la page (infos société, guide, normes, droits & rôles)", () => {
       expect(html).toContain("Informations société");
       expect(html).toContain("Guide de comptabilité interne");
       expect(html).toContain("Normes comptables");
       expect(html).toContain("Droits &amp; rôles");
     });
 
-    it("ORG-02 : volet guide de comptabilité interne en lecture seule (aucun champ d'édition, avertissement annuel)", () => {
+    it("ORG-02 : champ SIREN/SIRET avec récupération automatique + badge utilisateur actif « vous »", () => {
+      const s = volet("Informations société");
+      expect(s).toMatch(/SIREN|SIRET/);
+      expect(s).toMatch(/[Rr]écupération automatique/);
+      expect(html).toContain("vous"); // badge « vous » sur l'utilisateur courant
+    });
+
+    it("ORG-03 : volet guide de comptabilité interne en lecture seule (aucun champ d'édition, avertissement annuel)", () => {
       const g = volet("Guide de comptabilité interne");
       expect(g).toContain("lecture seule");
       expect(g).not.toMatch(/<(input|textarea|select)\b/);
       expect(g).toContain("chaque année");
     });
 
-    it("ORG-03 : volet normes comptables avec les référentiels applicables", () => {
+    it("ORG-04 : volet normes comptables avec les référentiels applicables", () => {
       const n = volet("Normes comptables");
       expect(n).toContain("ANC n° 2014-03");
       expect(n).toContain("NF Z 42-020");
@@ -72,7 +79,7 @@ describe("Maquette 15 — Organisation (ORG-01…06)", () => {
       expect(n).toContain("SCI");
     });
 
-    it("ORG-04/05 : tableau des utilisateurs de la société, rôles SAISIE/VALIDATION/CLÔTURE éditables, utilisateur courant non modifiable", () => {
+    it("ORG-05 : tableau des utilisateurs de la société, rôles SAISIE/VALIDATION/CLÔTURE éditables, utilisateur courant non modifiable", () => {
       const s = volet("Droits &amp; rôles");
       const lignes = (s.match(/<tr>/g) || []).length;
       expect(lignes).toBeGreaterThanOrEqual(4); // en-tête + au moins 3 utilisateurs

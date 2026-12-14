@@ -57,12 +57,12 @@
 
 - Maquettes conformes (skip link, focus visible, labels, `th scope`, contrastes mesurés, 4 visuels + switch). **Front Angular P2 livré : 13 écrans** (01 tableau de bord, 02 affectation, 03 OD, 04 états, 05 clôture, 06 historique, 07 banque, 08 FE, 09 TVA, 10 EDI, 11 configuration, 12 facturation clients, 14 déclaration d'accessibilité) + **4 visuels saisonniers** (sélection auto selon la date + switch persisté, `ThemeService` + `data-theme`). Tableaux `caption`/`th scope`, formulaires labellisés, `aria-live` sur les statuts, puces IA au clavier, skip link. Audit lecteur d'écran NVDA+Firefox / VoiceOver+Safari / zoom 200 % à tracer manuellement (maquette 14).
 
-### Axe 12 — Page « Organisation » (STE-01…05 + ORG-01…06, fusion SFD §6.12/§6.14 — titre écran : Organisation) — conformité de la maquette → `tests/maquettes-organisation.test.ts`
+### Axe 12 — Page « Organisation » (SFD §6.12 v1.10 : famille unique ORG-01…06, ex-STE-01…05 supprimés — titre écran : Organisation) — conformité de la maquette → `tests/maquettes-organisation.test.ts`
 
 - **Maquette statique `maquettes/15-organisation.html`** (page non livrée en front) vérifiée par tests automatisés (lecture de fichiers, aucune BDD) :
   - RGAA de base (ORG-06 / ACC-01…08) : doctype, `lang="fr"`, `<title>` unique, un seul `<h1>`, skip link `#contenu`, fil d'Ariane, `label for` sur chaque champ, `th scope="col"`, `<caption>` sur le tableau des rôles.
   - Titre de l'écran : un seul `<h1>` = « Organisation » (fusion STE + ORG).
-  - STE-02/03/04 : volet infos société avec champ SIREN/SIRET (récupération auto) et badge « vous » (utilisateur actif) ; ORG-01 : les 4 volets présents (informations société, guide de comptabilité interne, normes comptables, droits & rôles).
+  - ORG-01/02 : volet infos société avec champ SIREN/SIRET (récupération auto) et badge « vous » (utilisateur actif) ; ORG-01 : les 4 volets présents (informations société, guide de comptabilité interne, normes comptables, droits & rôles).
   - ORG-02 : volet guide **sans aucun champ d'édition** (`input`/`textarea`/`select` interdits dans la section) + avertissement « chaque année ».
   - ORG-03 : volet normes avec référentiels (ANC 2014-03, NF Z 42-020, art. 289 CGI) et les deux types de société.
   - ORG-04/05 : tableau des rôles listant les utilisateurs de la société (≥ 3 lignes), options SAISIE / VALIDATION / CLÔTURE, badge « vous » sur l'utilisateur courant, bouton « Enregistrer les rôles ».
