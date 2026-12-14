@@ -341,9 +341,10 @@ app.get("/api/v1/exports/fec", authMiddleware, async (req: AuthRequest, res) => 
   if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
     return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
   }
-  const fec = await exportFEC(exerciceId);
+  const anneeFec = req.query.annee ? Number(req.query.annee) : undefined; // filtre « Année » de la page États
+  const fec = await exportFEC(exerciceId, anneeFec);
   res.setHeader("Content-Type", "text/plain; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="FEC_${req.query.exerciceId}.txt"`);
+  res.setHeader("Content-Disposition", `attachment; filename="FEC_${req.query.exerciceId}${anneeFec ? `_${anneeFec}` : ""}.txt"`);
   res.send(fec);
 });
 
@@ -631,12 +632,13 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
     return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
   }
   const format = String(req.query.format ?? "csv");
-  const cr = await compteDeResultat(exerciceId);
-  const s = await sig(exerciceId);
+  const annee = req.query.annee ? Number(req.query.annee) : undefined; // filtre « Année » de la page États
+  const cr = await compteDeResultat(exerciceId, annee);
+  const s = await sig(exerciceId, annee);
   if (format === "pdf") {
     // Rendu comparatif N / N-1 selon la maquette 16 (bloc / grand poste / sous-poste / compte, n° de compte uniquement au niveau détaillé)
     const societe = await prisma.societe.findUniqueOrThrow({ where: { id: req.user!.societeId } });
-    const comp = await crComparatif(exerciceId);
+    const comp = await crComparatif(exerciceId, annee);
     const siren = societe.siren ?? "";
     const cleTva = siren ? String((12 + (3 * (Number(siren) % 97))) % 97).padStart(2, "0") : "";
     const fmtEur = (v: number) =>
@@ -658,12 +660,15 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
     const pdf = genererPdfTableau({
       titre: "Compte de résultats",
       societe: { nom: societe.denomination, siren, adresse: societe.adresse ?? undefined, tva: cleTva ? `FR${cleTva}${siren}` : undefined },
-      periode: `Exercice du ${ex.dateOuverture} au 31/12/${comp.anneeN}` + (comp.anneeN1 ? ` — comparatif avec ${comp.anneeN1}` : ""),
-      colonnes: ["%", `Balance ${comp.anneeN} (€)`, comp.anneeN1 ? `Balance ${comp.anneeN1} (€)` : "Balance N-1 (€)"],
+      periode: annee
+        ? `Écritures de ${comp.anneeN}` + (comp.anneeN1 ? ` — comparatif avec ${comp.anneeN1}` : "")
+        : `Exercice du ${ex.dateOuverture} au 31/12/${comp.anneeN}` + (comp.anneeN1 ? ` — comparatif avec ${comp.anneeN1}` : ""),
+      // Dernière colonne toujours « Balance N-1 (€) » (l'année N-1 effective figure dans la période « comparatif avec … »)
+      colonnes: ["%", `Balance ${comp.anneeN} (€)`, "Balance N-1 (€)"],
       lignes: lignesPdf,
     });
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}.pdf"`);
+    res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}${annee ? `_${annee}` : ""}.pdf"`);
     return res.send(pdf);
   }
   const rows = [
@@ -677,7 +682,7 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
     ...s.map((x) => `${x.code};"${x.libelle}";${x.montant.toFixed(2).replace(".", ",")}`),
   ];
   res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}.csv"`);
+  res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}${annee ? `_${annee}` : ""}.csv"`);
   res.send(rows.join("\r\n") + "\r\n");
 });
 

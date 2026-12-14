@@ -205,7 +205,11 @@ export async function annulerEcriture(id: number, utilisateurId?: number) {
   return updated;
 }
 
-export async function balance(exerciceId: number, annee?: number) {
+/** Préfixe du libellé de l'écriture de soldation créée à la clôture (HIS-06) :
+ *  exclue des états de gestion (CR comparatif N/N-1) pour restituer l'activité de l'exercice. */
+export const PREFIXE_LIBELLE_SOLDATION_CLOTURE = "Clôture de l'exercice";
+
+export async function balance(exerciceId: number, annee?: number, horsCloture = false) {
   // Par défaut, la balance d'un exercice ne retient que les écritures datées de son année :
   // une écriture d'une année passée (ex. 2022) rattachée à l'exercice en cours reste consultable
   // via le filtre `annee`, mais ne doit pas être comptabilisée dans les états de l'exercice (ex. 2026).
@@ -218,6 +222,9 @@ export async function balance(exerciceId: number, annee?: number) {
         statut: "VALIDEE",
         // filtre par année de la date d'écriture (JJ/MM/AAAA) — par défaut : année de l'exercice
         ...(anneeEff ? { date: { endsWith: `/${anneeEff}` } } : {}),
+        // horsCloture : exclut l'écriture de soldation de clôture (comptes 6/7 soldés contre 120),
+        // afin de restituer le compte de résultat de l'exercice clôturé tel qu'avant soldation
+        ...(horsCloture ? { NOT: { libelle: { startsWith: PREFIXE_LIBELLE_SOLDATION_CLOTURE } } } : {}),
       },
     },
     include: { compte: true },

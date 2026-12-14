@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
 import { assurerSocleTest, loginTest } from "./helpers";
+import { crComparatif } from "../src/services/cloture.service";
 import argon2 from "argon2";
 
 const prisma = new PrismaClient();
@@ -156,5 +157,21 @@ describe("HIS-05 — Export PDF Compte de résultats (rendu maquette 16)", () =>
     const brut = buf.toString("latin1");
     expect(brut).toMatch(/\/Contents 6 0 R/);
     expect(brut).not.toMatch(/\/Contents 5 0 R/);
+  });
+
+  it("rattache le compte 616 (primes d'assurance, groupe 61) aux « Autres achats et charges externes », pas aux achats 60", async () => {
+    await creerEtValider("Prime d'assurance", [
+      { compteCode: "616", libelle: "Prime d'assurance", debit: 120, credit: 0 },
+      { compteCode: "401", auxiliaire: "401FOURN", libelle: "Fournisseur", debit: 0, credit: 120 },
+    ]);
+    const comp = await crComparatif(exerciceId);
+    const i616 = comp.lignes.findIndex((l) => l.compte === "616");
+    expect(i616).toBeGreaterThan(-1);
+    // remonter au grand poste (niveau 1) englobant le compte 616
+    let poste = "";
+    for (let i = i616; i >= 0; i--) {
+      if (comp.lignes[i].niveau === 1) { poste = comp.lignes[i].libelle; break; }
+    }
+    expect(poste).toBe("Autres achats et charges externes");
   });
 });
