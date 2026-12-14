@@ -107,7 +107,8 @@ model Ecriture {
   createdBy  Int?
   createur   Utilisateur?    @relation("EcritureCreateur", fields: [createdBy], references: [id])
   lignes     LigneEcriture[]
-  pieces     Piece[]        @relation("PieceEcritures") // one-to-many : justificatif commun rattaché à N écritures (JUS-20)
+  pieces     Piece[]        @relation("PieceEcriturePrincipale") // rattachement principal (ecritureId)
+  piecesCom Piece[]        @relation("PieceEcritures") // one-to-many : justificatif commun rattaché à N écritures (JUS-20)
   createdAt  DateTime        @default(now())
 
   @@unique([exerciceId, numero])
@@ -130,8 +131,11 @@ model LigneEcriture {
 
 model Piece {
   id           Int           @id @default(autoincrement())
-  // JUS-20 (SFD §6.14) : rattachement one-to-many pièce → écritures via table implicite
+  // Rattachement principal (écriture unique) — conservé pour compatibilité API.
+  // JUS-20 (SFD §6.14) : rattachement one-to-many pièce → écritures via relation implicite
   // (justificatif commun : tableau d'amortissement, contrat d'assurance)
+  ecritureId   Int?
+  ecriture     Ecriture?     @relation("PieceEcriturePrincipale", fields: [ecritureId], references: [id])
   ecritures    Ecriture[]    @relation("PieceEcritures")
   fluxId       Int?
   flux         FluxBancaire? @relation(fields: [fluxId], references: [id])
