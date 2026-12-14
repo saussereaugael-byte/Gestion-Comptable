@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { balance, creerEcriture, validerEcriture, audit, LigneInput } from "./compta.service";
+import { balance, creerEcriture, validerEcriture, audit, LigneInput, PREFIXE_LIBELLE_SOLDATION_CLOTURE } from "./compta.service";
 
 const prisma = new PrismaClient();
 
@@ -230,7 +230,7 @@ export async function cloturerExercice(exerciceId: number, societeId: number, ut
     const eClo = await creerEcriture(exerciceId, {
       journalCode: "OD",
       date: dateCloture,
-      libelle: `Clôture de l'exercice ${ex.annee} — soldation des comptes de gestion`,
+      libelle: `${PREFIXE_LIBELLE_SOLDATION_CLOTURE} ${ex.annee} — soldation des comptes de gestion`,
       origine: "OD",
       lignes: lignesCloture,
     });
@@ -336,8 +336,10 @@ const GRANDS_POSTES: Record<string, { prefixes: string[]; libelle: string }[]> =
     { prefixes: ["73", "74", "75", "78"], libelle: "Autres produits" },
   ],
   II: [
-    { prefixes: ["60", "61"], libelle: "Achats (matières, marchandises, fournitures)" },
-    { prefixes: ["62"], libelle: "Autres achats et charges externes" },
+    // PCG : 60 = achats stockés (matières, marchandises, fournitures) ; 61 = services extérieurs (dont 616 assurances)
+    // → le 61 relève avec le 62 des « autres achats et charges externes » (liasse 2052), pas des achats stockés.
+    { prefixes: ["60"], libelle: "Achats (matières, marchandises, fournitures)" },
+    { prefixes: ["61", "62"], libelle: "Autres achats et charges externes" },
     { prefixes: ["63"], libelle: "Impôts et taxes" },
     { prefixes: ["64"], libelle: "Charges de personnel" },
     { prefixes: ["65"], libelle: "Autres charges de gestion courante" },
@@ -360,17 +362,20 @@ const LIBELLE_GROUPE: Record<string, string> = {
   "70": "Ventes de marchandises", "71": "Production vendue (biens)", "72": "Production vendue (services)",
   "73": "Production stockée", "74": "Subventions d'exploitation", "75": "Autres produits de gestion courante",
   "78": "Reprises sur provisions et transferts de charges",
-  "60": "Achats (marchandises)", "61": "Achats de matières premières et approvisionnements",
-  "62": "Autres achats et charges externes", "63": "Impôts et taxes", "64": "Charges de personnel",
+  "60": "Achats stockés (matières, marchandises, fournitures)", "61": "Services extérieurs",
+  "62": "Autres services extérieurs", "63": "Impôts et taxes", "64": "Charges de personnel",
   "65": "Autres charges de gestion courante", "68": "Dotations aux amortissements et provisions",
   "66": "Intérêts et charges assimilées", "67": "Charges exceptionnelles",
   "76": "Produits financiers", "77": "Produits exceptionnels", "681": "Participation des salariés",
   "695": "Impôts sur les bénéfices", "697": "Impôts différés",
 };
 
-/** Soldes par compte complet pour un exercice : produits = C-D (classe 7), charges = D-C (classe 6). */
-async function soldesParCompte(exerciceId: number): Promise<Map<string, { libelle: string; montant: number }>> {
-  const b = await balance(exerciceId);
+/** Soldes par compte complet pour un exercice : produits = C-D (classe 7), charges = D-C (classe 6).
+ *  L'écriture de soldation de clôture est exclue (horsCloture) : sur un exercice clôturé, les comptes
+ *  6/7 sont soldés contre 120, et le CR comparatif N/N-1 doit restituer l'activité avant soldation.
+ *  Si `annee` est fourni (filtre « Année » de la page États) : seules les écritures datées de cette année. */
+async function soldesParCompte(exerciceId: number, annee?: number): Promise<Map<string, { libelle: string; montant: number }>> {
+  const b = await balance(exerciceId, annee, true);
   const m = new Map<string, { libelle: string; montant: number }>();
   for (const c of b) {
     const classe = Number(c.code[0]);
@@ -387,11 +392,19 @@ async function soldesParCompte(exerciceId: number): Promise<Map<string, { libell
  * (groupe 2 chiffres, libellé seul), 3 = compte (n° affiché, uniquement si le groupe est non nul
  * en N ou N-1), 4 = totaux et résultats (resultat=true → fond sombre).
  */
-export async function crComparatif(exerciceId: number): Promise<{ anneeN: number; anneeN1: number | null; lignes: LigneCR[] }> {
+export async function crComparatif(exerciceId: number, anneeFiltre?: number): Promise<{ anneeN: number; anneeN1: number | null; lignes: LigneCR[] }> {
   const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
-  const exN1 = await prisma.exercice.findFirst({ where: { societeId: ex.societeId, annee: ex.annee - 1 } });
-  const soldesN = await soldesParCompte(exerciceId);
-  const soldesN1 = exN1 ? await soldesParCompte(exN1.id) : new Map<string, { libelle: string; montant: number }>();
+  // Sans filtre année : N = exercice, N-1 = exercice formel précédent.
+  // Avec filtre année (page États, ex. 2022) : N = écritures de `anneeFiltre` sur l'exercice support,
+  // N-1 = écritures de `anneeFiltre - 1` sur le même support.
+  const anneeN = anneeFiltre ?? ex.annee;
+  const exN1 = anneeFiltre ? null : await prisma.exercice.findFirst({ where: { societeId: ex.societeId, annee: ex.annee - 1 } });
+  const soldesN = await soldesParCompte(exerciceId, anneeFiltre);
+  const soldesN1 = exN1
+    ? await soldesParCompte(exN1.id)
+    : anneeFiltre
+      ? await soldesParCompte(exerciceId, anneeFiltre - 1)
+      : new Map<string, { libelle: string; montant: number }>();
 
   const montant = (code: string, sens: "PRODUIT" | "CHARGE") => {
     const a = soldesN.get(code)?.montant ?? 0;
@@ -470,5 +483,5 @@ export async function crComparatif(exerciceId: number): Promise<{ anneeN: number
   lignes.push({ niveau: 4, libelle: "Total des produits (I+V+VII)", n: totaux.I.n + totaux.V.n + totaux.VII.n, n1: totaux.I.n1 + totaux.V.n1 + totaux.VII.n1 });
   lignes.push({ niveau: 4, libelle: "Total des charges (II+VI+VIII+IX+X)", n: totaux.II.n + totaux.VI.n + totaux.VIII.n + totaux.IX.n + totaux.X.n, n1: totaux.II.n1 + totaux.VI.n1 + totaux.VIII.n1 + totaux.IX.n1 + totaux.X.n1 });
   lignes.push({ niveau: 4, resultat: true, libelle: "Bénéfice ou perte", ...benef });
-  return { anneeN: ex.annee, anneeN1: exN1?.annee ?? null, lignes };
+  return { anneeN, anneeN1: exN1?.annee ?? (anneeFiltre ? anneeFiltre - 1 : null), lignes };
 }

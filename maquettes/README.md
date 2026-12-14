@@ -25,13 +25,13 @@ Contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) pour les 4 pal
 
 | Écran | Module couvert |
 | --- | --- |
-| `01-tableau-de-bord.html` | Tableaux de bord (TRV-05) : cartes KPI + bouton **« ↻ Rafraîchir »** et **3 graphiques SVG natifs** — courbe mensuelle du solde cumulé 512, donut des charges par poste, barres CA/charges/résultat N vs N-1 (TRV-05, livré 12/2026) |
-| `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe, **rapprochement multi-lignes** : bouton unique « IA — Même fournisseur, créancier ou client », encart « Justificatif(s) » en dépôt multiple (un ou N PDF/images lus par l'IA), « Suggérer l'affectation », validation groupée (AFF-01…12, UC-RAP-01/02) — **UC-RAP-01 : ventilation propre à chaque échéance mensuelle** (12 mois = 12 ventilations 164/6611 distinctes, lues par l'IA dans le tableau d'amortissement) |
-| `03-saisie-od.html` | Opérations diverses + puce IA (OD-01…05) |
-| `04-etats-comptables.html` | Socle comptable, états, piste d'audit (SOC-01…07) |
+| `01-tableau-de-bord.html` | Tableaux de bord (TRV-05) : cartes KPI + bouton **« ↻ Rafraîchir »** et **3 graphiques SVG natifs** — courbe mensuelle du solde cumulé 512, donut des charges par poste, barres CA/charges/résultat N vs N-1 (TRV-05, livré 12/2026) + **compteurs « écritures non justifiées » et « pièces en attente de transmission »** (JUS-30/32, SFD §6.14) |
+| `02-affectation-bancaire.html` | Affectation bancaire + **puce IA à la demande**, latitude de correction, pièce jointe, **rapprochement multi-lignes** : bouton unique « IA — Même fournisseur, créancier ou client », encart « Justificatif(s) » en dépôt multiple (un ou N PDF/images lus par l'IA), « Suggérer l'affectation », validation groupée (AFF-01…12, UC-RAP-01/02) — **UC-RAP-01 : ventilation propre à chaque échéance mensuelle** (12 mois = 12 ventilations 164/6611 distinctes, lues par l'IA dans le tableau d'amortissement) + **colonne « Justification » (badge Justifiée / Non justifiée / Exonérée — JUS-10/12) et filtre « Non justifiées » (JUS-13)** |
+| `03-saisie-od.html` | Opérations diverses + puce IA (OD-01…05) + **badge « Exonérée »** sur l'indicateur de justification (journal OD non soumis à l'obligation de justificatif — JUS-02) |
+| `04-etats-comptables.html` | Socle comptable, états, piste d'audit (SOC-01…07) + **colonne « Justification » dans la piste d'audit** (JUS-12) |
 | `05-cloture-exercice.html` | Clôture guidée (HIS-01…06) |
 | `06-historique-exercices.html` | Historique N / N-1 / N-2 |
-| `07-connexion-bancaire.html` | **Synchro du compte sélectionné**, fallback CSV annualisé, encart glisser-déposer (BAN-01…12) |
+| `07-connexion-bancaire.html` | **Synchro du compte sélectionné**, fallback CSV annualisé, encart glisser-déposer (BAN-01…12) + **colonne « Justification » dans le rapprochement à 3 temps** (JUS-15 : flux + pièce + écriture → Justifiée) |
 | `08-facturation-electronique.html` | Facturation électronique (FE-01…06) |
 | `09-tva.html` | TVA activable / désactivable (TVA-01…06) |
 | `10-edi-fiscal.html` | EDI fiscal annuel (EDI-01…09) |
@@ -39,7 +39,7 @@ Contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) pour les 4 pal
 | `12-facturation-clients.html` | Facturation clients (TRV-01) |
 | `13-comparaison-exercices.html` | **Comparaison d'exercices** : structure conforme au compte de résultats annuel (liasse 2052), 5 exercices 2026→2022, SIG inclus (HIS-02) |
 | `14-accessibilite.html` | Déclaration d'accessibilité RGAA v4.1.2 + plan du site (ACC-01…08) |
-| `15-organisation.html` | Page **Organisation** (ORG-01…06) : informations société (reprend STE-03), **lecture seule** du guide de comptabilité interne (ORG-02), normes comptables applicables (ORG-03, reprend CFG-09), et tableau des **droits & rôles** listant tous les utilisateurs de la société avec édition des rôles par le dirigeant (rôle CLÔTURE) (ORG-04/05) |
+| `15-organisation.html` | Page **Organisation** (SFD §6.12 v1.10, ORG-01…06) : informations société + récupération auto SIRET/SIREN + utilisateur actif (ORG-01/02), **lecture seule** du guide de comptabilité interne (ORG-03), normes comptables applicables (ORG-04, reprend CFG-09), et tableau des **droits & rôles** listant tous les utilisateurs de la société avec édition des rôles par le dirigeant (rôle CLÔTURE) (ORG-05) |
 
 ## Accessibilité (RGAA v4.1.2, niveau AA)
 

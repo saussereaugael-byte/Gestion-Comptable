@@ -87,11 +87,13 @@ CREATE TABLE "Ecriture" (
   "libelle" TEXT NOT NULL,
   "origine" TEXT NOT NULL DEFAULT 'MANUELLE',
   "statut" TEXT NOT NULL DEFAULT 'BROUILLARD',
+  "statutJustification" TEXT NOT NULL DEFAULT 'NON_JUSTIFIEE', -- JUSTIFIEE | NON_JUSTIFIEE | EXONEREE (SFD §6.14, JUS-10)
   "empreinte" TEXT,
   "createdBy" INTEGER REFERENCES "Utilisateur"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE UNIQUE INDEX "Ecriture_exerciceId_numero_key" ON "Ecriture"("exerciceId", "numero");
+CREATE INDEX "Ecriture_statutJustification_idx" ON "Ecriture"("statutJustification"); -- filtre « non justifiées » (JUS-13)
 
 CREATE TABLE "LigneEcriture" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -108,7 +110,7 @@ CREATE TABLE "LigneEcriture" (
 
 CREATE TABLE "Piece" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-  "ecritureId" INTEGER REFERENCES "Ecriture"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+  "ecritureId" INTEGER REFERENCES "Ecriture"("id") ON DELETE SET NULL ON UPDATE CASCADE, -- rattachement principal (conservé)
   "fluxId" INTEGER REFERENCES "FluxBancaire"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "nom" TEXT NOT NULL,
@@ -119,6 +121,14 @@ CREATE TABLE "Piece" (
   "texteExtrait" TEXT,
   "categorie" TEXT,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Table de liaison one-to-many : un justificatif commun (tableau d'amortissement,
+-- contrat d'assurance) peut justifier plusieurs écritures (SFD §6.14, JUS-20).
+CREATE TABLE "PieceEcriture" (
+  "pieceId" INTEGER NOT NULL REFERENCES "Piece"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "ecritureId" INTEGER NOT NULL REFERENCES "Ecriture"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  PRIMARY KEY ("pieceId", "ecritureId")
 );
 
 CREATE TABLE "RegleAffectation" (
@@ -278,7 +288,7 @@ CREATE UNIQUE INDEX "LiasseEdi_exerciceId_type_key" ON "LiasseEdi"("exerciceId",
 | `Exercice` | UNIQUE(societeId, annee) | un exercice par année et par société |
 | `Compte` | UNIQUE(exerciceId, code) | code PCG unique par exercice |
 | `Journal` | UNIQUE(societeId, code) | code journal unique par société |
-| `Ecriture` | UNIQUE(exerciceId, numero) | numéro unique par exercice |
+| `Ecriture` | UNIQUE(exerciceId, numero) ; INDEX(statutJustification) | numéro unique par exercice ; filtre « non justifiées » (JUS-13) |
 | `CleApi` | UNIQUE(societeId, service) | une clé par service et par société |
 | `ProfilRegularisation` | UNIQUE(societeId, nom) | nom de profil unique par société |
 | `Facture` | UNIQUE(societeId, numero) | séquence de numérotation FE/TRV-01 |
@@ -296,9 +306,10 @@ CREATE UNIQUE INDEX "LiasseEdi_exerciceId_type_key" ON "LiasseEdi"("exerciceId",
 | `Exercice` | `Exercice` | `planVersion` = version PCG (2026) |
 | `Compte` | `Compte` | plan de l'exercice |
 | `Journal` | `Journal` | codes BQ/CA/AC/VE/OD |
-| `Ecriture` | `Ecriture` | `empreinte` hash chaîné, relation nommée `EcritureCreateur` |
+| `Ecriture` | `Ecriture` | `empreinte` hash chaîné, `statutJustification` (JUS-10), relation nommée `EcritureCreateur` |
 | `LigneEcriture` | `LigneEcriture` | debit/credit `REAL`, `lettrage`/`dateLettrage` (AFF-04) |
-| `Piece` | `Piece` | double rattachement (écriture ou flux), `categorie` BAN-13/14 |
+| `Piece` | `Piece` | rattachement principal `ecritureId` + flux `fluxId` + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14 |
+| `PieceEcriture` | table implicite many-to-many `@relation("PieceEcritures")` | justificatif commun rattaché à N écritures (JUS-20), coexiste avec `Piece.ecritureId` |
 | `RegleAffectation` | `RegleAffectation` | moteur d'affectation bancaire |
 | `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) |
 | `AuditLog` | `AuditLog` | `ON DELETE SET NULL` sur utilisateur |

@@ -176,7 +176,6 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - **Validation par l'administrateur** : l'administrateur reçoit une **notification sur une cloche en haut à droite** de l'application (badge avec le nombre de demandes en attente) ; il peut **valider ou refuser** chaque demande. Une fois validé, l'utilisateur peut se connecter ; en cas de refus, il en est informé.
 - **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse figure bien dans la liste des utilisateurs, un **email de réinitialisation** lui est envoyé (lien avec jeton à usage unique et expiration) lui permettant de définir un nouveau mot de passe.
 
-
 - **Droits et rôles** : le **dirigeant (rôle CLÔTURE)** voit **tous les utilisateurs rattachés à sa société** (email, rôle, dernière connexion) et peut **modifier lui-même leur rôle** (SAISIE / VALIDATION / CLÔTURE) ; chaque changement est tracé dans la piste d'audit ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : 403 si l'appelant n'a pas le rôle CLÔTURE ou vise un utilisateur d'une autre société.
 
 ### 2.12 Justification des écritures et suivi des pièces justificatives

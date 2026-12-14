@@ -27,12 +27,12 @@
     </div>
 
     <div class="card">
-      <h2>Informations société (ORG-01 — reprend STE-03)</h2>
+      <h2>Informations société (ORG-01)</h2>
       <div class="grid cols-3">
         <div><label for="org-denom">Dénomination sociale</label><input id="org-denom" autocomplete="organization" type="text" value="[Nom de la société]"></div>
         <div>
           <label for="org-siren">SIREN / SIRET</label><input id="org-siren" inputmode="numeric" pattern="[0-9]{9,14}" aria-describedby="org-siren-note" type="text" value="[9 ou 14 chiffres]">
-          <div class="field-note" id="org-siren-note">Récupération automatique des informations sur saisie du n° (STE-02) — saisie manuelle possible en mode dégradé.</div>
+          <div class="field-note" id="org-siren-note">Récupération automatique des informations sur saisie du n° (ORG-02) — saisie manuelle possible en mode dégradé.</div>
         </div>
         <div>
           <label for="org-type">Type de société (CFG-08)</label><select id="org-type">
@@ -51,7 +51,7 @@
     </div>
 
     <div class="card">
-      <h2>Guide de comptabilité interne — lecture seule (ORG-02)</h2>
+      <h2>Guide de comptabilité interne — lecture seule (ORG-03)</h2>
       <div class="callout warn">
         <span class="t">Document de travail interne</span>
         Ce guide fonde les suggestions de l'assistant IA. Les taux et formulaires fiscaux doivent être vérifiés chaque année auprès des sources officielles ; la validation finale relève de l'expert-comptable de l'entité.
@@ -76,7 +76,7 @@
     </div>
 
     <div class="card">
-      <h2>Normes comptables françaises applicables (ORG-03 — reprend CFG-09)</h2>
+      <h2>Normes comptables françaises applicables (ORG-04 — reprend CFG-09)</h2>
       <p class="small muted">Référentiels communs aux deux types de société : PCG (règlement ANC n° 2014-03 modifié) · piste d'audit et FEC (art. L.47 A LPF, normes NF Z 42-020 / NF 20306) · conservation 10 ans (art. L.123-22 C. com.) · facturation électronique (art. 289 CGI, réforme 2026-2027) · TVA (CGI, art. 293 B pour la franchise en base).</p>
       <div class="grid cols-2">
         <div>
@@ -99,7 +99,7 @@
     </div>
 
     <div class="card">
-      <h2>Droits &amp; rôles — utilisateurs de la société (ORG-04 / ORG-05)</h2>
+      <h2>Droits &amp; rôles — utilisateurs de la société (ORG-05)</h2>
       <p class="small muted">Le dirigeant (rôle <strong>CLÔTURE</strong>) voit <strong>tous les utilisateurs rattachés à sa société</strong> et peut modifier leur rôle (SAISIE / VALIDATION / CLÔTURE). Chaque modification est tracée dans la piste d'audit ; un utilisateur ne peut pas modifier son propre rôle. Un appelant non CLÔTURE ou visant un utilisateur d'une autre société reçoit une erreur 403.</p>
       <table>
         <caption class="small muted">Utilisateurs rattachés à la société — rôles éditables par le dirigeant</caption>

@@ -6,10 +6,16 @@ const prisma = new PrismaClient();
  * Export FEC (NF Z 42-020) pour un exercice — écritures validées uniquement.
  * 18 colonnes ; EcritureDate (colonne 4) au format AAAAMMJJ ; montants en
  * format français (virgule) ; lignes séparées par CRLF.
+ * Si `annee` est fourni (filtre « Année » de la page États) : seules les écritures
+ * datées de cette année (JJ/MM/AAAA) sont exportées.
  */
-export async function exportFEC(exerciceId: number): Promise<string> {
+export async function exportFEC(exerciceId: number, annee?: number): Promise<string> {
   const ecritures = await prisma.ecriture.findMany({
-    where: { exerciceId, statut: "VALIDEE" },
+    where: {
+      exerciceId,
+      statut: "VALIDEE",
+      ...(annee ? { date: { endsWith: `/${annee}` } } : {}),
+    },
     include: { journal: true, lignes: { include: { compte: true } } },
     orderBy: [{ date: "asc" }, { numero: "asc" }],
   });

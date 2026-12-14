@@ -27,6 +27,7 @@
       <div><h1>Affectation des écritures bancaires</h1><div class="subtitle">Compte 512 · Banque — 8 écritures à valider · zone brouillard · rapprochement multi-lignes (UC-RAP-01/02)</div></div>
       <div>
         <a class="btn btn-secondary small" href="#">Filtres</a>
+        <a class="btn btn-secondary small" href="#" aria-pressed="false">Non justifiées (2)</a>
         <a class="btn btn-secondary small" href="#">Lettrage</a>
         <button type="button" class="ai-chip" aria-label="Afficher les lignes du même fournisseur, créancier ou client">IA — Même fournisseur, créancier ou client</button>
         <a class="btn btn-primary small" href="#">Suggérer l'affectation (4)</a>
@@ -43,6 +44,14 @@
       <div class="card">
         <h2>Justificatif(s) (AFF-11)</h2>
         <div class="dropzone"><strong>Glissez-déposez un ou plusieurs justificatifs</strong> (PDF ou images)<br>ou <a href="#">parcourez vos fichiers</a> — lus par l'IA lors de « Suggérer l'affectation » pour proposer les affectations aux écritures idoines</div>
+        <p class="small"><strong>Ou rattacher un justificatif commun existant (JUS-24/25)</strong> :
+          <select aria-label="Justificatif commun existant (one-to-many)">
+            <option>— Sélectionner un tableau d'amortissement / contrat déjà déposé —</option>
+            <option>tableau-amortissement-pret-2026.pdf (12 échéances déjà couvertes)</option>
+            <option>contrat-assurance-emprunteur-2025.pdf (échéances restantes)</option>
+          </select>
+          <span class="badge neutral">créera un lien PieceEcriture → écriture JUSTIFIEE</span>
+        </p>
         <p class="small muted">Documents déposés : <span class="tag">tableau-amortissement-pret-2026.pdf</span> <span class="tag">echeancier-assurance-2026.jpg</span> <span class="tag">releve-fournisseur.pdf</span> <span class="badge ok">3 documents · lecture IA : 12 échéances + lignes fournisseur détectées</span></p>
       </div>
       <div class="card">
@@ -68,13 +77,14 @@
     <div class="card">
       <h2>Flux importés — 05/12/2026</h2>
       <table>
-        <tr><th scope="col"></th><th scope="col">Libellé bancaire</th><th class="num" scope="col">Montant</th><th scope="col">Compte</th><th scope="col">Tiers</th><th scope="col">Pièce</th><th scope="col">IA</th><th scope="col"></th></tr>
+        <tr><th scope="col"></th><th scope="col">Libellé bancaire</th><th class="num" scope="col">Montant</th><th scope="col">Compte</th><th scope="col">Tiers</th><th scope="col">Justification (JUS-10/12)</th><th scope="col">Pièce</th><th scope="col">IA</th><th scope="col"></th></tr>
         <tr>
           <td><input type="checkbox" checked></td>
           <td>ECH CRÉDIT PROJET X — 01/2026</td>
           <td class="num">-2 355,00</td>
           <td><code class="account">164</code> + <code class="account">6611</code></td>
           <td><code class="account">164PRX</code></td>
+          <td><span class="badge ok">Justifiée</span></td>
           <td><span class="badge ok">Tableau amort. joint</span></td>
           <td><span class="ai-chip applied" role="status" aria-label="Affectation suggérée par l'IA">IA</span></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -85,6 +95,7 @@
           <td class="num">-2 350,00</td>
           <td><code class="account">164</code> + <code class="account">6611</code></td>
           <td><code class="account">164PRX</code></td>
+          <td><span class="badge ok">Justifiée</span></td>
           <td><span class="badge ok">Tableau amort. joint</span></td>
           <td><span class="ai-chip applied" role="status" aria-label="Affectation suggérée par l'IA">IA</span></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -95,6 +106,7 @@
           <td class="num">-1 240,00</td>
           <td><code class="account">6226</code> + <code class="account">44566</code></td>
           <td><code class="account">401ALP</code></td>
+          <td><span class="badge ok">Justifiée</span></td>
           <td><span class="badge ok">Avis de prélèvement joint</span></td>
           <td><span class="ai-chip applied" role="status" aria-label="Affectation suggérée par l'IA">IA</span></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -105,6 +117,7 @@
           <td class="num">-3 600,00</td>
           <td><code class="account">616</code> + <code class="account">44566</code></td>
           <td><code class="account">401ASS</code></td>
+          <td><span class="badge err">Non justifiée</span></td>
           <td><span class="badge warn">Aucune pièce</span> <a class="btn btn-secondary small" href="#">+ Joindre échéancier</a></td>
           <td><span class="ai-chip applied" role="status" aria-label="Affectation suggérée par l'IA">IA</span></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -115,6 +128,7 @@
           <td class="num">+3 600,00</td>
           <td><code class="account">411</code> → <code class="account">512</code></td>
           <td><code class="account">411BET</code></td>
+          <td><span class="badge ok">Justifiée</span></td>
           <td><span class="badge ok">Rattaché auto (montant/date)</span></td>
           <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -125,6 +139,7 @@
           <td class="num">-14,40</td>
           <td><code class="account">6511</code> + <code class="account">44566</code></td>
           <td>—</td>
+          <td><span class="badge err">Non justifiée</span></td>
           <td><span class="badge info">Règle auto « SaaS récurrent »</span></td>
           <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -135,6 +150,7 @@
           <td class="num">-5 000,00</td>
           <td><code class="account">58</code> virement interne</td>
           <td>—</td>
+          <td><span class="badge neutral">Exonérée (virement interne)</span></td>
           <td><span class="badge neutral">Auto-rapproché</span></td>
           <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
@@ -145,7 +161,8 @@
           <td class="num">-89,99</td>
           <td><em>à affecter…</em></td>
           <td>—</td>
-          <td><span class="badge warn">Aucune pièce</span> <a class="btn btn-secondary small" href="#">+ Joindre une pièce</a></td>
+          <td><span class="badge err">Non justifiée</span></td>
+          <td><span class="badge warn">Aucune pièce</span> <a class="btn btn-secondary small" href="#">+ Joindre une pièce</a> <a class="btn btn-secondary small" href="#">Justificatif commun existant (JUS-24)</a></td>
           <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
           <td><a class="btn btn-ghost small" href="#">Créer</a></td>
         </tr>

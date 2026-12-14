@@ -213,21 +213,23 @@ export class EtatsComponent implements OnInit {
   }
 
   telechargerFec(): void {
-    this.api.exportFec(this.exerciceId).subscribe({
-      next: (csv) => this.telecharger(`FEC-exercice-${this.exerciceId}.csv`, csv, "text/csv"),
+    const annee = this.anneeFiltre ?? undefined; // l'extraction suit le filtre « Année » de la page
+    this.api.exportFec(this.exerciceId, annee).subscribe({
+      next: (csv) => this.telecharger(`FEC-exercice-${this.exerciceId}${annee ? `-${annee}` : ""}.csv`, csv, "text/csv"),
       error: (e) => (this.statut = "Export FEC impossible : " + (e?.error?.message ?? e.status)),
     });
   }
 
   telechargerCR(format: "csv" | "pdf"): void {
+    const annee = this.anneeFiltre ?? undefined; // l'extraction suit le filtre « Année » de la page
     if (format === "csv") {
-      this.api.exportCRCsv(this.exerciceId).subscribe({
-        next: (csv: string) => this.telecharger(`compte-de-resultat-${this.exerciceId}.csv`, csv, "text/csv"),
+      this.api.exportCRCsv(this.exerciceId, annee).subscribe({
+        next: (csv: string) => this.telecharger(`compte-de-resultat-${this.exerciceId}${annee ? `-${annee}` : ""}.csv`, csv, "text/csv"),
         error: (e: any) => (this.statut = "Export CR impossible : " + (e?.error?.message ?? e.status)),
       });
     } else {
-      this.api.exportCRPdf(this.exerciceId).subscribe({
-        next: (pdf: Blob) => this.telecharger(`compte-de-resultat-${this.exerciceId}.pdf`, pdf, "application/pdf"),
+      this.api.exportCRPdf(this.exerciceId, annee).subscribe({
+        next: (pdf: Blob) => this.telecharger(`compte-de-resultat-${this.exerciceId}${annee ? `-${annee}` : ""}.pdf`, pdf, "application/pdf"),
         error: (e: any) => (this.statut = "Export CR impossible : " + (e?.error?.message ?? e.status)),
       });
     }

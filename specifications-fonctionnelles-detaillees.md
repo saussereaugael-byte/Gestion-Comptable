@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Projet** | Application comptable SaaS pour TPE/PME françaises (vision expert-comptable) |
-| **Version du document** | 1.8 (12/2026 : OD-09 panneau « écriture à extourner » dans le formulaire OD quand une écriture est sélectionnée en amont (query param `source` transmis par le bouton « Nouvelle écriture » de l'écran Écritures, SOC-10) ; AFF-17 filtre année de l'écran Affectation alimenté par les **années des flux bancaires** elles-mêmes (`anneesFlux` renvoyé par `GET /api/v1/flux`), et non plus seulement par les années des écritures comptables — un flux non affecté n'a pas encore d'écriture) ; 1.7 (12/2026 : fusion §6.12 + §6.14 — page unique « Organisation » regroupant l'ex-écran Société (STE-01…05) et ORG-01…06 ; titre de l'écran : **Organisation**, maquette `maquettes/15-organisation.html`) ; 1.6 (12/2026 : §6.14 page Organisation ORG-01…06 — infos société + lecture du guide interne + normes comptables + droits & rôles éditables par le dirigeant pour les utilisateurs de sa société) ; 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
+| **Version du document** | **1.10** (12/2026 : §6.12 dédoublonnée — famille d'ID unique ORG-01…06, ex-STE-01…05 supprimés et regroupés (voir note de §6.12), dénomination « Organisation » retenue) ; 1.9 (12/2026 : ajout §6.14 « Justification des écritures — indicateur justifiée / non justifiée » JUS-01…25 + sélecteur de justificatif commun existant JUS-24/25 ; **renumérotation** : l'ex-§6.14 « page Organisation » (v1.6) est fusionnée en §6.12 depuis la v1.7 — la §6.14 désigne désormais la justification des écritures, la note de §6.12 précise ce point) ; 1.8 (12/2026 : OD-09 panneau « écriture à extourner » dans le formulaire OD quand une écriture est sélectionnée en amont (query param `source` transmis par le bouton « Nouvelle écriture » de l'écran Écritures, SOC-10) ; AFF-17 filtre année de l'écran Affectation alimenté par les **années des flux bancaires** elles-mêmes (`anneesFlux` renvoyé par `GET /api/v1/flux`), et non plus seulement par les années des écritures comptables — un flux non affecté n'a pas encore d'écriture) ; 1.7 (12/2026 : fusion §6.12 + ex-§6.14 — page unique « Organisation » regroupant l'ex-écran Société (STE-01…05) et ORG-01…06 ; titre de l'écran : **Organisation**, maquette `maquettes/15-organisation.html`) ; 1.6 (12/2026 : ex-§6.14 page Organisation ORG-01…06 — infos société + lecture du guide interne + normes comptables + droits & rôles éditables par le dirigeant pour les utilisateurs de sa société) ; 1.5 (12/2026 : §6.12 écran Société — récupération automatique des informations sur saisie SIRET/SIREN, affichage de l'utilisateur actif ; §6.13 volet authentification/habilitations P4 — auto-enregistrement avec validation administrateur par cloche, mot de passe oublié par email) ; 1.4 (12/2026 : AFF-14/OD-07 sélecteur compte — saisie du n° exact (ex. 616) présélectionne le compte sans clic, Entrée valide) ; 1.3 (12/2026 : OD-07 sélecteur compte pop-up dans formulaire OD, OD-08 profils de régularisation prédéfinis) |
 | **Références** | Cahier des charges du dépôt projet ; Plan Comptable Général français (règlement ANC n° 2014-03 modifié, réforme applicable aux exercices ouverts depuis le 01/01/2025) ; Guide de comptabilité interne type (document paramétrable par société) |
 | **Thème de design** | **Iceberg** (voir §3) |
 
@@ -123,8 +123,9 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 ├── 6.9  Télétransmission EDI des formulaires fiscaux annuels
 ├── 6.10 Modules transverses (facturation clients, multi-sociétés, tableaux de bord)
 ├── 6.11 Accessibilité numérique (RGAA 4.1.2) et déclaration d'accessibilité
-├── 6.12 Page « Organisation » (fusion ex-écran Société STE-01…05 + ORG-01…06 : infos société, guide interne, normes, droits & rôles éditables par le dirigeant — titre écran : Organisation)
-└── 6.13 Authentification et habilitations (P4 : auto-enregistrement, validation admin, mot de passe oublié)
+├── 6.12 Page « Organisation » (ORG-01…06 : infos société, guide interne, normes, droits & rôles éditables par le dirigeant — titre écran : Organisation)
+├── 6.13 Authentification et habilitations (P4 : auto-enregistrement, validation admin, mot de passe oublié)
+└── 6.14 Justification des écritures — indicateur « justifiée / non justifiée » (P1)
 ```
 
 ---
@@ -316,29 +317,22 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | ACC-07 | **Structure** (thèmes 8/9) : doctype, `lang="fr"`, titre de page explicite et unique par écran, un seul h1 par page avec hiérarchie sans saut, listes structurées en listes réelles. |
 | ACC-08 | **Robustesse** (thèmes 1/6/7/10) : alternatives textuelles ou éléments décoratifs ignorés, liens à intitulés explicites, scripts compatibles technologies d'assistance avec messages de statut restitués (`aria-live`/`role="status"`), contenu lisible à 200 % de zoom et avec espacement de texte modifié. |
 
-### 6.12 Page « Organisation » (fusion ex-« Écran Société » STE-01…05 + ex-§6.14 ORG-01…06)
+### 6.12 Page « Organisation » (v1.10 : dédoublonnage — une seule famille d'ID ORG-01…06, dénomination « Organisation » retenue)
 
-> **Fusion (v1.7)** : l'ex-« Écran Société » et la page Organisation ne forment qu'un seul écran, titré **« Organisation »** — maquette `maquettes/15-organisation.html`. Les deux familles d'ID (STE-xx, ORG-xx) sont conservées ci-dessous.
+> **Fusion (v1.7)** : l'ex-« Écran Société » (STE-01…05) et l'ex-section « Organisation » (ORG-01…06, § historique v1.6) ne forment qu'un seul écran, titré **« Organisation »** — maquette `maquettes/15-organisation.html`.
+>
+> **Dédoublonnage (v1.10)** : les exigences STE-01…05 et ORG-01…06 sont fondues en une seule famille **ORG-01…06** (les ex-STE-xx sont supprimés, leurs deltas sont regroupés dans l'exigence ORG-01 pour l'écran/infos société, ORG-02 pour la récupération SIRET/SIREN et l'utilisateur actif, ORG-06 pour le RGAA). Correspondance : ex-STE-01+03 → ORG-01 ; ex-STE-02+04 → ORG-02 ; ex-STE-05 → ORG-06.
+>
+> **Précision de numérotation (v1.9)** : la **section 6.14 désigne la justification des écritures** (indicateur « justifiée / non justifiée ») — ne pas confondre avec l'ex-§6.14 « Organisation » (historique, fusionné ici).
 
 | ID | Exigence fonctionnelle |
 | --- | --- |
-| STE-01 | **Écran dédié « Société »** dans le menu principal, regroupant les informations et paramètres de la société, accessible selon les droits de l'utilisateur. |
-| STE-02 | **Récupération automatique sur saisie du SIRET ou SIREN** : à la saisie d'un numéro SIRET (14 chiffres) ou SIREN (9 chiffres), l'application interroge un service public d'identification des entreprises (type API Sirene) et **pré-remplit automatiquement** dénomination, forme juridique, adresse du siège et autres informations disponibles. Contrôle de format et de clé de contrôle du numéro (9/14 chiffres + clé). **Mode dégradé** : saisie manuelle de tous les champs si le service est indisponible ou si le numéro est inconnu. Aucune clé d'API n'est codée en dur : la connexion au service public est configurée dans l'espace Configuration (CFG-01). |
-| STE-03 | Enregistrement des **paramètres société** sur cet écran (reprend CFG-07/08/09) : dénomination, SIREN, forme juridique, régime fiscal (IS/IR), régime de TVA, **type de société** (société numérique / SCI), date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation — avec affichage des **normes comptables françaises applicables** correspondantes (CFG-09). |
-| STE-04 | **Affichage sur le même écran des informations de l'utilisateur actif** : email, rôle (SAISIE / VALIDATION / CLOTURE / ADMINISTRATEUR) et société rattachée. |
-| STE-05 | L'écran Société respecte le RGAA AA (§6.11) : champs étiquetés, messages de récupération automatique restitués (`role="status"`), la récupération automatique reste **non bloquante** (saisie manuelle possible à tout moment). |
-
-
-| ID | Exigence fonctionnelle |
-
-| --- | --- |
-
-| ORG-01 | **Page « Organisation »** dans le menu principal, regroupant en un seul écran : les informations société (reprend STE-01/STE-03 : dénomination, SIREN/SIRET avec récupération automatique, forme juridique, régime fiscal, régime de TVA, type de société, date d'ouverture de l'exercice, plan de comptes, seuil d'immobilisation), la lecture du guide de comptabilité interne, les normes comptables applicables et le tableau des droits & rôles. |
-| ORG-02 | Volet **« Guide de comptabilité interne » en lecture seule** : rendu du document `guideInterne` de la société (Markdown), avec l'avertissement systématique que les taux et formulaires fiscaux sont à vérifier chaque année auprès des sources officielles. Aucun champ d'édition sur cette page (le document source reste modifiable hors application). |
-| ORG-03 | Volet **« Normes comptables applicables »** selon le type de société (reprend CFG-09 : PCG/ANC 2014-03, FEC NF Z 42-020/NF 20306, conservation 10 ans, art. 289 CGI, liasses 2050/2033/2065 ou 2072/2044 selon le type, CA3/CA12, art. 293 B CGI). |
-| ORG-04 | Volet **« Droits & rôles »** : liste de **tous les utilisateurs rattachés à la société de l'utilisateur connecté** (email, rôle, dernière connexion), filtrée côté serveur par `societeId` du JWT. |
-| ORG-05 | Le **dirigeant (rôle CLÔTURE)** peut modifier lui-même le rôle (SAISIE / VALIDATION / CLÔTURE) de chaque utilisateur de sa société via un sélecteur ; la modification est tracée dans la piste d'audit (qui, quand, ancien/nouveau rôle) ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : **403** si l'appelant n'est pas CLÔTURE ou si l'utilisateur visé appartient à une autre société. |
-| ORG-06 | La page respecte le RGAA AA (§6.11) : champs étiquetés, tableaux scopés (`caption`, `th scope`), sélecteurs de rôle actionnables au clavier, messages de confirmation restitués (`role="status"`). |
+| ORG-01 | **Page « Organisation »** dans le menu principal (titre de l'écran : **Organisation** — dénomination retenue en lieu et place de « Société »), regroupant en un seul écran : les **informations et paramètres société** (dénomination, SIREN, forme juridique, régime fiscal IS/IR, régime de TVA, **type de société** (société numérique / SCI), date d'ouverture de l'exercice, plan de comptes, guide de comptabilité interne, seuil d'immobilisation — reprend CFG-07/08/09), la **lecture du guide de comptabilité interne**, les **normes comptables applicables** et le **tableau des droits & rôles**. |
+| ORG-02 | **Récupération automatique sur saisie du SIRET ou SIREN** : à la saisie d'un numéro SIRET (14 chiffres) ou SIREN (9 chiffres), l'application interroge un service public d'identification des entreprises (type API Sirene) et **pré-remplit automatiquement** dénomination, forme juridique, adresse du siège et autres informations disponibles. Contrôle de format et de clé de contrôle du numéro (9/14 chiffres + clé). **Mode dégradé** : saisie manuelle de tous les champs si le service est indisponible ou si le numéro est inconnu — la récupération reste **non bloquante**. Aucune clé d'API n'est codée en dur : la connexion au service public est configurée dans l'espace Configuration (CFG-01). **Affichage sur le même écran des informations de l'utilisateur actif** : email, rôle (SAISIE / VALIDATION / CLOTURE / ADMINISTRATEUR) et société rattachée. |
+| ORG-03 | Volet **« Guide de comptabilité interne » en lecture seule** : rendu du document `guideInterne` de la société (Markdown), avec l'avertissement systématique que les taux et formulaires fiscaux sont à vérifier chaque année auprès des sources officielles. Aucun champ d'édition sur cette page (le document source reste modifiable hors application). |
+| ORG-04 | Volet **« Normes comptables applicables »** selon le type de société (reprend CFG-09 : PCG/ANC 2014-03, FEC NF Z 42-020/NF 20306, conservation 10 ans, art. 289 CGI, liasses 2050/2033/2065 ou 2072/2044 selon le type, CA3/CA12, art. 293 B CGI). |
+| ORG-05 | Volet **« Droits & rôles »** : liste de **tous les utilisateurs rattachés à la société de l'utilisateur connecté** (email, rôle, dernière connexion), filtrée côté serveur par `societeId` du JWT. Le **dirigeant (rôle CLÔTURE)** peut modifier lui-même le rôle (SAISIE / VALIDATION / CLÔTURE) de chaque utilisateur de sa société via un sélecteur ; la modification est tracée dans la piste d'audit (qui, quand, ancien/nouveau rôle) ; un utilisateur ne peut pas modifier son propre rôle ; contrôle serveur : **403** si l'appelant n'est pas CLÔTURE ou si l'utilisateur visé appartient à une autre société. |
+| ORG-06 | La page respecte le RGAA AA (§6.11) : champs étiquetés, tableaux scopés (`caption`, `th scope`), sélecteurs de rôle actionnables au clavier, messages de confirmation et de récupération automatique restitués (`role="status"`). |
 
 ### 6.13 Authentification et habilitations (Priorité 4)
 
@@ -350,6 +344,61 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | AUT-04 | **Mot de passe oublié** : l'utilisateur saisit son **adresse email** ; si cette adresse correspond bien à un utilisateur existant (et validé), un **email contenant un lien de réinitialisation** lui est envoyé. Réponse générique identique que l'email existe ou non, pour ne pas divulguer la liste des utilisateurs. |
 | AUT-05 | Le lien de réinitialisation embarque un **jeton à usage unique et à durée limitée** ; à l'ouverture, l'utilisateur définit un nouveau mot de passe (règles de complexité identiques à la création). Le jeton est invalidé après usage. |
 | AUT-06 | Sécurité : mots de passe **hachés** (Argon2id), jetons signés et expirables, aucune information sensible (mot de passe, jeton) jamais journalisée ni transmise en clair ; conformité RGPD (minimisation, information de l'utilisateur). Les nouveaux écrans (connexion, enregistrement, cloche) respectent le RGAA AA (§6.11) : cloche actionnable au clavier avec libellé explicite, badge complété d'un texte alternatif, formulaires étiquetés, messages restitués (`role="status"`/`role="alert"`). |
+
+### 6.14 Justification des écritures — indicateur « justifiée / non justifiée » (Priorité 1)
+
+> Reprend et détaille le CDC §2.12. Toute écriture comptable s'appuie sur une **pièce justificative** (art. L.123-12 C. com. ; règlement ANC n° 2014-03, art. 321-1 et suivants). La présente section définit l'**indicateur d'état de justification** porté par chaque écriture et sa propagation sur tous les écrans.
+
+#### 6.14.1 Cadre réglementaire et périmètre
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| JUS-01 | **Principe de justification** : toute écriture s'appuie sur une pièce justificative **datée**, portant une **référence unique**, permettant de reconstituer l'opération (date, montant, tiers, objet). Deux familles de pièces : **externes** (factures, relevés bancaires, avis d'opération, quittances, contrats, fiches de paie) et **internes** (bordereaux de calcul, tableaux d'amortissement, états de rapprochement) — toutes deux rattachables à une écriture. |
+| JUS-02 | **Périmètre de l'obligation** : seules les écritures du **compte 512 (journal banque, code BQ)** sont soumises à l'obligation de justificatif. Les écritures des **autres journaux** (OD, achats, ventes, caisse) sont **exonérées** : l'indicateur affiche « exonérée ». |
+| JUS-03 | **Conservation 10 ans** (art. L.123-22 C. com.) : la pièce est conservée avec l'exercice auquel elle se rapporte, y compris après clôture. **Origine tracée** (bancaire automatique, dépôt manuel, photo mobile, OCR) dans la piste d'audit. |
+| JUS-04 | **Intégrité et unicité** : empreinte **SHA-256** calculée à l'enregistrement (anti-doublon → 409 `DOUBLON`), valeur probante de la dématérialisation (art. A.123-1 et suivants du PCG). Une pièce déposée n'est jamais modifiée ; une nouvelle version constitue une **nouvelle pièce**. |
+| JUS-05 | **Export FEC** : la référence de la pièce (**PieceRef**) et sa date (**PieceDate**) figurent dans le fichier FEC pour chaque écriture (art. L.47 A LPF ; NF Z 42-020 / NF 20306). |
+
+#### 6.14.2 Indicateur d'état par écriture
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| JUS-10 | **État de justification** : chaque écriture porte un attribut `statutJustification` à trois valeurs : **`JUSTIFIEE`** si au moins une pièce est rattachée à l'écriture (ou à l'une de ses lignes, ou via un flux bancaire lié), **`NON_JUSTIFIEE`** sinon, **`EXONEREE`** si le journal de l'écriture n'est pas le journal banque (512). |
+| JUS-11 | **Calcul** : l'état est recalculé à chaque rattachement / détachement / suppression d'une pièce (sur l'écriture ou sur le flux bancaire lié). Pour une écriture bancaire, la pièce peut être rattachée au **flux** (`fluxId`) ou directement à l'**écriture** (`ecritureId`) — dans les deux cas l'écriture passe `JUSTIFIEE`. |
+| JUS-12 | **Affichage** : l'indicateur est affiché sous forme de **badge** sur tous les écrans concernés : liste et détail des **Écritures**, **brouillard**, **affectation bancaire**, **grand livre**, **journaux**, **OD**. Le badge comporte un libellé explicite (l'information n'est jamais véhiculée par la seule couleur — RGAA 10.9) : vert « Justifiée », rouge « Non justifiée », gris « Exonérée ». |
+| JUS-13 | **Filtre « non justifiées »** : sur les écrans Écritures, brouillard et affectation, un filtre permet de n'afficher que les écritures `NON_JUSTIFIEE`, paramétrable par société, exercice/année, journal, période (date de début / fin), et tiers (fournisseur/client — auxiliaire ou libellé). Les OD exonérées sont exclues de ce filtre. |
+| JUS-14 | **Pièce a posteriori sur écriture validée** : une écriture `VALIDEE` (immutable) peut recevoir une pièce justificative a posteriori. Le rattachement **ne modifie pas l'écriture** (lignes, montants, empreinte inchangés) : il met à jour uniquement `statutJustification` et la piste d'audit (`RATTACHEMENT_PIECE` avec empreinte de la pièce). |
+| JUS-15 | **Cohérence avec le rapprochement à 3 temps** (BAN-06) : une écriture bancaire rapprochée de sa pièce (flux + pièce + écriture) passe automatiquement `JUSTIFIEE`. |
+
+#### 6.14.3 Justificatif commun par échéancier
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| JUS-20 | **Justificatif commun** : un document unique (ex. **tableau d'amortissement d'un crédit**, **contrat d'assurance emprunteur**) peut être rattaché à **plusieurs écritures** (lien one-to-many pièce → écritures). Chaque échéance (remboursement, prime) est justifiée par ce même document. |
+| JUS-21 | Dès le rattachement du document commun à une écriture concernée, celle-ci passe **`JUSTIFIEE`**. Le mécanisme s'applique aux écritures du **compte 512** ; les OD restent `EXONEREE`. |
+| JUS-22 | **Échéancier associé** : liste des échéances prévues (date, montant, ventilation intérêts/principal pour un crédit, ou prime pour une assurance) rapprochée des écritures constatées ; **alerte en cas d'écart** de montant/date ou d'échéance prévue non constatée. |
+| JUS-23 | Le document commun est conservé **10 ans**, empreinte SHA-256 à l'enregistrement ; un avenant constitue une **nouvelle pièce**, rattachable aux échéances restantes. |
+| JUS-24 | **Identification d'une pièce one-to-many** : une pièce est marquée `categorie = 'JUSTIFICATIF_COMMUN'` (tableau d'amortissement de crédit, contrat d'assurance emprunteur, échéancier récurrent). Elle est listée dans un **sélecteur dédié** sur l'écran Affectation (« Rattacher un justificatif commun existant »), filtré par société et par tiers/compte 512 concerné, avec aperçu des échéances déjà rattachées (date, montant, écriture liée). |
+| JUS-25 | **Sélection pour de nouvelles écritures** : lors de l'intégration de nouveaux flux bancaires (ex. mensualités de prêt nouvellement importées), l'utilisateur sélectionne la pièce `JUSTIFICATIF_COMMUN` existante dans le sélecteur JUS-24 : une ligne `PieceEcriture` est créée pour chaque nouvelle écriture, `statutJustification` passe `JUSTIFIEE`, et la piste d'audit trace `RATTACHEMENT_PIECE_COMMUNE` (pièce + écriture + utilisateur). Aucune ressaisie ni re-dépôt du document. |
+
+#### 6.14.4 Suivi des justificatifs à transmettre et contrôle à la clôture
+
+| ID | Exigence fonctionnelle |
+| --- | --- |
+| JUS-30 | **Lot de transmission** : regroupement d'écritures/pièces à transmettre (ex. à l'expert-comptable, ou lors d'un contrôle fiscal) avec un **statut par lot** : `A_TRANSMETTRE` / `TRANSMIS` / `ACCUSE_RECEPTION_RECU`. |
+| JUS-31 | **Échéancier paramétrable par société** (mensuel, trimestriel, à la clôture) avec rappels et alertes sur les pièces en attente de transmission. |
+| JUS-32 | **Tableau de bord** : compteurs « écritures non justifiées » et « pièces en attente de transmission », par société et par exercice (carte dédiée écran 01). |
+| JUS-33 | **Contrôle à la clôture** : liste des écritures du **compte 512** `NON_JUSTIFIEE` de l'exercice ; la clôture déclenche un **avertissement tracé** (paramétrable par société : bloquant ou simple alerte) tant que des écritures bancaires restent non justifiées (OD exonérées exclues). |
+| JUS-34 | **Traçabilité de la transmission** : date, utilisateur et empreinte SHA-256 des pièces transmises ; accusé de réception archivé avec l'exercice clôturé. |
+| JUS-35 | **Contrôle à la validation** (paramétrable par société) : avertissement si une écriture du **compte 512** est validée sans pièce justificative (OD exonérées exclues). |
+
+#### 6.14.5 Impacts sur le modèle de données (MCD/MLD/MPD)
+
+| Niveau | Impact |
+| --- | --- |
+| **MCD** | Nouvel attribut `statutJustification` (JUSTIFIEE / NON_JUSTIFIEE / EXONEREE) sur l'entité **ECRITURE** ; nouvelle règle de gestion **RG9** (recalcul à chaque rattachement de pièce) ; association PIECE — ECRITURE étendue en **0,n — 0,n** (justificatif commun multi-écritures, JUS-20). |
+| **MLD** | Colonne `statutJustification` TEXT NOT NULL DEFAULT 'NON_JUSTIFIEE' sur `ECRITURE` ; table de liaison `PIECE_ECRITURE` (piece_id, ecriture_id) pour le rattachement multiple, ou champ `ecritureId` nullable conservé + table d'association pour le one-to-many. |
+| **MPD** | Colonne ajoutée dans `CREATE TABLE "Ecriture"` ; index sur `statutJustification` pour le filtre « non justifiées » ; migration Prisma. |
 
 ---
 
@@ -372,7 +421,7 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 
 | Priorité | Modules | Justification |
 |---|---|---|
-| **P1 — MVP** | Socle comptable (§6.1), affectation bancaire + aide IA + rapprochement multi-lignes (§6.2), OD (§6.3), historique exercices (§6.4), connexion bancaire + justificatifs (§6.5), Configuration de base avec clé API IA (§6.8), accessibilité RGAA AA (§6.11) | Cœur du métier, usage quotidien ; l'accessibilité est une exigence réglementaire transversale. |
+| **P1 — MVP** | Socle comptable (§6.1), affectation bancaire + aide IA + rapprochement multi-lignes (§6.2), OD (§6.3), historique exercices (§6.4), connexion bancaire + justificatifs (§6.5), **justification des écritures — indicateur justifiée / non justifiée (§6.14)**, Configuration de base avec clé API IA (§6.8), accessibilité RGAA AA (§6.11) | Cœur du métier, usage quotidien ; l'accessibilité est une exigence réglementaire transversale. |
 | **P2** | Facturation électronique (§6.6), TVA activable/désactivable (§6.7), EDI fiscal annuel (§6.9), clés API associées en Configuration | Conformité réglementaire, différenciation forte. |
 | **P3** | Notes de frais, tableaux de bord avancés, espace collaboratif étendu | Montée en gamme. |
 | **P4** | Page « Organisation » (§6.12 fusionnée : récupération auto SIRET/SIREN, infos société + guide interne + normes, droits & rôles éditables par le dirigeant, utilisateur actif), volet authentification / habilitations (§6.13 : auto-enregistrement avec validation administrateur par cloche en haut à droite, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé. |

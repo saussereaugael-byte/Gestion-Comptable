@@ -4,6 +4,7 @@ import argon2 from "argon2";
 import app from "../src/server";
 import { PrismaClient } from "@prisma/client";
 import { assurerSocleTest, loginTest } from "./helpers";
+import { crComparatif } from "../src/services/cloture.service";
 
 const prisma = new PrismaClient();
 
@@ -183,6 +184,23 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
     expect(c.status).toBe(422);
   });
 
+  it("HIS-05 : CR comparatif N/N-1 (export PDF) restitue les montants de N-1 même après clôture (soldation exclue)", async () => {
+    const comp = await crComparatif(exerciceSuivantId);
+    expect(comp.anneeN).toBe(2028);
+    expect(comp.anneeN1).toBe(2027);
+    // comptes 6/7 de 2027 soldés contre 120 à la clôture : restitués en colonne N-1
+    const l707 = comp.lignes.find((l) => l.compte === "707");
+    expect(l707).toBeTruthy();
+    expect(l707!.n1).toBeCloseTo(1200, 2); // vente 2027
+    const l607 = comp.lignes.find((l) => l.compte === "607");
+    expect(l607!.n1).toBeCloseTo(500, 2); // achat 2027
+    const l695 = comp.lignes.find((l) => l.compte === "695");
+    expect(l695!.n1).toBeCloseTo(175, 2); // IS 2027 constaté à la clôture (hors soldation)
+    // résultat N-1 reconstitué : 1200 - 500 - 175 = 525
+    const benef = comp.lignes.find((l) => l.libelle === "Bénéfice ou perte");
+    expect(benef!.n1).toBeCloseTo(525, 2);
+  });
+
   it("HIS-02 : comparaison N (2028) / N-1 (2027) avec variations", async () => {
     const r = await request(app).get(`/api/v1/etats/comparaison?exerciceIds=${exerciceSuivantId},${exerciceId}`).set(H());
     expect(r.status).toBe(200);
@@ -280,5 +298,56 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
     const tokenTest = await loginTest();
     const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set("Authorization", `Bearer ${tokenTest}`).send({});
     expect(r.status).toBe(403);
+  });
+
+  it("HIS-05 : les exports (FEC, CR CSV, CR PDF) suivent le filtre année de la page États (annee=2022)", async () => {
+    // écriture datée de 2022 dans l'exercice 2028 (support du filtre par année)
+    const c = await request(app).post("/api/v1/ecritures").set(H()).send({
+      exerciceId: exerciceSuivantId,
+      journalCode: "OD",
+      date: "15/03/2022",
+      libelle: "Vente 2022 export",
+      lignes: [
+        { compteCode: "411", libelle: "client", debit: 100, credit: 0 },
+        { compteCode: "707", libelle: "vente 2022 export", debit: 0, credit: 100 },
+      ],
+    });
+    expect(c.status).toBe(201);
+    const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set(HV());
+    expect(v.status).toBe(200);
+
+    // FEC filtré sur 2022 : contient l'écriture 2022, pas le report à nouveau de 2028
+    const fec = await request(app).get(`/api/v1/exports/fec?exerciceId=${exerciceSuivantId}&annee=2022`).set(H());
+    expect(fec.status).toBe(200);
+    expect(fec.text).toContain("vente 2022 export"); // libellé de ligne de l'écriture 2022
+    expect(fec.text).not.toContain("Report à nouveau");
+
+    // CR CSV filtré sur 2022 : résultat = 100 (seule la vente de 2022)
+    const csv = await request(app).get(`/api/v1/exports/compte-de-resultat?exerciceId=${exerciceSuivantId}&format=csv&annee=2022`).set(H());
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain("RESULTAT;;100,00");
+
+    // CR PDF filtré sur 2022 : colonne N « Balance 2022 », colonne N-1 toujours libellée « Balance N-1 (€) »
+    // (l'année N-1 effective, 2021, figure dans la période « comparatif avec 2021 »)
+    const pdf = await request(app)
+      .get(`/api/v1/exports/compte-de-resultat?exerciceId=${exerciceSuivantId}&format=pdf&annee=2022`)
+      .set(H())
+      .buffer(true)
+      .parse((res: any, cb: any) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (ch: Buffer) => chunks.push(ch));
+        res.on("end", () => cb(null, Buffer.concat(chunks)));
+      });
+    expect(pdf.status).toBe(200);
+    const { texteDepuisPdf } = await import("../src/services/pieces.service");
+    const texte = texteDepuisPdf(pdf.body)!;
+    expect(texte).toContain("Balance 2022");
+    expect(texte).toContain("Balance N-1");
+    expect(texte).toContain("comparatif avec 2021");
+    expect(texte).toContain("100,00");
+
+    // nettoyage
+    await prisma.ligneEcriture.deleteMany({ where: { ecritureId: c.body.ecriture.id } });
+    await prisma.ecriture.delete({ where: { id: c.body.ecriture.id } });
   });
 });
