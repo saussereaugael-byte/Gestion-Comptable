@@ -385,6 +385,8 @@ En complément du visuel **Hiver « Iceberg »** (§3.2), l'application propose 
 | JUS-21 | Dès le rattachement du document commun à une écriture concernée, celle-ci passe **`JUSTIFIEE`**. Le mécanisme s'applique aux écritures du **compte 512** ; les OD restent `EXONEREE`. |
 | JUS-22 | **Échéancier associé** : liste des échéances prévues (date, montant, ventilation intérêts/principal pour un crédit, ou prime pour une assurance) rapprochée des écritures constatées ; **alerte en cas d'écart** de montant/date ou d'échéance prévue non constatée. |
 | JUS-23 | Le document commun est conservé **10 ans**, empreinte SHA-256 à l'enregistrement ; un avenant constitue une **nouvelle pièce**, rattachable aux échéances restantes. |
+| JUS-24 | **Identification d'une pièce one-to-many** : une pièce est marquée `categorie = 'JUSTIFICATIF_COMMUN'` (tableau d'amortissement de crédit, contrat d'assurance emprunteur, échéancier récurrent). Elle est listée dans un **sélecteur dédié** sur l'écran Affectation (« Rattacher un justificatif commun existant »), filtré par société et par tiers/compte 512 concerné, avec aperçu des échéances déjà rattachées (date, montant, écriture liée). |
+| JUS-25 | **Sélection pour de nouvelles écritures** : lors de l'intégration de nouveaux flux bancaires (ex. mensualités de prêt nouvellement importées), l'utilisateur sélectionne la pièce `JUSTIFICATIF_COMMUN` existante dans le sélecteur JUS-24 : une ligne `PieceEcriture` est créée pour chaque nouvelle écriture, `statutJustification` passe `JUSTIFIEE`, et la piste d'audit trace `RATTACHEMENT_PIECE_COMMUNE` (pièce + écriture + utilisateur). Aucune ressaisie ni re-dépôt du document. |
 
 #### 6.14.4 Suivi des justificatifs à transmettre et contrôle à la clôture
 

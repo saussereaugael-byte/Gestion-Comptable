@@ -44,6 +44,14 @@
       <div class="card">
         <h2>Justificatif(s) (AFF-11)</h2>
         <div class="dropzone"><strong>Glissez-déposez un ou plusieurs justificatifs</strong> (PDF ou images)<br>ou <a href="#">parcourez vos fichiers</a> — lus par l'IA lors de « Suggérer l'affectation » pour proposer les affectations aux écritures idoines</div>
+        <p class="small"><strong>Ou rattacher un justificatif commun existant (JUS-24/25)</strong> :
+          <select aria-label="Justificatif commun existant (one-to-many)">
+            <option>— Sélectionner un tableau d'amortissement / contrat déjà déposé —</option>
+            <option>tableau-amortissement-pret-2026.pdf (12 échéances déjà couvertes)</option>
+            <option>contrat-assurance-emprunteur-2025.pdf (échéances restantes)</option>
+          </select>
+          <span class="badge neutral">créera un lien PieceEcriture → écriture JUSTIFIEE</span>
+        </p>
         <p class="small muted">Documents déposés : <span class="tag">tableau-amortissement-pret-2026.pdf</span> <span class="tag">echeancier-assurance-2026.jpg</span> <span class="tag">releve-fournisseur.pdf</span> <span class="badge ok">3 documents · lecture IA : 12 échéances + lignes fournisseur détectées</span></p>
       </div>
       <div class="card">
@@ -154,7 +162,7 @@
           <td><em>à affecter…</em></td>
           <td>—</td>
           <td><span class="badge err">Non justifiée</span></td>
-          <td><span class="badge warn">Aucune pièce</span> <a class="btn btn-secondary small" href="#">+ Joindre une pièce</a></td>
+          <td><span class="badge warn">Aucune pièce</span> <a class="btn btn-secondary small" href="#">+ Joindre une pièce</a> <a class="btn btn-secondary small" href="#">Justificatif commun existant (JUS-24)</a></td>
           <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
           <td><a class="btn btn-ghost small" href="#">Créer</a></td>
         </tr>
