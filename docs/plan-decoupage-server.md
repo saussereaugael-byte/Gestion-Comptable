@@ -120,3 +120,15 @@ La PR #40 recommande l'ordre de livraison **2 → 1 → 3 → 4** (journaux, FEC
 2. des **tests de caractérisation** par domaine (§3), qui figent les contrats HTTP avant tout déplacement.
 
 En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuvent démarrer en parallèle des chantiers 1–3, car elles ne touchent pas aux routes métier sensibles ; les étapes à risque élevé (écritures, états/exports, pièces) attendront la disponibilité des tests de caractérisation et la stabilisation des chantiers prioritaires.
+
+## Journal d'avancement
+
+- **30/12/2026 — Étape 0, incrément 1 (PR à venir)** : création de `src/http/prisma.ts`
+  (client Prisma partagé/singleton) et `src/http/helpers.ts` (constantes TYPES_SOCIETE /
+  REGIMES_FISCAUX / REGIMES_TVA, helpers purs `trancheAnciennete` et `themeRequete`).
+  `server.ts` importe ces modules ; instanciation Prisma locale et définitions déplacées
+  supprimées. **Contrat `export default app` préservé** ; suite complète **367/367 verte** ;
+  compilation TS OK. Restent à extraire (incrément suivant) : helpers dépendant de prisma
+  (`exerciceDeLaSociete`, `gardeCleIA`, `infosSocietePdf`, `anneesExport`,
+  `exigeExerciceDeLaSociete`, `sectionBilanPdf`), helpers PDF à caractères spéciaux
+  (`fmtEurPdf`, `fmtPctPdf`) et middlewares globaux (`http/middlewares.ts`).

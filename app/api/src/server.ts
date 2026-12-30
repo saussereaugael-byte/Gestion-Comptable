@@ -3,7 +3,8 @@ import cors from "cors";
 import helmet from "helmet";
 import argon2 from "argon2";
 import crypto from "crypto";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "./http/prisma";
+import { TYPES_SOCIETE, REGIMES_FISCAUX, REGIMES_TVA, trancheAnciennete, themeRequete } from "./http/helpers";
 import { AuthRequest, authMiddleware, requireRole, signToken, COOKIE_SESSION } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
@@ -42,7 +43,6 @@ import {
 } from "./services/justification.service";
 import banqueOauthRouter from "./routes/banque-oauth";
 
-const prisma = new PrismaClient();
 const app = express();
 app.use(helmet());
 
@@ -224,9 +224,7 @@ app.get("/api/v1/societe", authMiddleware, async (req: AuthRequest, res) => {
 // CFG-07/08 : mise à jour des paramètres société (dénomination, SIREN, forme juridique, régimes,
 // type de société NUMERIQUE/SCI, date d'ouverture d'exercice, guide interne, seuil d'immobilisation,
 // durée de conservation). Rôle CLOTURE exigé, modification tracée dans la piste d'audit.
-const TYPES_SOCIETE = ["NUMERIQUE", "SCI"];
-const REGIMES_FISCAUX = ["IS", "IR"];
-const REGIMES_TVA = ["REEL_NORMAL", "REEL_SIMPLIFIE", "FRANCHISE", "NON_ASSUJETTI"];
+// Constantes TYPES_SOCIETE / REGIMES_FISCAUX / REGIMES_TVA déplacées dans http/helpers.ts (chantier 4, étape 0).
 
 app.put("/api/v1/societe", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
   try {
@@ -990,12 +988,7 @@ app.post("/api/v1/justificatifs/lots/:id/transmettre", authMiddleware, requireRo
 });
 
 // ---------- TRV-05 avancé : tableau de bord (aging créances/dettes, alertes, compteurs JUS-32) ----------
-function trancheAnciennete(jours: number): string {
-  if (jours <= 30) return "0-30";
-  if (jours <= 60) return "31-60";
-  if (jours <= 90) return "61-90";
-  return ">90";
-}
+// trancheAnciennete déplacée dans http/helpers.ts (chantier 4, étape 0).
 
 app.get("/api/v1/tableaux-de-bord/aging", authMiddleware, async (req: AuthRequest, res) => {
   const exerciceId = Number(req.query.exerciceId);
@@ -1154,9 +1147,7 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
 // Colonnes d'années : `annees=2026,2025,…` (plusieurs bilans possibles) — défaut : année de la page + N-1.
 // `theme` : visuel saisonnier de l'utilisateur reproduit sur les PDF (hiver|printemps|ete|automne, défaut hiver).
 
-function themeRequete(req: { query: Record<string, unknown> }): string | undefined {
-  return SAISONS_PDF.includes(String(req.query.theme) as SaisonPdf) ? String(req.query.theme) : undefined;
-}
+// themeRequete déplacée dans http/helpers.ts (chantier 4, étape 0).
 
 async function infosSocietePdf(societeId: number) {
   const societe = await prisma.societe.findUniqueOrThrow({ where: { id: societeId } });
