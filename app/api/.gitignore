@@ -9,3 +9,4 @@ prisma/test.db
 prisma/test.db-journal
 prisma/seed/reset-gael-asel.ts
 data/pieces-test/
+.cle-chiffrement-dev.key

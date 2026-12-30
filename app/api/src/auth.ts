@@ -29,14 +29,30 @@ export function verifyToken(token: string): { sub: number; email: string; role: 
   return jwt.verify(token, JWT_SECRET) as any;
 }
 
+/**
+ * Revue sécurité point 2 : nom du cookie de session HttpOnly posé par l'API à la connexion.
+ * HttpOnly → invisible pour le JS (protection contre le vol de token par XSS, contrairement
+ * à localStorage). SameSite=Strict + vérification d'origine (CSRF) côté server.ts.
+ */
+export const COOKIE_SESSION = "compta_token";
+
+/** Extrait le JWT du cookie de session HttpOnly (parsing manuel, sans dépendance). */
+function tokenDepuisCookie(req: Request): string | null {
+  const brut = req.headers.cookie ?? "";
+  const m = brut.match(new RegExp(`(?:^|;\\s*)${COOKIE_SESSION}=([^;]+)`));
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction): void {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) {
+  // Revue sécurité point 2 : le cookie HttpOnly est prioritaire ; le header Authorization
+  // reste accepté en repli (rétrocompatibilité tests et intégrations directes de l'API).
+  const token = tokenDepuisCookie(req) ?? (req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.slice(7) : null);
+  if (!token) {
     res.status(401).json({ code: "UNAUTHORIZED", message: "Token manquant" });
     return;
   }
   try {
-    const payload = jwt.verify(header.slice(7), JWT_SECRET) as any;
+    const payload = jwt.verify(token, JWT_SECRET) as any;
     req.user = { id: payload.sub, email: payload.email, role: payload.role, societeId: payload.societeId };
     next();
   } catch {

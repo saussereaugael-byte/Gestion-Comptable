@@ -189,7 +189,8 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     this.choix = this.theme.themeChoisi();
     this.saisonActuelle = this.theme.appliquer(this.choix) ;
-    // AUT-02 : rôle de l'utilisateur connecté (affichage de la cloche administrateur)
+    // AUT-02 : rôle de l'utilisateur connecté (affichage de la cloche administrateur).
+    // La session est restaurée au bootstrap (APP_INITIALIZER → restaurerSession, cookie HttpOnly).
     if (this.connecte) {
       this.api.moi().subscribe({ next: (r: any) => { this.moi = r.user; this.rafraichirDemandes(); }, error: () => undefined });
     }

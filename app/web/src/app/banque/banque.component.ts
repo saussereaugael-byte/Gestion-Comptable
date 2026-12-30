@@ -188,9 +188,10 @@ export class BanqueComponent implements OnInit {
 
   /** Connexion Shine par redirection OAuth2 : récupère l'URL d'autorisation puis y envoie le navigateur (retour sur /banque?oauth=SHINE_OK). */
   connecterOauth(f: string): void {
-    const token = localStorage.getItem("compta_token") ?? "";
+    // Revue sécurité points 2+3 : plus de lecture du token dans localStorage ni de ?token=.
+    // Le cookie de session HttpOnly est joint automatiquement (credentials: "include").
     this.statut = `${f} : préparation de la redirection vers Shine…`;
-    fetch(`api/v1/connexions-bancaires/${f}/oauth/autoriser`, { headers: { Authorization: `Bearer ${token}` } })
+    fetch(`api/v1/connexions-bancaires/${f}/oauth/autoriser`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
       .then((r: any) => { window.location.href = r.url; })
       .catch((e) => (this.statut = `Erreur connexion OAuth : ${e.message}`));

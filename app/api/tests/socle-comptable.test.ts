@@ -122,9 +122,10 @@ describe("SOC-02 — Création d'écritures (journal OD, multi-lignes)", () => {
     expect(r.body.message).toMatch(/Journal introuvable/i);
   });
 
-  it("refuse un exercice inexistant", async () => {
+  it("refuse un exercice inexistant → 404 (revue sécurité point 1 : 404 propre, pas 422 générique)", async () => {
     const r = await creer(ecritureOd({ exerciceId: 999999 }));
-    expect(r.status).toBe(422);
+    expect(r.status).toBe(404);
+    expect(r.body.code).toBe("NOT_FOUND");
     expect(r.body.message).toMatch(/Exercice introuvable/i);
   });
 
