@@ -34,7 +34,6 @@ import {
 import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
-import { parametreTva, setParametreTva, calculerDeclaration, validerDeclaration, listerDeclarations } from "./services/tva.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { genererLiasse, validerLiasse, envoyerLiasse, suivreLiasse, listerLiasses, exportEdiTexte, exportEdiPdf, calendrierFiscal } from "./services/edi.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "./services/totp.service";
@@ -45,6 +44,7 @@ import {
   compteursJustification, nonJustifieesExercice,
 } from "./services/justification.service";
 import banqueOauthRouter from "./routes/banque-oauth";
+import tvaRouter from "./routes/tva";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -1622,42 +1622,8 @@ app.post("/api/v1/connexions-bancaires/:fournisseur/charger-ia", authMiddleware,
   }
 });
 
-// ---------- TVA activable/désactivable + déclarations CA3/CA12 (TVA-01…06) ----------
-app.get("/api/v1/tva/parametre", authMiddleware, async (req: AuthRequest, res) => {
-  res.json(await parametreTva(req.user!.societeId));
-});
-
-app.put("/api/v1/tva/parametre", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const { regime, dateEffet } = req.body ?? {};
-    res.json(await setParametreTva(req.user!.societeId, String(regime), String(dateEffet), req.user!.id));
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/tva/declarations/calculer", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const { exerciceId, periode } = req.body ?? {};
-    res.json({ declaration: await calculerDeclaration(req.user!.societeId, Number(exerciceId), String(periode)) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.get("/api/v1/tva/declarations", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ declarations: await listerDeclarations(req.user!.societeId, req.query.exerciceId ? Number(req.query.exerciceId) : undefined) });
-});
-
-app.post("/api/v1/tva/declarations/:id/valider", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json({ declaration: await validerDeclaration(req.user!.societeId, Number(req.params.id), req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
+// ---------- TVA (TVA-01…06) : routes extraites dans routes/tva.ts (chantier 4, étape 1) ----------
+app.use("/api/v1/tva", tvaRouter);
 
 // ---------- Facturation clients (TRV-01) + facturation électronique (FE-01…06) ----------
 app.get("/api/v1/factures", authMiddleware, async (req: AuthRequest, res) => {
