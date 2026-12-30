@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 « modules simples » terminée PR #49–#52).
+> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 « modules simples » terminée PR #49–#52, domaine exports + cluster PDF livré PR #53).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -40,6 +40,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #50 | Chantier 4 étape 1 : routeur `routes/edi.ts` (EDI-01…09) + STD v2.11 + `tests/caracterisation-edi.test.ts` |
 | #51 | Chantier 4 étape 1 : routeur `routes/configuration.ts` (CFG-06/DOC-07/BAN-09) + STD v2.12 + `tests/caracterisation-configuration.test.ts` |
 | #52 | Chantier 4 étape 1 : routeur `routes/cloture.ts` (barème IS HIS-11) + STD v2.13 + `tests/caracterisation-bareme-is.test.ts` — **étape 1 terminée** |
+| #53 | Chantier 4 : routeur `routes/exports.ts` (4 routes HIS-05 + cluster PDF, octets insécables préservés octet par octet) + STD v2.14 + `tests/caracterisation-exports.test.ts` |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 
