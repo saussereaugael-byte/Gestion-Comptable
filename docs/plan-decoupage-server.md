@@ -140,3 +140,18 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   helpers déplacés en sont indemnes. **367/367 verts** ; `fmtEurPdf` (cluster PDF, à déplacer
   avec le routeur exports) volontairement non touché. Reste : cluster PDF
   (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`) et middlewares globaux (`http/middlewares.ts`).
+- **30/12/2026 — Étape 0, incrément 3 (PR à venir)** : extraction des middlewares globaux
+  vers `src/http/middlewares.ts` — `ORIGINES_AUTORISEES`, `middlewareCors` (CORS avec
+  credentials), `antiCsrf`, `EST_UPLOAD_BINAIRE` et `parseurJson` (configuration
+  `express.json`). Déplacement à l'identique : octets du code préservés (vérifiés par
+  comparaison de payload avant/après), seuls les types des paramètres de `antiCsrf` sont
+  explicités (`Request`/`Response`/`NextFunction`, sans effet runtime) et l'indentation
+  ajustée à la nouvelle imbrication. L'**ordre de montage contractuel** (helmet → cors →
+  anti-CSRF → express.json → routeurs) reste piloté par `server.ts`, qui monte les
+  middlewares importés (`helmet` reste en tête). Préalables vérifiés : aucun espace
+  insécable dans le bloc déplacé (U+00A0/U+202F uniquement dans `fmtEurPdf`, lignes 1057 et
+  1110 après déplacement) et pas de dotenv — l'évaluation de `ORIGINES_AUTORISEES` au
+  chargement du module est sans effet de bord. **367/367 verts** sur base vierge ;
+  `tsc --noEmit` OK. `server.ts` : 1 877 → 1 840 lignes (126 routes inchangées). Reste :
+  cluster PDF (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`, à déplacer avec le routeur
+  exports) puis migration des routes par domaine (étapes 1–8).
