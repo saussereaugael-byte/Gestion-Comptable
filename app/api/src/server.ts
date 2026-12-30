@@ -45,6 +45,7 @@ import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
 import ediRouter from "./routes/edi";
 import configurationRouter from "./routes/configuration";
+import clotureRouter from "./routes/cloture";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -1231,40 +1232,10 @@ app.post("/api/v1/exercices/:id/cloturer", authMiddleware, requireRole("CLOTURE"
   }
 });
 
-// ---------- Barème IS (paramètre légal national, tranches par année d'application) ----------
-import { tranchesISPourAnnee, definirTranchesIS, TRANCHES_IS_DEFAUT } from "./services/parametres-legaux.service";
+// ---------- Barème IS (HIS-11) : routes extraites dans routes/cloture.ts (chantier 4, étape 1) ----------
+app.use("/api/v1", clotureRouter);
 
-// GET : tranches effectives pour une année (table, sinon barème légal par défaut)
-app.get("/api/v1/bareme-is", authMiddleware, async (req: AuthRequest, res) => {
-  const annee = Number(req.query.annee ?? new Date().getFullYear());
-  const tranches = await tranchesISPourAnnee(annee);
-  res.json({ annee, tranches, parDefaut: tranches === TRANCHES_IS_DEFAUT });
-});
-
-// PUT : remplace les tranches d'une année d'application (réservé ADMINISTRATEUR — paramètre légal national)
-app.put("/api/v1/bareme-is", authMiddleware, requireRole("ADMINISTRATEUR"), async (req: AuthRequest, res) => {
-  try {
-    const anneeApplication = Number(req.body?.anneeApplication);
-    const tranches = Array.isArray(req.body?.tranches) ? req.body.tranches : [];
-    if (!Number.isInteger(anneeApplication)) return res.status(400).json({ code: "BAD_REQUEST", message: "anneeApplication (entier) requis" });
-    for (const t of tranches) {
-      if (!Number.isFinite(Number(t.ordre)) || !Number.isFinite(Number(t.taux))) {
-        return res.status(422).json({ code: "UNPROCESSABLE", message: "chaque tranche exige ordre et taux" });
-      }
-    }
-    const normalisees = tranches.map((t: any, i: number) => ({
-      ordre: Number(t.ordre ?? i + 1),
-      seuilCaHtMax: t.seuilCaHtMax === null || t.seuilCaHtMax === undefined ? null : Number(t.seuilCaHtMax),
-      taux: Number(t.taux),
-      plafondBenefice: t.plafondBenefice === null || t.plafondBenefice === undefined ? null : Number(t.plafondBenefice),
-    }));
-    await definirTranchesIS(anneeApplication, normalisees);
-    await audit(req.user!.id, "MODIFICATION_BAREME_IS", `annee:${anneeApplication} tranches:${normalisees.length}`);
-    res.json({ anneeApplication, tranches: await tranchesISPourAnnee(anneeApplication) });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
+// ---------- Clôture manuelle d'année, déverrouillage (HIS-10/03/04) ----------
 
 // HIS-10 : clôture manuelle (rattrapage) d'une ANNÉE passée non clôturée — avec le filtre année de la page États.
 // Aucun nouvel exercice ouvert, aucun verrouillage : IS + soldation 6/7 contre 120 (31/12/annee)
