@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 30/12/2026 (fin de session, après merge PR #46).
+> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : incrément 3 livré en PR #48).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -10,11 +10,12 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 
 ## 2. État actuel du chantier en cours (découpage server.ts — « chantier 4 »)
 
-- `app/api/src/server.ts` = **1 877 lignes** (était 1 912 au départ ; 126 routes).
+- `app/api/src/server.ts` = **1 840 lignes** (était 1 912 au départ ; 126 routes).
 - **`app/api/src/http/` créé** :
   - `prisma.ts` → client Prisma **singleton** (`export const prisma`).
   - `helpers.ts` → **10 exports** : constantes `TYPES_SOCIETE`/`REGIMES_FISCAUX`/`REGIMES_TVA` + helpers `trancheAnciennete`, `themeRequete`, `exerciceDeLaSociete`, `exigeExerciceDeLaSociete`, `gardeCleIA`, `infosSocietePdf`, `anneesExport`.
-- `server.ts` **importe** `prisma` depuis `./http/prisma` et les helpers depuis `./http/helpers`. Les définitions locales correspondantes ont été supprimées (remplacées par des commentaires-marqueurs « déplacé dans http/helpers.ts »).
+  - `middlewares.ts` → **5 exports** : `ORIGINES_AUTORISEES`, `middlewareCors` (CORS credentials), `antiCsrf`, `EST_UPLOAD_BINAIRE`, `parseurJson` (config `express.json`).
+- `server.ts` **importe** `prisma` depuis `./http/prisma`, les helpers depuis `./http/helpers` et les middlewares depuis `./http/middlewares`, qu'il monte dans l'**ordre contractuel** (helmet → cors → anti-CSRF → express.json → routeurs). Les définitions locales correspondantes ont été supprimées (remplacées par des commentaires-marqueurs « déplacé dans http/… »).
 - **Contrat critique préservé** : `export default app` dans `server.ts` (tous les tests font `import app from "../src/server"`).
 - Suite de tests : **367 tests / 40 fichiers, tous verts** après chaque incrément.
 - Plan détaillé + **Journal d'avancement** : `docs/plan-decoupage-server.md`.
@@ -32,17 +33,18 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #44 | Hygiène migrations : migration de rattrapage `20261230160000_resync_schema` (historique Prisma resynchronisé, validé par `migrate deploy` from scratch → diff vide) |
 | #45 | Chantier 4 étape 0 incr. 1 : socle `http/` (singleton prisma + constantes + helpers purs) |
 | #46 | Chantier 4 étape 0 incr. 2 : 5 helpers prisma dans `http/helpers.ts` |
+| #47 | Docs : handout de reprise de session (`docs/handout-reprise.md`) |
+| #48 | Chantier 4 étape 0 incr. 3 : middlewares globaux dans `http/middlewares.ts` (CORS, anti-CSRF, express.json) |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 
-1. **Incrément 3** : extraire les **middlewares globaux** vers `src/http/middlewares.ts` (ORIGINES_AUTORISEES, cors credentials, anti-CSRF, `EST_UPLOAD_BINAIRE`, config `express.json`) — en tête de `server.ts` (lignes ~47–90). Préserver l'**ordre de montage** (helmet → cors → anti-CSRF → express.json → routeurs).
-2. **Cluster PDF** : `fmtEurPdf`, `fmtPctPdf`, `sectionBilanPdf` — **contient des espaces insécables U+202F** (voir §5). À déplacer avec le futur **routeur exports**, en préservant les octets.
-3. **Étapes 1–8** : migration des **routes par domaine** vers `src/routes/` (auth, referentiels, organisation, ecritures, etats, exports, cloture, configuration, flux, pieces, tableaux-de-bord, od, banque, connexions-bancaires, tva, factures, edi). **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement, suite complète après. Ordre de risque croissant (commencer par les modules simples : tva, edi, configuration, bareme-is).
-4. **Finition** : nettoyer les commentaires-marqueurs « déplacé dans… », `server.ts` réduit au bootstrap (~80–100 lignes).
+1. **Cluster PDF** : `fmtEurPdf`, `fmtPctPdf`, `sectionBilanPdf` — **contient des espaces insécables U+202F** (voir §5). À déplacer avec le futur **routeur exports**, en préservant les octets.
+2. **Étapes 1–8** : migration des **routes par domaine** vers `src/routes/` (auth, referentiels, organisation, ecritures, etats, exports, cloture, configuration, flux, pieces, tableaux-de-bord, od, banque, connexions-bancaires, tva, factures, edi). **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement, suite complète après. Ordre de risque croissant (commencer par les modules simples : tva, edi, configuration, bareme-is).
+3. **Finition** : nettoyer les commentaires-marqueurs « déplacé dans… », `server.ts` réduit au bootstrap (~80–100 lignes).
 
 ## 5. GOTCHAS TECHNIQUES CRITIQUES (à connaître impérativement)
 
-- **Espaces insécables** : `server.ts` lignes **1101** et **1163** (`fmtEurPdf`) contiennent des octets **U+202F** (`e2 80 af`) / U+00A0 dans des regex `.replace(/ | /g," ")` de formatage monétaire. **Ne pas les retaper à la main** (risque de corruption) — les déplacer par copie d'octets exacte (ou les laisser avec le routeur exports). Vérifier avec : `grep -nP '\xc2\xa0|\xe2\x80\xaf' app/api/src/server.ts`.
+- **Espaces insécables** : `server.ts` lignes **1057** et **1110** (`fmtEurPdf`) contiennent des octets **U+202F** (`e2 80 af`) / U+00A0 dans des regex `.replace(/ | /g," ")` de formatage monétaire. **Ne pas les retaper à la main** (risque de corruption) — les déplacer par copie d'octets exacte (ou les laisser avec le routeur exports). Vérifier avec : `grep -nP '\xc2\xa0|\xe2\x80\xaf' app/api/src/server.ts`.
 - **Garde-fou tests** : `app/api/tests/setup-global.ts` **interrompt toute la suite** si la base résolue contient la société réelle (SIREN **909130999**). Toujours tester sur base dédiée.
 - **Base de test** : le `.env` pointe vers `dev.db` (base RÉELLE, ne pas toucher). Pour les tests, **toujours override** `DATABASE_URL="file:./test.db"`. Les tests **polluent** `test.db` entre runs → **repartir d'une base vierge** à chaque run complet.
 - **Workflow de test complet (fiable)** :
@@ -89,4 +91,4 @@ gh pr merge <n> --merge --delete-branch=false # merger
 
 ## 8. Prochaine action recommandée
 
-Reprendre le chantier 4 à l'**incrément 3** : créer `src/http/middlewares.ts` (déplacer la config helmet/cors/CSRF/express.json de la tête de `server.ts`), valider (tsc + 367 tests), commit + PR. Ensuite traiter le cluster PDF avec le routeur exports (préserver les octets U+202F), puis attaquer la migration des routes par domaine en commençant par les modules simples.
+Le socle `http/` est **terminé** (prisma + helpers + middlewares, incrément 3 livré en PR #48). Prochaine étape : traiter le **cluster PDF** (`sectionBilanPdf` / `fmtEurPdf` / `fmtPctPdf`) avec le futur **routeur exports** — préserver les octets U+202F (voir §5) — puis attaquer la migration des **routes par domaine** (étapes 1–8 du plan) en commençant par les modules simples (tva, edi, configuration, bareme-is), avec **tests de caractérisation AVANT** chaque déplacement et suite complète après.
