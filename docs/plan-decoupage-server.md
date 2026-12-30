@@ -296,3 +296,19 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   exigeExerciceDeLaSociete migrent dans le routeur). **459/459 verts avant et après**
   sur base vierge ; `tsc --noEmit` OK. `server.ts` : 1 165 → 1 034 lignes. STD passée
   en **v2.18**. Reste étape 3 : tableaux-de-bord.
+- **30/12/2026 — Étape 3 (fin), domaine Tableaux de bord (PR à venir)** :
+  `src/routes/tableaux-de-bord.ts` créé — 1 route (GET /tableaux-de-bord/aging,
+  TRV-05 avancé : aging créances 411 / dettes 401 par ancienneté, alertes, compteurs
+  de justification JUS-32), issue de la section « TRV-05 avancé : tableau de bord » de
+  server.ts. Mount unique `app.use("/api/v1", tableauxDeBordRouter)` à la position de
+  la section. Préalable respecté : `tests/caracterisation-tableaux-de-bord.test.ts`
+  (6 tests : 401 sans token, 403 exercice inexistant, 403 exercice d'une autre société,
+  200 en SAISIE — lecture ouverte à tout rôle authentifié, contrat de réponse
+  { aging: { creances, dettes } avec buckets 0-30/31-60/61-90/>90 et total = somme,
+  alertes[], justification { nonJustifiees, aTransmettre } }, paramètre annee : année
+  sans écritures → aging à zéro) écrit **avant** et vert sur le code en place —
+  uniquement des GET, entités dédiées nettoyées en afterAll. Imports nettoyés
+  (`trancheAnciennete` migre dans le routeur). **465/465 verts avant et après** sur base
+  vierge ; `tsc --noEmit` OK. `server.ts` : 1 034 → 978 lignes. STD passée en **v2.19**.
+  **Étape 3 terminée** (od, tableaux-de-bord). Reste : étapes 4–7 (flux, banque,
+  connexions-bancaires, pieces, ecritures, etats, cloture-reste, factures) puis finition.
