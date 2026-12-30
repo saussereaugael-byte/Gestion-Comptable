@@ -1,6 +1,6 @@
 # MPD — Modèle Physique de Données
 
-Niveau SGBD. **Source de vérité** : `app/api/prisma/schema.prisma` (18 modèles ; migrations régénérées par `prisma migrate dev`).
+Niveau SGBD. **Source de vérité** : `app/api/prisma/schema.prisma` (19 modèles ; migrations régénérées par `prisma migrate dev`).
 
 - **MVP local** : SQLite (`provider = "sqlite"`, `DATABASE_URL=file:./dev.db`).
 - **Production cible** : PostgreSQL 16 (changer uniquement le `provider` du `datasource`).
@@ -34,6 +34,8 @@ CREATE TABLE "Societe" (
   "guideInterne" TEXT,
   "tvaDateEffet" TEXT,
   "dureeConservationAn" INTEGER NOT NULL DEFAULT 10,
+  "controleClotureJustificatifs" TEXT NOT NULL DEFAULT 'ALERTE', -- ALERTE | BLOQUANT (JUS-33)
+  "cleIaBloquante" BOOLEAN NOT NULL DEFAULT false, -- DOC-07 / CFG-02
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -43,7 +45,8 @@ CREATE TABLE "Utilisateur" (
   "passwordHash" TEXT NOT NULL,
   "totpSecret" TEXT,
   "role" TEXT NOT NULL DEFAULT 'SAISIE',
-  "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "statut" TEXT NOT NULL DEFAULT 'ACTIF', -- EN_ATTENTE | ACTIF | REFUSE (AUT-01)
+  "societeId" INTEGER REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE, -- nullable tant que EN_ATTENTE
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE UNIQUE INDEX "Utilisateur_email_key" ON "Utilisateur"("email");
@@ -56,7 +59,8 @@ CREATE TABLE "Exercice" (
   "dateCloture" TEXT,
   "verrouille" BOOLEAN NOT NULL DEFAULT false,
   "planVersion" TEXT NOT NULL DEFAULT '2026',
-  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "etatCloture" TEXT
 );
 CREATE UNIQUE INDEX "Exercice_societeId_annee_key" ON "Exercice"("societeId", "annee");
 
@@ -88,6 +92,7 @@ CREATE TABLE "Ecriture" (
   "origine" TEXT NOT NULL DEFAULT 'MANUELLE',
   "statut" TEXT NOT NULL DEFAULT 'BROUILLARD',
   "statutJustification" TEXT NOT NULL DEFAULT 'NON_JUSTIFIEE', -- JUSTIFIEE | NON_JUSTIFIEE | EXONEREE (SFD §6.14, JUS-10)
+  "exonerationJustificatif" BOOLEAN NOT NULL DEFAULT false, -- dérogation manuelle versement d'associé → compte courant 455 (SFD §6.14 v1.11, JUS-27 — migré, ECART-SCHEMA-JUS27 levé)
   "empreinte" TEXT,
   "createdBy" INTEGER REFERENCES "Utilisateur"("id") ON DELETE SET NULL ON UPDATE CASCADE,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -160,6 +165,17 @@ CREATE TABLE "AuditLog" (
   "empreintePrecedente" TEXT
 );
 
+CREATE TABLE "TrancheIS" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "anneeApplication" INTEGER NOT NULL,
+  "ordre" INTEGER NOT NULL,
+  "seuilCaHtMax" REAL,
+  "taux" REAL NOT NULL,
+  "plafondBenefice" REAL
+);
+CREATE UNIQUE INDEX "TrancheIS_anneeApplication_ordre_key" ON "TrancheIS"("anneeApplication", "ordre");
+CREATE INDEX "TrancheIS_anneeApplication_idx" ON "TrancheIS"("anneeApplication");
+
 CREATE TABLE "FluxBancaire" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
   "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -171,7 +187,7 @@ CREATE TABLE "FluxBancaire" (
   "reference" TEXT,
   "pieceNom" TEXT,
   "statut" TEXT NOT NULL DEFAULT 'A_AFFECTER',
-  "ecritureId" INTEGER REFERENCES "Ecriture"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+  "ecritureId" INTEGER REFERENCES "Ecriture"("id") ON DELETE SET NULL ON UPDATE CASCADE, -- relation explicite "ecriture" (JUS-10/12)
   "suggestion" TEXT,
   "tiers" TEXT,
   "lienInterneId" INTEGER,
@@ -278,6 +294,30 @@ CREATE TABLE "LiasseEdi" (
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE UNIQUE INDEX "LiasseEdi_exerciceId_type_key" ON "LiasseEdi"("exerciceId", "type");
+
+-- Lots de justificatifs à transmettre (SFD §6.14, JUS-30/34)
+CREATE TABLE "LotTransmission" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "societeId" INTEGER NOT NULL REFERENCES "Societe"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "nom" TEXT NOT NULL,
+  "statut" TEXT NOT NULL DEFAULT 'A_TRANSMETTRE', -- A_TRANSMETTRE | TRANSMIS | ACCUSE_RECEPTION_RECU
+  "ecritureIds" TEXT NOT NULL DEFAULT '[]', -- JSON
+  "pieceIds" TEXT NOT NULL DEFAULT '[]', -- JSON
+  "createdBy" INTEGER REFERENCES "Utilisateur"("id") ON DELETE SET NULL ON UPDATE CASCADE,
+  "envoyeLe" TEXT,
+  "accuse" TEXT,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Jetons de réinitialisation de mot de passe (SFD §6.13, AUT-04/05) : hash uniquement, jamais le jeton en clair
+CREATE TABLE "JetonReinitialisation" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "utilisateurId" INTEGER NOT NULL REFERENCES "Utilisateur"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "tokenHash" TEXT NOT NULL,
+  "expireLe" DATETIME NOT NULL,
+  "usedAt" DATETIME,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 ```
 
 ## Index et contraintes remarquables
@@ -303,16 +343,17 @@ CREATE UNIQUE INDEX "LiasseEdi_exerciceId_type_key" ON "LiasseEdi"("exerciceId",
 | --- | --- | --- |
 | `Societe` | `Societe` | racine multi-sociétés ; `tvaDateEffet`, `dureeConservationAn` |
 | `Utilisateur` | `Utilisateur` | `passwordHash` Argon2id, `totpSecret` 2FA |
-| `Exercice` | `Exercice` | `planVersion` = version PCG (2026) |
+| `Exercice` | `Exercice` | `planVersion` = version PCG (2026) ; `etatCloture` = snapshot JSON de clôture (HIS-12) |
 | `Compte` | `Compte` | plan de l'exercice |
 | `Journal` | `Journal` | codes BQ/CA/AC/VE/OD |
-| `Ecriture` | `Ecriture` | `empreinte` hash chaîné, `statutJustification` (JUS-10), relation nommée `EcritureCreateur` |
+| `Ecriture` | `Ecriture` | `empreinte` hash chaîné, `statutJustification` (JUS-10), `exonerationJustificatif` (dérogation manuelle versement associé → 455, JUS-27, v1.11), relation nommée `EcritureCreateur` |
 | `LigneEcriture` | `LigneEcriture` | debit/credit `REAL`, `lettrage`/`dateLettrage` (AFF-04) |
 | `Piece` | `Piece` | rattachement principal `ecritureId` + flux `fluxId` + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14 |
 | `PieceEcriture` | table implicite many-to-many `@relation("PieceEcritures")` | justificatif commun rattaché à N écritures (JUS-20), coexiste avec `Piece.ecritureId` |
 | `RegleAffectation` | `RegleAffectation` | moteur d'affectation bancaire |
 | `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) |
 | `AuditLog` | `AuditLog` | `ON DELETE SET NULL` sur utilisateur |
+| `TrancheIS` | `TrancheIS` | barème IS paramétrable par année d'application (HIS-11) — **sans `societeId`** (paramètre légal national), UNIQUE(anneeApplication, ordre) |
 | `FluxBancaire` | `FluxBancaire` | `montant` négatif = débit, `suggestion` JSON, `lienInterneId` BAN-07 |
 | `ConnexionBanque` | `ConnexionBanque` | consentement PSD2, SCA 90 j (BAN-02) |
 | `ModeleOD` | `ModeleOD` | OD récurrentes (OD-02), `lignes` JSON |

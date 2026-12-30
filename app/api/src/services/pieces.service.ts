@@ -75,12 +75,23 @@ function parseToUnicode(cmap: string): Map<number, string> {
   return map;
 }
 
+/** Borne de décompression d'un stream PDF (évite les « bombes » Flate : 600 Ko → dizaines de Mo). */
+const TAILLE_MAX_STREAM_INFLATE = 8 * 1024 * 1024;
+/** Un stream de contenu plus gros que ça est une image/police embarquée, pas du texte à extraire. */
+const TAILLE_MAX_STREAM_TEXTE = 2 * 1024 * 1024;
+/** Texte extrait maximal indexé pour un PDF (cohérent avec les autres types de documents). */
+const TAILLE_MAX_TEXTE_PDF = 200000;
+
 /**
  * Extraction de texte basique d'un PDF textuel (flux FlateDecode + opérateurs Tj/TJ).
  * Sans dépendance externe : zlib est fourni par Node. Les PDF image (scannés)
  * sont laissés à l'OCR du service IA (BAN-05).
  * Supporte aussi les chaînes hexadécimales <...> Tj/TJ décodées via la CMap ToUnicode
  * quand elle est embarquée (exports Shine/factures avec police sous-ensemble).
+ * Bornes défensives : un stream qui décompresse à plus de TAILLE_MAX_STREAM_INFLATE
+ * ou qui dépasse TAILLE_MAX_STREAM_TEXTE une fois décompressé est ignoré (c'est
+ * typiquement une image embarquée) — sans quoi les regex d'extraction peuvent
+ * provoquer un débordement de pile V8 (RangeError) sur les très gros streams.
  */
 export function texteDepuisPdf(buf: Buffer): string | null {
   const brut = buf.toString("latin1");
@@ -94,41 +105,47 @@ export function texteDepuisPdf(buf: Buffer): string | null {
     let data = Buffer.from(m[1], "latin1");
     if (/FlateDecode/.test(head)) {
       try {
-        data = inflateSync(data);
+        data = inflateSync(data, { maxOutputLength: TAILLE_MAX_STREAM_INFLATE });
       } catch {
-        continue;
+        continue; // stream illisible OU dépassant la borne de décompression
       }
     }
     streams.push(data);
   }
-  // 1) tables ToUnicode éventuelles (CMap embarquées)
+  // 1) tables ToUnicode éventuelles (CMap embarquées) — uniquement sur les petits streams
   let toUnicode = new Map<number, string>();
   for (const s of streams) {
+    if (s.length > TAILLE_MAX_STREAM_TEXTE) continue;
     const t = s.toString("latin1");
     if (/beginbfchar|beginbfrange/.test(t)) toUnicode = parseToUnicode(t);
   }
-  // 2) streams de contenu (Tj/TJ)
+  // 2) streams de contenu (Tj/TJ) — bornés, et un stream défectueux n'interrompt pas les autres
   for (const s of streams) {
+    if (s.length > TAILLE_MAX_STREAM_TEXTE) continue;
     const texte = s.toString("latin1");
     if (!/Tj|TJ/.test(texte)) continue;
-    // chaînes littérales ( ... )
-    const re = /\(((?:\\.|[^()\\])*)\)/g;
-    let x: RegExpExecArray | null;
-    while ((x = re.exec(texte)) !== null) morceaux.push(nettoiePdfString(x[1]));
-    // chaînes hexadécimales <...> (polices CID / sous-ensembles, ex. exports Shine)
-    const reHex = /<([0-9A-Fa-f\s]+)>/g;
-    while ((x = reHex.exec(texte)) !== null) {
-      const hexs = x[1].replace(/\s/g, "");
-      if (hexs.length < 4 || hexs.length % 4 !== 0) continue;
-      let out = "";
-      for (let k = 0; k + 4 <= hexs.length; k += 4) {
-        const code = parseInt(hexs.slice(k, k + 4), 16);
-        out += toUnicode.get(code) ?? String.fromCharCode(code);
+    try {
+      // chaînes littérales ( ... )
+      const re = /\(((?:\\.|[^()\\])*)\)/g;
+      let x: RegExpExecArray | null;
+      while ((x = re.exec(texte)) !== null) morceaux.push(nettoiePdfString(x[1]));
+      // chaînes hexadécimales <...> (polices CID / sous-ensembles, ex. exports Shine)
+      const reHex = /<([0-9A-Fa-f\s]+)>/g;
+      while ((x = reHex.exec(texte)) !== null) {
+        const hexs = x[1].replace(/\s/g, "");
+        if (hexs.length < 4 || hexs.length % 4 !== 0) continue;
+        let out = "";
+        for (let k = 0; k + 4 <= hexs.length; k += 4) {
+          const code = parseInt(hexs.slice(k, k + 4), 16);
+          out += toUnicode.get(code) ?? String.fromCharCode(code);
+        }
+        morceaux.push(out);
       }
-      morceaux.push(out);
+    } catch {
+      continue; // ex. RangeError V8 sur un contenu pathologique : on ignore ce stream
     }
   }
-  const t = morceaux.join(" ").replace(/\s+/g, " ").trim();
+  const t = morceaux.join(" ").replace(/\s+/g, " ").trim().slice(0, TAILLE_MAX_TEXTE_PDF);
   return t.length > 0 ? t : null;
 }
 
@@ -208,7 +225,14 @@ export async function deposerPiece(args: {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, contenu);
 
-  let texteExtrait = extraireTexte(nom, type, contenu);
+  // Extraction du texte en mode dégradé : un échec (PDF pathologique, OCR indisponible…)
+  // ne doit JAMAIS bloquer le dépôt de la pièce — le fichier est conservé tel quel.
+  let texteExtrait: string | null = null;
+  try {
+    texteExtrait = extraireTexte(nom, type, contenu);
+  } catch {
+    texteExtrait = null;
+  }
   if (!texteExtrait && /^image\//.test(type)) {
     const ocr = await ocrImage(societeId, contenu, nom); // BAN-05 : OCR IA des images
     texteExtrait = ocr.texte;

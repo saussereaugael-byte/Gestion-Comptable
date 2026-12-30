@@ -219,7 +219,9 @@ export class EcritureFormComponent implements OnInit {
       this.retourParams = p;
     });
     this.api.exercices().subscribe((r: any) => {
-      this.exerciceId = r.exercices[0]?.id ?? 0;
+      // exercice transmis par l'écran de départ (redirection États/Balance) prioritaire sur le défaut
+      const exParam = Number(this.route.snapshot.queryParamMap.get("exerciceId") ?? 0);
+      this.exerciceId = exParam || (r.exercices[0]?.id ?? 0);
       this.api.comptes(this.exerciceId).subscribe((c: any) => (this.comptes = c.comptes ?? c));
     });
     this.api.journaux().subscribe((r: any) => (this.journaux = r.journaux));

@@ -20,6 +20,9 @@ const ECRANS: { path: string; label: string }[] = [
   { path: "/fe", label: "Facturation électronique" },
   { path: "/tva", label: "TVA" },
   { path: "/edi", label: "EDI fiscal" },
+  { path: "/comparaison", label: "Comparaison d'exercices" },
+  { path: "/export-cr", label: "Export compte de résultats" },
+  { path: "/organisation", label: "Organisation" },
   { path: "/configuration", label: "Configuration" },
   { path: "/accessibilite", label: "Déclaration d'accessibilité" },
 ];
@@ -42,9 +45,24 @@ const ECRANS: { path: string; label: string }[] = [
         <a routerLink="/fe" routerLinkActive="active">FE</a>
         <a routerLink="/tva" routerLinkActive="active">TVA</a>
         <a routerLink="/edi" routerLinkActive="active">EDI</a>
+        <a routerLink="/organisation" routerLinkActive="active">Organisation</a>
         <a routerLink="/configuration" routerLinkActive="active">Configuration</a>
         <a routerLink="/accessibilite" routerLinkActive="active">Accessibilité</a>
       </nav>
+      <!-- AUT-02 : cloche de notification des demandes d'habilitation (rôle ADMINISTRATEUR) -->
+      <div class="cloche" *ngIf="connecte && moi?.role === 'ADMINISTRATEUR'">
+        <button type="button" class="btn-cloche" (click)="basculerDemandes()" aria-label="Demandes d'habilitation en attente" [attr.aria-expanded]="demandesOuvertes">
+          🔔 <span class="badge warn" *ngIf="demandesEnAttente > 0">{{ demandesEnAttente }}</span>
+        </button>
+        <div class="demandes" *ngIf="demandesOuvertes">
+          <p *ngIf="!demandes.length" class="muted">Aucune demande en attente.</p>
+          <div *ngFor="let d of demandes" class="demande">
+            <span>{{ d.email }} — {{ d.createdAt | date: 'dd/MM/yyyy' }}</span>
+            <button type="button" class="btn-small" (click)="decider(d.id, 'VALIDER')">Valider</button>
+            <button type="button" class="btn-small danger" (click)="decider(d.id, 'REFUSER')">Refuser</button>
+          </div>
+        </div>
+      </div>
       <div class="compte" *ngIf="connecte">
         <span class="email">{{ api.emailUtilisateur }}</span>
         <button type="button" class="btn-deconnexion" (click)="seDeconnecter()">Se déconnecter</button>
@@ -126,11 +144,40 @@ export class AppComponent implements OnInit {
   resultatsRecherche: { path: string; label: string }[] = [];
   /** Libellé de l'écran courant pour le fil d'Ariane (titre de la route, sans le suffixe commun). */
   pageActuelle = "";
+  /** AUT-02 : cloche admin — demandes d'habilitation en attente. */
+  moi: any = null;
+  demandesOuvertes = false;
+  demandesEnAttente = 0;
+  demandes: any[] = [];
 
   constructor(private theme: ThemeService, public api: ApiService, private router: Router, private route: ActivatedRoute) {}
 
   get connecte(): boolean {
     return this.api.isLoggedIn;
+  }
+
+  /** AUT-02/03 : cloche — liste les demandes EN_ATTENTE et applique la décision de l'administrateur. */
+  rafraichirDemandes(): void {
+    if (this.moi?.role !== "ADMINISTRATEUR") return;
+    this.api.demandesAdmin().subscribe({
+      next: (r: any) => {
+        this.demandes = r.demandes ?? [];
+        this.demandesEnAttente = r.enAttente ?? this.demandes.length;
+      },
+      error: () => undefined,
+    });
+  }
+
+  basculerDemandes(): void {
+    this.demandesOuvertes = !this.demandesOuvertes;
+    if (this.demandesOuvertes) this.rafraichirDemandes();
+  }
+
+  decider(id: number, decision: "VALIDER" | "REFUSER"): void {
+    this.api.decisionDemande(id, decision).subscribe({
+      next: () => this.rafraichirDemandes(),
+      error: () => undefined,
+    });
   }
 
   /** Déconnexion manuelle : purge le token puis retour à l'écran de connexion (reconnexion). */
@@ -142,6 +189,10 @@ export class AppComponent implements OnInit {
   ngOnInit(): void {
     this.choix = this.theme.themeChoisi();
     this.saisonActuelle = this.theme.appliquer(this.choix) ;
+    // AUT-02 : rôle de l'utilisateur connecté (affichage de la cloche administrateur)
+    if (this.connecte) {
+      this.api.moi().subscribe({ next: (r: any) => { this.moi = r.user; this.rafraichirDemandes(); }, error: () => undefined });
+    }
     // Fil d'Ariane : titre de la route active la plus profonde (ACC-04)
     const majFil = () => {
       let r: ActivatedRoute | null = this.route.root;

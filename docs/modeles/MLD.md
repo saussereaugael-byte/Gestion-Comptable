@@ -1,7 +1,7 @@
 # MLD — Modèle Logique de Données (relationnel)
 
 Traduction du [MCD](MCD.md) en relations. Notation : **PK** = clé primaire, `FK` = clé étrangère.
-Source de vérité : `app/api/prisma/schema.prisma` (18 relations).
+Source de vérité : `app/api/prisma/schema.prisma` (19 relations).
 
 ## Vue d'ensemble (diagramme Mermaid)
 
@@ -11,16 +11,20 @@ erDiagram
     int id PK
     string siren
     string? adresse // adresse postale (encart exports PDF)
+    string controleClotureJustificatifs "ALERTE|BLOQUANT (JUS-33)"
+    boolean cleIaBloquante "DOC-07/CFG-02"
   }
   UTILISATEUR {
     int id PK
     string email UK
-    int societe_id FK
+    int societe_id FK "nullable tant que EN_ATTENTE (AUT-01)"
+    string statut "EN_ATTENTE|ACTIF|REFUSE (AUT-01)"
   }
   EXERCICE {
     int id PK
     int societe_id FK
     int annee
+    string? etatCloture "JSON snapshot clôture (HIS-12) : { [annee]: { dateCloture, soldes67 } }"
   }
   COMPTE {
     int id PK
@@ -39,6 +43,7 @@ erDiagram
     string numero
     string statut
     string statutJustification "JUSTIFIEE|NON_JUSTIFIEE|EXONEREE (JUS-10)"
+    boolean exonerationJustificatif "dérogation manuelle versement associé → 455 (JUS-27, v1.11 — migré, ECART-SCHEMA-JUS27 levé)"
   }
   LIGNE_ECRITURE {
     int id PK
@@ -69,6 +74,14 @@ erDiagram
   AUDIT_LOG {
     int id PK
     int utilisateur_id FK "nullable"
+  }
+  TRANCHE_IS {
+    int id PK
+    int anneeApplication "année d'application du barème (HIS-11)"
+    int ordre
+    float? seuilCaHtMax "null = sans limite"
+    float taux "% d'IS"
+    float? plafondBenefice "null = illimité"
   }
   FLUX_BANCAIRE {
     int id PK
@@ -110,6 +123,20 @@ erDiagram
     int exercice_id FK
     string type
   }
+  LOT_TRANSMISSION {
+    int id PK
+    int societe_id FK
+    string statut "A_TRANSMETTRE|TRANSMIS|ACCUSE_RECEPTION_RECU (JUS-30)"
+    string ecritureIds "JSON"
+    string pieceIds "JSON"
+  }
+  JETON_REINITIALISATION {
+    int id PK
+    int utilisateur_id FK
+    string tokenHash "SHA-256 (AUT-04/05)"
+    datetime expireLe
+    datetime? usedAt
+  }
   SOCIETE ||--o{ UTILISATEUR : ""
   SOCIETE ||--o{ EXERCICE : ""
   SOCIETE ||--o{ JOURNAL : ""
@@ -143,16 +170,17 @@ erDiagram
 | --- | --- | --- | --- |
 | `SOCIETE` | id | — | — |
 | `UTILISATEUR` | id | societe_id → SOCIETE | email UNIQUE |
-| `EXERCICE` | id | societe_id → SOCIETE | (societe_id, annee) UNIQUE |
+| `EXERCICE` | id | societe_id → SOCIETE | (societe_id, annee) UNIQUE ; `etatCloture` = snapshot JSON de clôture (HIS-12) |
 | `COMPTE` | id | exercice_id → EXERCICE | (exercice_id, code) UNIQUE |
 | `JOURNAL` | id | societe_id → SOCIETE | (societe_id, code) UNIQUE |
-| `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE ; `statutJustification` indexé (filtre non justifiées, JUS-13) |
+| `ECRITURE` | id | exercice_id → EXERCICE, journal_id → JOURNAL, createdBy → UTILISATEUR (nullable) | (exercice_id, numero) UNIQUE ; `statutJustification` indexé (filtre non justifiées, JUS-13) ; `exonerationJustificatif` BOOLEAN NOT NULL DEFAULT false (dérogation manuelle versement associé, JUS-27, v1.11) |
 | `LIGNE_ECRITURE` | id | ecriture_id → ECRITURE, compte_id → COMPTE | — |
 | `PIECE` | id | ecriture_id → ECRITURE (nullable, rattachement principal), flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
 | `PIECE_ECRITURE` | (piece_id, ecriture_id) | piece_id → PIECE, ecriture_id → ECRITURE | rattachement one-to-many pièce → écritures (JUS-20, justificatif commun) — coexiste avec `PIECE.ecriture_id` |
 | `REGLE_AFFECTATION` | id | societe_id → SOCIETE | — |
 | `CLE_API` | id | societe_id → SOCIETE | (societe_id, service) UNIQUE |
 | `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — |
+| `TRANCHE_IS` | id | — (paramètre légal national, sans FK société — HIS-11) | (anneeApplication, ordre) UNIQUE ; index anneeApplication |
 | `FLUX_BANCAIRE` | id | societe_id → SOCIETE, ecriture_id → ECRITURE (nullable) | — |
 | `CONNEXION_BANQUE` | id | societe_id → SOCIETE | — |
 | `MODELE_OD` | id | societe_id → SOCIETE | — |
@@ -169,4 +197,4 @@ erDiagram
 - **RG3** (compte du plan de l'exercice) : cohérence `LIGNE_ECRITURE.compte_id` / `ECRITURE.exercice_id` contrôlée applicativement.
 - **RG6** (exercice verrouillé) : `EXERCICE.verrouille` bloque toute écriture de l'exercice.
 - **RG7/RG8** : cycle de vie facture et renouvellement SCA 90 j tracés dans les statuts.
-- **RG9** : `ECRITURE.statutJustification` recalculé à chaque rattachement/détachement/suppression de pièce (via `PIECE_ECRITURE` ou `PIECE.flux_id` lié à l'écriture) — JUSTIFIEE si ≥ 1 pièce, NON_JUSTIFIEE sinon, EXONEREE si journal ≠ BQ (SFD §6.14).
+- **RG9** : `ECRITURE.statutJustification` recalculé à chaque rattachement/détachement/suppression de pièce (via `PIECE_ECRITURE` ou `PIECE.flux_id` lié à l'écriture) **et à chaque création/modification des lignes** — JUSTIFIEE si ≥ 1 pièce, NON_JUSTIFIEE sinon, EXONEREE si : journal ≠ BQ, **ou** une ligne impute le compte **455** (versement d'associé, JUS-26), **ou** `exonerationJustificatif = vrai` (dérogation manuelle, JUS-27) (SFD §6.14 v1.11).

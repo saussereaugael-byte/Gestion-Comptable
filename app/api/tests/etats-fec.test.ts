@@ -14,11 +14,11 @@ let token = "";
 let tokenValidateur = "";
 let exerciceId = 0;
 
-async function creerEtValider(libelle: string, lignes: unknown[]): Promise<number> {
+async function creerEtValider(libelle: string, lignes: unknown[], date = "06/12/2026"): Promise<number> {
   const c = await request(app)
     .post("/api/v1/ecritures")
     .set("Authorization", `Bearer ${token}`)
-    .send({ exerciceId, journalCode: "OD", date: "06/12/2026", libelle, lignes });
+    .send({ exerciceId, journalCode: "OD", date, libelle, lignes });
   expect(c.status).toBe(201);
   const v = await request(app).post(`/api/v1/ecritures/${c.body.ecriture.id}/valider`).set("Authorization", `Bearer ${tokenValidateur}`);
   expect(v.status).toBe(200);
@@ -44,6 +44,9 @@ beforeAll(async () => {
     { compteCode: "6811", libelle: "Fournitures état", debit: 250, credit: 0 },
     { compteCode: "401", auxiliaire: "401FOURN", libelle: "Fournisseur état", debit: 0, credit: 250 },
   ]);
+  // nettoyage idempotent de l'écriture N-1 du test comparatif (si la suite a déjà tourné)
+  await prisma.ligneEcriture.deleteMany({ where: { ecriture: { exerciceId, libelle: "Vente 2025 N-1" } } }).catch(() => undefined);
+  await prisma.ecriture.deleteMany({ where: { exerciceId, libelle: "Vente 2025 N-1" } }).catch(() => undefined);
   // écriture brouillard : ne doit apparaître ni dans la balance ni dans le FEC
   await request(app)
     .post("/api/v1/ecritures")
@@ -75,6 +78,52 @@ describe("SOC-03 — Balance générale", () => {
     // le compte 707 de l'écriture brouillard ne doit pas apparaître
     const c707 = r.body.balance.find((x: any) => x.code === "707");
     expect(c707).toBeUndefined();
+  });
+});
+
+describe("SOC-03 — Balance : comptes patrimoniaux cumulés, comptes de gestion limités à l'année", () => {
+  let ecriture2022Id = 0;
+
+  beforeAll(async () => {
+    // écriture validée datée de 2022 rattachée à l'exercice 2026 :
+    // actif (261) + emprunt (164) patrimoniaux, et produit (707) de gestion
+    ecriture2022Id = await creerEtValider("Écriture 2022 — actif + emprunt + vente", [
+      { compteCode: "261", libelle: "Titres participation 2022", debit: 1000, credit: 0 },
+      { compteCode: "164", libelle: "Emprunt 2022", debit: 0, credit: 800 },
+      { compteCode: "707", libelle: "Vente 2022", debit: 0, credit: 200 },
+    ]);
+    // date réellement en 2022
+    await prisma.ecriture.update({ where: { id: ecriture2022Id }, data: { date: "15/03/2022" } });
+  });
+
+  afterAll(async () => {
+    await prisma.ligneEcriture.deleteMany({ where: { ecritureId: ecriture2022Id } });
+    await prisma.ecriture.delete({ where: { id: ecriture2022Id } }).catch(() => undefined);
+  });
+
+  it("balance par défaut : classes 1-5 cumulées (y compris 2022), classes 6/7 exclues hors année de l'exercice", async () => {
+    const r = await request(app).get(`/api/v1/etats/balance?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
+    expect(r.status).toBe(200);
+    const c261 = r.body.balance.find((x: any) => x.code === "261");
+    expect(c261?.debit).toBeGreaterThanOrEqual(1000); // actif 2022 visible dans la balance courante
+    const c164 = r.body.balance.find((x: any) => x.code === "164");
+    expect(c164?.credit).toBeGreaterThanOrEqual(800); // emprunt 2022 visible
+    const c707 = r.body.balance.find((x: any) => x.code === "707");
+    expect(c707?.credit ?? 0).toBeLessThan(200); // produit 2022 NON comptabilisé dans l'exercice 2026
+  });
+
+  it("balance annee=2022 : toutes classes filtrées sur 2022 (vue écritures de l'année)", async () => {
+    const r = await request(app).get(`/api/v1/etats/balance?exerciceId=${exerciceId}&annee=2022`).set("Authorization", `Bearer ${token}`);
+    expect(r.status).toBe(200);
+    expect(r.body.balance.find((x: any) => x.code === "707")?.credit).toBeCloseTo(200, 2);
+    expect(r.body.balance.find((x: any) => x.code === "261")?.debit).toBeCloseTo(1000, 2);
+  });
+
+  it("le bilan par défaut reprend les actifs/passifs des années passées (cumul classes 1-5)", async () => {
+    const r = await request(app).get(`/api/v1/etats/bilan?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
+    expect(r.status).toBe(200);
+    const actif261 = r.body.bilan.actif.postes.find((p: any) => p.code === "261");
+    expect(actif261?.montant).toBeGreaterThanOrEqual(1000);
   });
 });
 
@@ -173,5 +222,22 @@ describe("HIS-05 — Export PDF Compte de résultats (rendu maquette 16)", () =>
       if (comp.lignes[i].niveau === 1) { poste = comp.lignes[i].libelle; break; }
     }
     expect(poste).toBe("Autres achats et charges externes");
+  });
+
+  it("CR comparatif N/N-1 sans filtre : la colonne N-1 restitue les écritures de l'année N-1 sur le MÊME exercice (pas des 0)", async () => {
+    // vente de 300 € datée de 2025 sur l'exercice 2026 (aucun exercice formel 2025)
+    await creerEtValider("Vente 2025 N-1", [
+      { compteCode: "411", libelle: "Client N-1", debit: 300, credit: 0 },
+      { compteCode: "707", libelle: "Vente 2025", debit: 0, credit: 300 },
+    ], "15/03/2025");
+    const comp = await crComparatif(exerciceId);
+    expect(comp.anneeN).toBe(2026);
+    expect(comp.anneeN1).toBe(2025);
+    const l707 = comp.lignes.find((l) => l.compte === "707");
+    expect(l707).toBeTruthy();
+    expect(l707!.n).toBeCloseTo(0, 2); // pas de vente 707 en 2026 validée
+    expect(l707!.n1).toBeCloseTo(300, 2); // vente 2025 restituée en colonne N-1
+    const benef = comp.lignes.find((l) => l.libelle === "Bénéfice ou perte");
+    expect(benef!.n1).not.toBe(0); // colonne N-1 non nulle (inclut les autres écritures 2025 du socle)
   });
 });

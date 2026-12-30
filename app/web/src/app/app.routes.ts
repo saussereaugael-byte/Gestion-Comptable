@@ -16,6 +16,12 @@ import { ConfigurationComponent } from "./configuration/configuration.component"
 import { FacturesComponent } from "./factures/factures.component";
 import { AccessibiliteComponent } from "./accessibilite/accessibilite.component";
 
+import { OrganisationComponent } from "./organisation/organisation.component";
+
+import { ComparaisonComponent } from "./comparaison/comparaison.component";
+
+import { ExportCrComponent } from "./export-cr/export-cr.component";
+
 // ACC-07 : chaque écran déclare un titre unique et explicite, repris par le routeur
 // (DefaultTitleStrategy) pour renseigner la balise <title> du document.
 export const routes: Routes = [
@@ -35,6 +41,9 @@ export const routes: Routes = [
   { path: "ecritures/nouvelle", component: EcritureFormComponent, canActivate: [authGuard], title: "Nouvelle écriture — Gestion comptable TPE/PME" },
   { path: "ecritures/:id/editer", component: EcritureFormComponent, canActivate: [authGuard], title: "Corriger une écriture — Gestion comptable TPE/PME" },
   { path: "balance", component: BalanceComponent, canActivate: [authGuard], title: "Balance générale — Gestion comptable TPE/PME" },
+  { path: "organisation", component: OrganisationComponent, canActivate: [authGuard], title: "Organisation — Gestion comptable TPE/PME" },
+  { path: "comparaison", component: ComparaisonComponent, canActivate: [authGuard], title: "Comparaison d'exercices — Gestion comptable TPE/PME" },
+  { path: "export-cr", component: ExportCrComponent, canActivate: [authGuard], title: "Export compte de résultats — Gestion comptable TPE/PME" },
   { path: "", redirectTo: "/tableau-de-bord", pathMatch: "full" },
   { path: "**", redirectTo: "/tableau-de-bord" },
 ];

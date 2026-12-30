@@ -213,6 +213,7 @@ export async function listerFlux(societeId: number, statut?: string, annee?: num
   const flux = await prisma.fluxBancaire.findMany({
     // BAN-18 : si une année est sélectionnée, seules les écritures bancaires de cette année sont listées
     where: { societeId, ...(statut ? { statut } : {}), ...(annee ? { date: { endsWith: `/${annee}` } } : {}) },
+    include: { ecriture: true }, // JUS-10/12 : badge de justification de l'écriture liée
   });
   // Tri chronologique réel (date JJ/MM/AAAA parsée), du plus récent au plus ancien par défaut
   flux.sort((a, b) => cleDate(b.date).localeCompare(cleDate(a.date)) || b.id - a.id);

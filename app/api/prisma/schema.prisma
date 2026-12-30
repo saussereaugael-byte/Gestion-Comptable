@@ -23,6 +23,11 @@ model Societe {
   guideInterne          String? // guide de comptabilité interne (markdown)
   tvaDateEffet          String? // JJ/MM/AAAA — prise d effet du régime TVA (TVA-03)
   dureeConservationAn   Int                @default(10) // BAN-09 : conservation 10 ans
+  // JUS-33 (paramètre transverse de Configuration) : contrôle à la clôture des écritures
+  // bancaires non justifiées — ALERTE (défaut, avertissement tracé) | BLOQUANT (422)
+  controleClotureJustificatifs String @default("ALERTE")
+  // DOC-07 (CFG-02) : si true, l'absence de clé API IA bloque les appels à la puce IA (422)
+  cleIaBloquante               Boolean @default(false)
   utilisateurs          Utilisateur[]
   exercices             Exercice[]
   journaux              Journal[]
@@ -31,7 +36,27 @@ model Societe {
   factures              Facture[]
   declarationsTva       DeclarationTva[]
   liassesEdi            LiasseEdi[]
+  lotsTransmission       LotTransmission[]
   createdAt             DateTime           @default(now())
+}
+
+// Barème de l'IS en tranches, dépendant de l'année d'application — paramètre LÉGAL
+// national, donc volontairement INDÉPENDANT de la société (pas de societeId).
+// Chaque tranche : un taux, un plafond de bénéfice auquel ce taux s'applique
+// (null = illimité), et un seuil de CA HT max pour entrer dans la tranche (null = sans limite).
+// Ex. 2026 : tranche 1 = CA HT < 10 695 000 € → 15 % jusqu'à 42 500 € de bénéfice ;
+//           tranche 2 = sans limite de CA → 25 % au-delà.
+// Sans tranche couvrant l'année, le barème légal en vigueur (TRANCHES_IS_DEFAUT) s'applique.
+model TrancheIS {
+  id               Int   @id @default(autoincrement())
+  anneeApplication Int // année à partir de laquelle cette tranche s'applique
+  ordre            Int // ordre d'application des tranches
+  seuilCaHtMax     Float? // CA HT max pour bénéficier de cette tranche (null = sans limite)
+  taux             Float  // % d'IS de la tranche
+  plafondBenefice  Float? // bénéfice max auquel s'applique ce taux (null = illimité)
+
+  @@unique([anneeApplication, ordre])
+  @@index([anneeApplication])
 }
 
 model Utilisateur {
@@ -39,9 +64,10 @@ model Utilisateur {
   email           String     @unique
   passwordHash    String // Argon2id
   totpSecret      String? // 2FA TOTP (optionnel au MVP)
-  role            String     @default("SAISIE") // SAISIE | VALIDATION | CLOTURE
-  societeId       Int
-  societe         Societe    @relation(fields: [societeId], references: [id])
+  role            String     @default("SAISIE") // SAISIE | VALIDATION | CLOTURE | ADMINISTRATEUR
+  statut          String     @default("ACTIF") // AUT-01 : EN_ATTENTE | ACTIF | REFUSE
+  societeId       Int? // null tant que le compte est EN_ATTENTE (société attribuée à la validation par l'admin)
+  societe         Societe?   @relation(fields: [societeId], references: [id])
   auditLogs       AuditLog[]
   ecrituresCreees Ecriture[] @relation("EcritureCreateur")
   createdAt       DateTime   @default(now())
@@ -61,6 +87,10 @@ model Exercice {
   declarationsTva DeclarationTva[]
   liassesEdi      LiasseEdi[]
   createdAt       DateTime         @default(now())
+  // HIS-12 : snapshot JSON figé à la clôture, par année clôturée :
+  // { "2027": { dateCloture, soldes67: { compte: { libelle, debit, credit } } } } — soldes 6/7 HORS
+  // soldation (CR/SIG valorisés d'un exercice clôturé) ; le bilan conserve l'écriture de soldation.
+  etatCloture     String?
 
   @@unique([societeId, annee])
 }
@@ -103,12 +133,16 @@ model Ecriture {
   // JUS-10 (SFD §6.14) : indicateur de justification — JUSTIFIEE | NON_JUSTIFIEE | EXONEREE (journal OD)
   // Recalculé à chaque rattachement/détachement de pièce (RG9) ; EXONEREE si journal != BQ (512).
   statutJustification String @default("NON_JUSTIFIEE")
+  // JUS-27 (SFD §6.14 v1.11) : dérogation manuelle « versement d'associé → compte courant 455 »
+  // (case « Exonérer cette écriture » de l'écran Affectation, tracée en piste d'audit).
+  exonerationJustificatif Boolean @default(false)
   empreinte  String? // hash chaîné (piste d'audit)
   createdBy  Int?
   createur   Utilisateur?    @relation("EcritureCreateur", fields: [createdBy], references: [id])
   lignes     LigneEcriture[]
   pieces     Piece[]        @relation("PieceEcriturePrincipale") // rattachement principal (ecritureId)
   piecesCom Piece[]        @relation("PieceEcritures") // one-to-many : justificatif commun rattaché à N écritures (JUS-20)
+  flux       FluxBancaire[] // flux bancaires à l'origine de l'écriture (0,n côté écriture)
   createdAt  DateTime        @default(now())
 
   @@unique([exerciceId, numero])
@@ -225,6 +259,7 @@ model FluxBancaire {
   pieceNom      String?
   statut        String   @default("A_AFFECTER")
   ecritureId    Int?
+  ecriture      Ecriture? @relation(fields: [ecritureId], references: [id]) // JUS-10/12 : badge de justification
   suggestion    String? // JSON de la suggestion IA (mock MVP)
   tiers         String? // fournisseur / créancier / client déduit du libellé (AFF-09)
   lienInterneId Int? // virement interne rattaché (BAN-07)
@@ -301,6 +336,32 @@ model DeclarationTva {
   createdAt     DateTime @default(now())
 
   @@unique([exerciceId, periode])
+}
+
+// JUS-30/34 (SFD §6.14) : lot de justificatifs à transmettre (ex. à l'expert-comptable)
+// avec statut par lot : A_TRANSMETTRE | TRANSMIS | ACCUSE_RECEPTION_RECU.
+model LotTransmission {
+  id          Int      @id @default(autoincrement())
+  societeId   Int
+  societe     Societe  @relation(fields: [societeId], references: [id])
+  nom         String
+  statut      String   @default("A_TRANSMETTRE") // A_TRANSMETTRE | TRANSMIS | ACCUSE_RECEPTION_RECU
+  ecritureIds String   @default("[]") // JSON des id d'écritures du lot
+  pieceIds    String   @default("[]") // JSON des id de pièces du lot
+  createdBy   Int?
+  envoyeLe    String? // JJ/MM/AAAA HH:MM
+  accuse      String? // accusé de réception archivé (JUS-34)
+  createdAt   DateTime @default(now())
+}
+
+// AUT-04/05 : jeton de réinitialisation de mot de passe (usage unique, durée limitée)
+model JetonReinitialisation {
+  id            Int       @id @default(autoincrement())
+  utilisateurId Int
+  tokenHash     String // hash du jeton (jamais le jeton en clair)
+  expireLe      DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
 }
 
 model LiasseEdi {
