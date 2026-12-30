@@ -243,3 +243,18 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   signToken/COOKIE_SESSION). **417/417 verts avant et après** sur base vierge ;
   `tsc --noEmit` OK. `server.ts` : 1 507 → 1 361 lignes. STD passée en **v2.15**. Reste
   étape 2 : referentiels, organisation.
+- **30/12/2026 — Étape 2, domaine Référentiels (PR à venir)** : `src/routes/referentiels.ts`
+  créé — 7 routes (GET/PUT societe CFG-07/08, GET exercices + anneesEcritures HIS-07,
+  GET comptes, GET journaux, GET/POST regles, DELETE regles/:id) issues de **3 régions
+  dispersées** (section Référentiels, fin de section Organisation, section Affectation).
+  Mount unique `app.use("/api/v1", referentielsRouter)` à la position de la section
+  Référentiels ; ordre relatif préservé ; les routes /exercices/:id/cloturer* (étape 7)
+  restent dans server.ts (le routeur ne les déclare pas, méthodes/formes distinctes).
+  Préalable respecté : `tests/caracterisation-referentiels.test.ts` (12 tests : 401 sur
+  8 déclarations, 403 PUT societe et POST regles en SAISIE, lectures 200 en SAISIE,
+  validations 422 du PUT societe sans mutation, contrats societe isolée par societeId,
+  exercices + anneesEcritures, comptes 403/200, journaux, regles 200/400/404) écrit
+  **avant** et vert sur le code en place — aucune mutation d'état partagé. Imports
+  nettoyés (constantes TYPES_SOCIETE/REGIMES_FISCAUX/REGIMES_TVA migrent dans le routeur).
+  **429/429 verts avant et après** sur base vierge ; `tsc --noEmit` OK. `server.ts` :
+  1 361 → 1 240 lignes. STD passée en **v2.16**. Reste étape 2 : organisation.
