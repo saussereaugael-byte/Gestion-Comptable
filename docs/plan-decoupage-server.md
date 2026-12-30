@@ -225,3 +225,21 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   bilanComparatif, pdf.service dont `genererPdf` déjà inutilisé, themeRequete/infosSocietePdf/
   anneesExport). **404/404 verts avant et après** sur base vierge ; `tsc --noEmit` OK.
   `server.ts` : 1 687 → 1 507 lignes. STD passée en **v2.14**. Reste : étapes 2–7.
+- **30/12/2026 — Étape 2, domaine Auth (PR à venir)** : `src/routes/auth.ts` créé — 12 routes
+  (login, logout, moi, register AUT-01, admin/demandes GET+PUT AUT-02/03, mot-de-passe-oublie
+  AUT-04, reinitialiser AUT-05, changer-mot-de-passe, totp init/activer/desactiver) issues de
+  **2 régions** (section Auth + section 2FA TOTP). Mount unique `app.use("/api/v1", authRouter)`
+  à la position d'origine de la section Auth (premières routes du fichier) ; région TOTP
+  remplacée par un marqueur. Ordre relatif préservé (GET /admin/demandes avant PUT
+  /admin/demandes/:id). **Domaine sensible** (revue sécurité point 2 : cookie HttpOnly
+  `compta_token` SameSite=Strict posé au login / effacé au logout, contrôle TOTP au login) —
+  logique non modifiée. Préalable respecté : `tests/caracterisation-auth.test.ts` (13 tests :
+  400/401 login, contrat nominal avec **Set-Cookie compta_token HttpOnly SameSite=Strict**,
+  logout + clearCookie, /moi, register 422/409/201 EN_ATTENTE non connectable, admin/demandes
+  403 CLOTURE + 200 admin + 422/404, mot-de-passe-oublie réponse générique identique,
+  reinitialiser 400/400 JETON_INVALIDE/422, changer-mot-de-passe 400/422/401, TOTP 401×3)
+  écrit **avant** et vert sur le code en place — mutations confinées à des users dédiés
+  (préfixe carac-auth), nettoyés en afterAll. Imports nettoyés (argon2, crypto, totp.service,
+  signToken/COOKIE_SESSION). **417/417 verts avant et après** sur base vierge ;
+  `tsc --noEmit` OK. `server.ts` : 1 507 → 1 361 lignes. STD passée en **v2.15**. Reste
+  étape 2 : referentiels, organisation.
