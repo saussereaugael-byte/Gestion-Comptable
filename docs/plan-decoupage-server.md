@@ -132,3 +132,11 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   (`exerciceDeLaSociete`, `gardeCleIA`, `infosSocietePdf`, `anneesExport`,
   `exigeExerciceDeLaSociete`, `sectionBilanPdf`), helpers PDF à caractères spéciaux
   (`fmtEurPdf`, `fmtPctPdf`) et middlewares globaux (`http/middlewares.ts`).
+- **30/12/2026 — Étape 0, incrément 2 (PR à venir)** : extraction des 5 helpers dépendant de
+  prisma vers `src/http/helpers.ts` — `exerciceDeLaSociete`, `exigeExerciceDeLaSociete`,
+  `gardeCleIA`, `infosSocietePdf`, `anneesExport`. `http/helpers.ts` importe le singleton
+  `./prisma`, `aCleIA` et `AuthRequest`. Préalable : cartographie des octets insécables
+  (U+00A0/U+202F présents uniquement lignes 1101 et 1163 = `fmtEurPdf`) pour garantir que les
+  helpers déplacés en sont indemnes. **367/367 verts** ; `fmtEurPdf` (cluster PDF, à déplacer
+  avec le routeur exports) volontairement non touché. Reste : cluster PDF
+  (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`) et middlewares globaux (`http/middlewares.ts`).

@@ -4,7 +4,10 @@ import helmet from "helmet";
 import argon2 from "argon2";
 import crypto from "crypto";
 import { prisma } from "./http/prisma";
-import { TYPES_SOCIETE, REGIMES_FISCAUX, REGIMES_TVA, trancheAnciennete, themeRequete } from "./http/helpers";
+import {
+  TYPES_SOCIETE, REGIMES_FISCAUX, REGIMES_TVA, trancheAnciennete, themeRequete,
+  exerciceDeLaSociete, exigeExerciceDeLaSociete, gardeCleIA, infosSocietePdf, anneesExport,
+} from "./http/helpers";
 import { AuthRequest, authMiddleware, requireRole, signToken, COOKIE_SESSION } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
@@ -386,10 +389,7 @@ app.get("/api/v1/exercices", authMiddleware, async (req: AuthRequest, res) => {
   res.json({ exercices, anneesEcritures });
 });
 
-async function exerciceDeLaSociete(exerciceId: number, societeId: number) {
-  const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
-  return ex && ex.societeId === societeId ? ex : null;
-}
+// exerciceDeLaSociete déplacé dans http/helpers.ts (chantier 4, incrément 2).
 
 app.get("/api/v1/comptes", authMiddleware, async (req: AuthRequest, res) => {
   const exerciceId = Number(req.query.exerciceId);
@@ -653,14 +653,7 @@ app.post(
 
 // DOC-07 (CFG-02) : si le paramètre transverse cleIaBloquante est actif et qu'aucune clé
 // API IA n'est configurée, les appels à la puce IA sont refusés (422) au lieu du repli mock.
-async function gardeCleIA(req: AuthRequest, res: express.Response): Promise<boolean> {
-  const societe = await prisma.societe.findUnique({ where: { id: req.user!.societeId } });
-  if (societe?.cleIaBloquante && !(await aCleIA(req.user!.societeId))) {
-    res.status(422).json({ code: "CLE_IA_MANQUANTE", message: "Clé API IA non configurée (CFG-02) et mode bloquant actif — configurez la clé IA dans Configuration" });
-    return false;
-  }
-  return true;
-}
+// gardeCleIA déplacé dans http/helpers.ts (chantier 4, incrément 2).
 
 app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   try {
@@ -1149,33 +1142,14 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
 
 // themeRequete déplacée dans http/helpers.ts (chantier 4, étape 0).
 
-async function infosSocietePdf(societeId: number) {
-  const societe = await prisma.societe.findUniqueOrThrow({ where: { id: societeId } });
-  const siren = societe.siren ?? "";
-  const cleTva = siren ? String((12 + (3 * (Number(siren) % 97))) % 97).padStart(2, "0") : "";
-  return {
-    societe,
-    siren,
-    bloc: { nom: societe.denomination, siren, adresse: societe.adresse ?? undefined, tva: cleTva ? `FR${cleTva}${siren}` : undefined },
-  };
-}
+// infosSocietePdf déplacé dans http/helpers.ts (chantier 4, incrément 2).
 
 const fmtEurPdf = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ | /g, " ");
 const fmtPctPdf = (n: number, n1: number) =>
   n1 === 0 ? (n !== 0 ? "n/a" : "0,0%") : `${((n - n1) / Math.abs(n1) * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 /** Années à exporter : `annees` explicite, sinon année de la page (filtre `annee` ou exercice) + N-1. */
-async function anneesExport(req: { query: Record<string, unknown> }, exerciceId: number): Promise<number[]> {
-  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
-  const anneePage = req.query.annee && Number.isFinite(Number(req.query.annee)) ? Number(req.query.annee) : ex.annee;
-  const liste = String(req.query.annees ?? "")
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-    .map(Number)
-    .filter((n) => Number.isFinite(n));
-  return liste.length ? liste : [anneePage, anneePage - 1];
-}
+// anneesExport déplacé dans http/helpers.ts (chantier 4, incrément 2).
 
 function sectionBilanPdf(comp: { annees: number[]; lignes: Awaited<ReturnType<typeof bilanComparatif>>["lignes"] }, theme?: string) {
   return {
@@ -1399,13 +1373,7 @@ app.delete("/api/v1/od-modeles/:id", authMiddleware, requireRole("VALIDATION", "
   }
 });
 
-async function exigeExerciceDeLaSociete(exerciceId: number, societeId: number, res: any): Promise<boolean> {
-  if (!(await exerciceDeLaSociete(exerciceId, societeId))) {
-    res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-    return false;
-  }
-  return true;
-}
+// exigeExerciceDeLaSociete déplacé dans http/helpers.ts (chantier 4, incrément 2).
 
 app.post("/api/v1/od-modeles/:id/generer", authMiddleware, async (req: AuthRequest, res) => {
   try {
