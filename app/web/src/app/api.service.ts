@@ -98,11 +98,13 @@ export class ApiService {
   validerSelection(exerciceId: number, ids: number[], lignesParFlux?: Record<number, any[]>) {
     return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids, ...(lignesParFlux ? { lignesParFlux } : {}) }, { headers: this.headers() });
   }
-  uploadPiece(file: File, fluxId?: number, ecritureId?: number, categorie?: string) {
+  uploadPiece(file: File, fluxId?: number, ecritureId?: number, categorie?: string, datePiece?: string) {
     const q = new URLSearchParams({ nom: file.name });
     if (fluxId) q.set("fluxId", String(fluxId));
     if (ecritureId) q.set("ecritureId", String(ecritureId));
     if (categorie) q.set("categorie", categorie);
+    // Chantier 1 FEC : date métier du document (JJ/MM/AAAA) → colonne FEC PieceDate.
+    if (datePiece) q.set("datePiece", datePiece);
     return this.http.post(`${this.base}/pieces?${q.toString()}`, file, { headers: this.headers() });
   }
   /** JUS-36 : justification en masse — une PJ rattachée à toutes les écritures sélectionnées. */

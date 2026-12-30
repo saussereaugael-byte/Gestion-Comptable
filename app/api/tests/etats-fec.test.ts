@@ -156,12 +156,14 @@ describe("HIS-05 — Export FEC (NF Z 42-020)", () => {
     expect(r.headers["content-disposition"]).toBe(`attachment; filename="FEC_${exerciceId}.txt"`);
   });
 
-  it("a un en-tête de colonnes et des lignes séparées par CRLF", async () => {
+  it("a un en-tête de colonnes OFFICIEL (art. A.47 A-1 LPF, PieceRef/PieceDate en 9-10) et des lignes CRLF", async () => {
     const r = await request(app).get(`/api/v1/exports/fec?exerciceId=${exerciceId}`).set("Authorization", `Bearer ${token}`);
     const lignes = r.text.split("\r\n").filter((l: string) => l.length > 0);
+    // Chantier 1 (revue-chantiers.md) : ordre officiel des 18 colonnes.
     expect(lignes[0]).toBe(
-      "JournalCode|JournalLib|EcritureNum|EcritureDate|CompteNum|CompteLib|CompAuxNum|CompAuxLib|EcritureLib|Debit|Credit|EcritureSens|DateLettrage|Lettrage|DateValidation|Montantdevise|Idevise|PieceRef"
+      "JournalCode|JournalLib|EcritureNum|EcritureDate|CompteNum|CompteLib|CompAuxNum|CompAuxLib|PieceRef|PieceDate|EcritureLib|Debit|Credit|EcritureLet|DateLet|ValidDate|Montantdevise|Idevise"
     );
+    expect(lignes[0].split("|").length).toBe(18);
     expect(lignes.length).toBeGreaterThan(1);
   });
 

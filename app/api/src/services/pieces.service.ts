@@ -189,6 +189,7 @@ export function metaPiece(p: Piece) {
     empreinte: p.empreinte,
     stockage: p.stockage,
     categorie: p.categorie,
+    datePiece: p.datePiece, // chantier 1 FEC : date métier du document (JJ/MM/AAAA)
     fluxId: p.fluxId,
     ecritureId: p.ecritureId,
     createdAt: p.createdAt,
@@ -204,6 +205,7 @@ export async function deposerPiece(args: {
   fluxId?: number;
   ecritureId?: number;
   categorie?: string;
+  datePiece?: string; // chantier 1 FEC : date métier du document (JJ/MM/AAAA), optionnelle
 }): Promise<Piece> {
   const { societeId, utilisateurId, nom, type, contenu } = args;
   if (contenu.length > TAILLE_MAX_PIECE) throw new ErreurTaille(contenu.length);
@@ -249,6 +251,7 @@ export async function deposerPiece(args: {
       fluxId: args.fluxId ?? null,
       ecritureId: args.ecritureId ?? null,
       categorie: args.categorie ?? null,
+      datePiece: args.datePiece ?? null, // chantier 1 FEC
     },
   });
   await audit(utilisateurId, "DEPOT_PIECE", `piece:${piece.id}`);

@@ -125,6 +125,7 @@ CREATE TABLE "Piece" (
   "chemin" TEXT,
   "texteExtrait" TEXT,
   "categorie" TEXT,
+  "datePiece" TEXT, -- chantier 1 FEC : date métier du document (JJ/MM/AAAA), alimente PieceDate
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -348,7 +349,7 @@ CREATE TABLE "JetonReinitialisation" (
 | `Journal` | `Journal` | codes BQ/CA/AC/VE/OD |
 | `Ecriture` | `Ecriture` | `empreinte` hash chaîné, `statutJustification` (JUS-10), `exonerationJustificatif` (dérogation manuelle versement associé → 455, JUS-27, v1.11), relation nommée `EcritureCreateur` |
 | `LigneEcriture` | `LigneEcriture` | debit/credit `REAL`, `lettrage`/`dateLettrage` (AFF-04) |
-| `Piece` | `Piece` | rattachement principal `ecritureId` + flux `fluxId` + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14 |
+| `Piece` | `Piece` | rattachement principal `ecritureId` + flux `fluxId` + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14, `datePiece` (chantier 1 FEC : date métier du document → colonne FEC `PieceDate`) |
 | `PieceEcriture` | table implicite many-to-many `@relation("PieceEcritures")` | justificatif commun rattaché à N écritures (JUS-20), coexiste avec `Piece.ecritureId` |
 | `RegleAffectation` | `RegleAffectation` | moteur d'affectation bancaire |
 | `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) |
