@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 en cours — od PR #57).
+> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 terminée — od PR #57, tableaux-de-bord PR #58).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -45,6 +45,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #55 | Chantier 4 étape 2 : routeur `routes/referentiels.ts` (7 routes, 3 régions dispersées) + STD v2.16 + `tests/caracterisation-referentiels.test.ts` |
 | #56 | Chantier 4 étape 2 (fin) : routeur `routes/organisation.ts` (4 routes, upload binaire guide inchangé) + STD v2.17 + `tests/caracterisation-organisation.test.ts` |
 | #57 | Chantier 4 étape 3 : routeur `routes/od.ts` (11 routes OD-02/03/05 + profils) + STD v2.18 + `tests/caracterisation-od.test.ts` |
+| #58 | Chantier 4 étape 3 (fin) : routeur `routes/tableaux-de-bord.ts` (1 route TRV-05 aging) + STD v2.19 + `tests/caracterisation-tableaux-de-bord.test.ts` |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 
