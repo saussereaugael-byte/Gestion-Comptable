@@ -11,7 +11,6 @@ import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
 import { AuthRequest, authMiddleware, requireRole, signToken, COOKIE_SESSION } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
-import { chiffrer } from "./chiffrement";
 import {
   suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion,
   normaliserTiers, fluxMemeTiers, suggestionDepuisDocuments, corrigerAffectation,
@@ -45,6 +44,7 @@ import {
 import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
 import ediRouter from "./routes/edi";
+import configurationRouter from "./routes/configuration";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -541,24 +541,8 @@ app.get("/api/v1/exports/fec", authMiddleware, async (req: AuthRequest, res) => 
   res.send(fec);
 });
 
-// ---------- Configuration (clés API chiffrées au repos AES-256-GCM — CFG-06) ----------
-app.get("/api/v1/configuration/cles", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  const cles = await prisma.cleApi.findMany({ where: { societeId: req.user!.societeId } });
-  // jamais de valeur en clair
-  res.json({ cles: cles.map((c) => ({ id: c.id, service: c.service, dateExpiration: c.dateExpiration, createdAt: c.createdAt })) });
-});
-
-app.put("/api/v1/configuration/cles/:service", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  const { service } = req.params;
-  const { valeur, dateExpiration } = req.body ?? {};
-  if (!valeur) return res.status(400).json({ code: "BAD_REQUEST", message: "valeur requise" });
-  const chiffre = chiffrer(valeur); // AES-256-GCM (ECART-CFG corrigé)
-  const existing = await prisma.cleApi.findFirst({ where: { societeId: req.user!.societeId, service } });
-  const cle = existing
-    ? await prisma.cleApi.update({ where: { id: existing.id }, data: { valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } })
-    : await prisma.cleApi.create({ data: { societeId: req.user!.societeId, service, valeurChiffree: chiffre, dateExpiration: dateExpiration ?? null } });
-  res.json({ cle: { id: cle.id, service: cle.service, dateExpiration: cle.dateExpiration } });
-});
+// ---------- Configuration (CFG-06/DOC-07/BAN-09) : routes extraites dans routes/configuration.ts (chantier 4, étape 1) ----------
+app.use("/api/v1/configuration", configurationRouter);
 
 // ---------- Affectation bancaire (AFF) ----------
 app.get("/api/v1/flux", authMiddleware, async (req: AuthRequest, res) => {
@@ -1534,14 +1518,7 @@ app.get("/api/v1/lettrage", authMiddleware, async (req: AuthRequest, res) => {
   res.json({ lettrages: await listerLettrage(req.user!.societeId, req.query.code ? String(req.query.code) : undefined) });
 });
 
-// ---------- DOC-07 : statut des clés API (clé IA requise par la SFD CFG-02) ----------
-app.get("/api/v1/configuration/cles/statut", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  const cles = await prisma.cleApi.findMany({ where: { societeId: req.user!.societeId }, select: { service: true } });
-  const services = ["IA", "BANQUE", "FACTURATION", "EDI"];
-  const presentes: Record<string, boolean> = {};
-  for (const sv of services) presentes[sv] = cles.some((c) => c.service === sv);
-  res.json({ iaRequise: true, services: presentes, avertissement: presentes.IA ? null : "Clé API IA non configurée (SFD CFG-02) : les suggestions IA restent en mode mock" });
-});
+// ---------- DOC-07 cles/statut : route extraite dans routes/configuration.ts (chantier 4, étape 1) ----------
 
 // ---------- Connexions bancaires réelles Qonto / Shine (BAN-01/02/03/10) ----------
 // Identifiants chiffrés au repos (cleApi BANQUE_<FOURNISSEUR>, AES-256-GCM), jamais renvoyés.
@@ -1726,10 +1703,7 @@ app.post("/api/v1/banque/connexions/:id/pieces", authMiddleware, async (req: Aut
   }
 });
 
-app.get("/api/v1/configuration/conservation", authMiddleware, async (req: AuthRequest, res) => {
-  const s = await prisma.societe.findUniqueOrThrow({ where: { id: req.user!.societeId } });
-  res.json({ dureeConservationAnnees: s.dureeConservationAn, conforme: s.dureeConservationAn >= 10 });
-});
+// conservation (BAN-09) : route extraite dans routes/configuration.ts (chantier 4, étape 1)
 
 // ---------- Santé ----------
 app.get("/api/v1/health", (_req, res) => res.json({ status: "ok" }));

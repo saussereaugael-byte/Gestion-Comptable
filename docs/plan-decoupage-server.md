@@ -179,3 +179,16 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   `/liasses` vs `/liasses/:id/export`). **380/380 verts avant et après** sur base vierge ;
   `tsc --noEmit` OK. `server.ts` : 1 806 → 1 742 lignes. STD passée en **v2.11**. Reste
   étape 1 : configuration, bareme-is (→ `cloture.ts`).
+- **30/12/2026 — Étape 1, domaine Configuration (PR à venir)** : troisième routeur extrait —
+  `src/routes/configuration.ts` (4 routes CFG-06/DOC-07/BAN-09 issues de **3 blocs
+  dispersés** de `server.ts` : clés API ligne ~544, cles/statut ligne ~1537, conservation
+  ligne ~1729 dans la section BAN-04), montées sur `/api/v1/configuration` via un mount
+  unique placé à la position du 1er bloc. Préalable respecté :
+  `tests/caracterisation-configuration.test.ts` (6 tests : 401 sur les 4 routes, 403 SAISIE
+  sur les 3 routes CLOTURE, conservation 200 en SAISIE avec contrat BAN-09, 400 BAD_REQUEST,
+  contrat cles/statut DOC-07, round-trip PUT/GET service dédié CARAC-CFG sans
+  valeurChiffree) écrit **avant** et vert sur le code en place. Déplacement à l'identique
+  (payload + mapping des 4 chemins vérifiés ; remplacements en ordre décroissant de lignes ;
+  import `chiffrer` déplacé dans le routeur). **386/386 verts avant et après** sur base
+  vierge ; `tsc --noEmit` OK. `server.ts` : 1 742 → 1 716 lignes. STD passée en **v2.12**.
+  Reste étape 1 : bareme-is (→ `cloture.ts`).
