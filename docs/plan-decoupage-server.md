@@ -1,0 +1,122 @@
+# Plan de découpage de `app/api/src/server.ts`
+
+> Document de cadrage — revue de code, point « découpage de `server.ts` » (points 5–16, hors périmètre de `review.md`).
+> **Aucun code modifié par ce document.** Il propose une cible d'architecture et un ordre de migration.
+> État analysé : `main` après PR #39 — `server.ts` = **1 912 lignes, 126 routes**, 24 sections délimitées par des commentaires `// ---------- … ----------`.
+>
+> **Articulation avec la PR #40** : ce plan détaille le chantier 4 (« Découpler `server.ts` en routeurs métier ») de `docs/revue-chantiers.md`. Il en reprend les exigences (tests de caractérisation avant déplacement, préservation de l'ordre des routes, un domaine par PR) et précise la cible technique. Le positionnement relatif aux autres chantiers est traité en §7.
+
+## 1. Constat
+
+- Toutes les routes de l'API sont déclarées dans un seul fichier (`app.get/post/put/delete…` au niveau racine), mêlées à la configuration des middlewares globaux et à des fonctions utilitaires dispersées.
+- Un premier routeur a déjà été extrait : `src/routes/banque-oauth.ts` (monté ligne 1621 via `app.use("/api/v1/connexions-bancaires", banqueOauthRouter)`). Le pattern est donc déjà validé dans le dépôt.
+- Les sections fonctionnelles existent déjà sous forme de commentaires : le découpage suit ces frontières naturelles, sans réécriture métier.
+
+### Fonctions utilitaires partagées aujourd'hui dispersées dans `server.ts`
+
+| Helper | Ligne | Utilisé par |
+| --- | --- | --- |
+| `exerciceDeLaSociete()` | 391 | référentiels, états, écritures, exports… |
+| `exigeExerciceDeLaSociete()` | 1405 | OD, clôture |
+| `gardeCleIA()` | 658 | routes IA/affectation |
+| `trancheAnciennete()` | 987 | tableau de bord (aging) |
+| `themeRequete()`, `infosSocietePdf()`, `anneesExport()`, `sectionBilanPdf()` | 1151–1183 | exports PDF (HIS-05) |
+| Constantes `TYPES_SOCIETE`, `REGIMES_FISCAUX`, `REGIMES_TVA` | 227–229 | référentiel société |
+| `EST_UPLOAD_BINAIRE`, config `express.json` | 83–90 | bootstrap |
+| `ORIGINES_AUTORISEES`, CORS, anti-CSRF | 52–80 | bootstrap |
+
+### Contrainte structurante (contrat à préserver)
+
+Les tests importent l'application assemblée : `import app from "../src/server"` (supertest), y compris `tests/helpers.ts`. **`server.ts` doit donc continuer à exporter par défaut l'application Express entièrement configurée** (middlewares + tous les routeurs montés). Le découpage est invisible pour les tests tant que ce contrat est tenu.
+
+## 2. Cible d'architecture
+
+```text
+app/api/src/
+  server.ts                 — racine de composition : création de l'app, middlewares globaux,
+                              client Prisma partagé, montage des routeurs, contrôle de santé
+                              (/health), app.listen. Export par défaut de `app`
+                              (contrat tests préservé). Cible : ~80–100 lignes.
+  http/
+    prisma.ts               — client Prisma partagé (singleton) — voir §5
+    helpers.ts              — exerciceDeLaSociete, exigeExerciceDeLaSociete, gardeCleIA,
+                              themeRequete, anneesExport, infosSocietePdf, sectionBilanPdf,
+                              trancheAnciennete, constantes référentiels
+    middlewares.ts          — ORIGINES_AUTORISEES, cors(), anti-CSRF, EST_UPLOAD_BINAIRE,
+                              configuration express.json
+  routes/
+    auth.ts                 — login, logout, register, mot-de-passe-oublie, reinitialiser,
+                              changer-mot-de-passe, moi, admin/demandes, 2FA TOTP
+    referentiels.ts         — societe, exercices (hors clôture), journaux, comptes, regles
+    organisation.ts         — organisation, organisation/guide, utilisateurs (+rôle)
+    ecritures.ts            — CRUD écritures, valider/devalider/valider-masse, exoneration,
+                              justifier-selection, lettrage
+    etats.ts                — balance, grand-livre, compte-de-resultat, bilan, sig, comparaison
+    exports.ts              — exports FEC, CR (csv/pdf), bilan, bilan-complet (HIS-05) + helpers PDF
+    cloture.ts              — cloturer/deverrouiller exercice, cloturer-annee, barème IS
+    configuration.ts        — clés API (CFG-06), conservation, statut clés (DOC-07)
+    flux.ts                 — affectation bancaire : flux, suggestion, corriger, valider-selection,
+                              import-csv, rapprochement, memes-tiers, suggestion-document
+    pieces.ts               — pièces justificatives + justificatifs (compteurs, lots de transmission)
+    tableaux-de-bord.ts     — aging TRV-05
+    od.ts                   — OD récurrentes, régularisation, profils prédéfinis
+    banque.ts               — connexions PSD2, SCA, synchro, import CSV/export, BAN-04/09
+                              (+ montage du routeur oauth existant)
+    connexions-bancaires.ts — connexions réelles Qonto/Shine (identifiants, tester, charger-ia…)
+    tva.ts                  — paramètre TVA, déclarations CA3/CA12
+    factures.ts             — facturation clients (TRV-01) + facturation électronique (FE)
+    edi.ts                  — EDI fiscal annuel
+```
+
+Chaque routeur suit le pattern existant de `banque-oauth.ts` : `const router = Router()`, routes relatives (`router.get("/ecritures", …)`), montage dans `server.ts` via `app.use("/api/v1", monRouter)` ou avec un préfixe dédié. Le découpage déplace du code **à l'identique** (pas de réécriture métier, pas de changement de comportement).
+
+**Arbitrage de granularité (aligné PR #40)** : la PR #40 propose des routeurs plus regroupés (`etats-exports`, `banque-pieces`, ~9–10 modules) ; ce plan en liste 16 plus fins. Les deux cibles sont compatibles : commencer par les regroupements de la PR #40 réduit le nombre de PR, puis affiner si un module dépasse ~300–400 lignes. Le critère directeur reste **un périmètre métier clair par routeur**, sans dupliquer les services existants.
+
+## 3. Ordre de migration recommandé (pattern « strangler fig »)
+
+**Préalable à chaque déplacement (exigence PR #40 §4.2.5)** : écrire des **tests de caractérisation** qui figent le comportement observable du domaine concerné (URLs, statuts, codes d'erreur, rôles, contrats de réponse) **avant** de déplacer le moindre code. Ces tests servent de filet de sécurité : après déplacement, ils doivent passer sans modification.
+
+À chaque étape : créer le routeur, déplacer les routes telles quelles, monter dans `server.ts`, **exécuter les tests de caractérisation puis la suite complète** (`DATABASE_URL=file:./test.db npx vitest run` sur base vierge) et ne passer à l'étape suivante que si tout est vert. **Un domaine par PR** (exigence PR #40) pour garder des revues et des retours arrière ciblés.
+
+| # | Étape | Modules | Risque | Raison de l'ordre |
+| --- | --- | --- | --- | --- |
+| 0 | Socle | `http/middlewares.ts`, `http/helpers.ts`, `http/prisma.ts` | Faible | Déplace les helpers sans toucher aux routes ; indispensable avant tout routeur |
+| 1 | Modules simples autonomes | `bareme-is`→`cloture.ts`, `tva.ts`, `edi.ts`, `configuration.ts` | Faible | Peu de dépendances croisées, peu de helpers partagés |
+| 2 | Auth & référentiels | `auth.ts`, `referentiels.ts`, `organisation.ts` | Moyen | `auth.ts` touche au login/cookie (point 2) : à isoler pour fiabiliser |
+| 3 | OD & tableaux de bord | `od.ts`, `tableaux-de-bord.ts` | Moyen | Helpers dédiés (`trancheAnciennete`) à déplacer en étape 0 |
+| 4 | Flux & connexions | `flux.ts`, `banque.ts`, `connexions-bancaires.ts` | Moyen | Regroupe tout le domaine bancaire, y compris l'oauth déjà extrait |
+| 5 | Pièces & justification | `pieces.ts` | Élevé | Gros volume, helpers `gardeCleIA`, uploads binaires (`EST_UPLOAD_BINAIRE`) |
+| 6 | Écritures | `ecritures.ts` | Élevé | Cœur métier, beaucoup d'appels croisés (`exerciceDeLaSociete`, RG9 justification) |
+| 7 | États & exports & clôture | `etats.ts`, `exports.ts`, `cloture.ts` (reste) | Élevé | Helpers PDF nombreux, calculs partagés avec `cloture.service.ts` |
+| 8 | Finition | `server.ts` réduit au bootstrap ; suppression des sections vidées | Faible | Vérification finale : suite complète + build + revue du diff |
+
+Estimation : 8 étapes, chacune à valider par la suite de tests (359 tests) et le build front inchangé (aucun impact front attendu : les URL et les contrats de réponse ne bougent pas).
+
+## 4. Points de vigilance
+
+- **Contrat de tests** : préserver `export default app` dans `server.ts` (tous les tests en dépendent).
+- **Middlewares globaux** : l'ordre de montage compte (helmet → cors → anti-CSRF → express.json → routeurs). Le déplacer dans `http/middlewares.ts` sans changer l'ordre.
+- **Ordre des routes paramétrées vs statiques** (exigence PR #40 §4.2.4) : dans Express, une route statique doit être déclarée **avant** une route paramétrée qui la capturerait (ex. `/ecritures/valider-masse` et `/ecritures/justifier-selection` **avant** `/ecritures/:id`). En déplaçant les routes dans des routeurs, préserver cet ordre relatif à l'intérieur de chaque routeur et entre routeurs montés sur le même préfixe.
+- **Uploads binaires** : `EST_UPLOAD_BINAIRE` repose sur `req.path` complet (`/api/v1/pieces`…) ; si les routeurs sont montés avec préfixe, vérifier que le chemin résolu reste identique, sinon basculer le test sur `req.originalUrl`. Préserver aussi les parseurs `express.raw` et les limites de taille propres à chaque route d'upload.
+- **Helpers partagés** : ne pas dupliquer `exerciceDeLaSociete` dans chaque routeur — les centraliser dans `http/helpers.ts` (étape 0).
+- **PrismaClient** : aujourd'hui instancié dans `server.ts` **et** dans plusieurs services (`justification.service.ts`, `parametres-legaux.service.ts`, tests). Profiter du découpage pour introduire un singleton `http/prisma.ts` (voir §5) — à traiter comme un chantier distinct pour limiter le risque.
+- **Aucun changement d'URL ni de statut de réponse** : le découpage est purement structurel ; tout écart de comportement constaté par les tests doit être traité comme une régression, pas comme une évolution.
+
+## 5. Chantier connexe (optionnel, à part)
+
+**Singleton Prisma** : créer `http/prisma.ts` exportant une instance unique et la consommer partout (server, services, tests). Bénéfices : fin des multiples `new PrismaClient()`, `$disconnect()` centralisé. À planifier séparément car il touche aux services et aux tests, au-delà du seul découpage de `server.ts`.
+
+## 6. Hors périmètre de ce plan
+
+- Réécriture métier ou changement de contrats d'API.
+- Découpage des `services/*.service.ts` eux-mêmes (certains sont également volumineux, ex. `cloture.service.ts`, `compta.service.ts`) — à évaluer dans un second temps.
+- Les autres chantiers de la PR #40 — **1 (FEC PieceRef/PieceDate)**, **2 (filtrage `societeId` des journaux)**, **3 (harmonisation des chiffres documentaires)** — sont documentés dans `docs/revue-chantiers.md` et font l'objet de PR dédiées ; ils ne sont pas traités ici.
+
+## 7. Positionnement relatif aux autres chantiers (PR #40)
+
+La PR #40 recommande l'ordre de livraison **2 → 1 → 3 → 4** (journaux, FEC, documentation, **découplage en dernier**). Ce plan s'y conforme : le découpage de `server.ts` est un refactoring structurel à risque de régression transverse ; il est pertinent de le réaliser **après** que les contrats ont été sécurisés par :
+
+1. le chantier **2** (journaux) et le point 1 de `review.md` (contrôle `societeId` à la création, déjà livré en PR #39), qui fiabilisent l'isolation multi-sociétés traversée par de nombreuses routes ;
+2. des **tests de caractérisation** par domaine (§3), qui figent les contrats HTTP avant tout déplacement.
+
+En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuvent démarrer en parallèle des chantiers 1–3, car elles ne touchent pas aux routes métier sensibles ; les étapes à risque élevé (écritures, états/exports, pièces) attendront la disponibilité des tests de caractérisation et la stabilisation des chantiers prioritaires.
