@@ -208,24 +208,48 @@ export async function annulerEcriture(id: number, utilisateurId?: number) {
 /** Préfixe du libellé de l'écriture de soldation créée à la clôture (HIS-06) :
  *  exclue des états de gestion (CR comparatif N/N-1) pour restituer l'activité de l'exercice. */
 export const PREFIXE_LIBELLE_SOLDATION_CLOTURE = "Clôture de l'exercice";
+/** Préfixe du libellé de l'écriture de soldation d'une ANNÉE (clôture manuelle HIS-10). */
+export const PREFIXE_LIBELLE_SOLDATION_ANNEE = "Clôture de l'année";
+/** Marqueur du libellé du report à nouveau de clôture manuelle d'année (HIS-10, v1.21) : ce RAN
+ *  sert de solde d'ouverture en vue filtrée N+1 mais est EXCLU du cumulé de l'exercice support. */
+export const MARQUEUR_RAN_CLOTURE_ANNEE = "clôture manuelle de l'année";
 
 export async function balance(exerciceId: number, annee?: number, horsCloture = false) {
-  // Par défaut, la balance d'un exercice ne retient que les écritures datées de son année :
-  // une écriture d'une année passée (ex. 2022) rattachée à l'exercice en cours reste consultable
-  // via le filtre `annee`, mais ne doit pas être comptabilisée dans les états de l'exercice (ex. 2026).
+  // Filtre d'année explicite (annee=2022…) : s'applique à TOUTES les classes — vue « écritures de l'année ».
+  // Vue par défaut (sans annee) : les comptes patrimoniaux (classes 1 à 5 : actif/passif) sont CUMULÉS
+  // sur toutes les années de l'exercice (un emprunt ou un actif acheté en 2022 reste au bilan de 2026) ;
+  // seuls les comptes de gestion (classes 6 et 7) restent limités à l'année de l'exercice, comme avant.
   const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
-  const anneeEff = annee ?? ex?.annee;
+  const anneeExercice = ex?.annee;
   const lignes = await prisma.ligneEcriture.findMany({
     where: {
       ecriture: {
         exerciceId,
         statut: "VALIDEE",
-        // filtre par année de la date d'écriture (JJ/MM/AAAA) — par défaut : année de l'exercice
-        ...(anneeEff ? { date: { endsWith: `/${anneeEff}` } } : {}),
-        // horsCloture : exclut l'écriture de soldation de clôture (comptes 6/7 soldés contre 120),
-        // afin de restituer le compte de résultat de l'exercice clôturé tel qu'avant soldation
-        ...(horsCloture ? { NOT: { libelle: { startsWith: PREFIXE_LIBELLE_SOLDATION_CLOTURE } } } : {}),
+        ...(annee ? { date: { endsWith: `/${annee}` } } : {}),
+        // horsCloture : exclut les écritures de soldation (clôture d'exercice OU clôture manuelle
+        // d'année HIS-10 — comptes 6/7 soldés contre 120), afin de restituer le compte de résultat
+        // de l'exercice/année clôturé(e) tel qu'avant soldation. Le bilan, lui, les conserve (120 au passif).
+        ...(horsCloture
+          ? { NOT: [{ libelle: { startsWith: PREFIXE_LIBELLE_SOLDATION_CLOTURE } }, { libelle: { startsWith: PREFIXE_LIBELLE_SOLDATION_ANNEE } }] }
+          : {}),
       },
+      // sans filtre d'année explicite : classes 1-5 sans limite de date, classes 6/7 année de l'exercice
+      // (v1.21 : le RAN de clôture manuelle d'année est exclu du cumulé — il ne sert que de solde
+      // d'ouverture en vue filtrée N+1 ; sinon il doublerait actif/passif de l'exercice support)
+      ...(annee
+        ? {}
+        : {
+            OR: [
+              ...["1", "2", "3", "4", "5"].map((c) => ({
+                AND: [
+                  { compte: { code: { startsWith: c } } },
+                  { ecriture: { NOT: { libelle: { contains: MARQUEUR_RAN_CLOTURE_ANNEE } } } },
+                ],
+              })),
+              ...(anneeExercice ? [{ ecriture: { date: { endsWith: `/${anneeExercice}` } } }] : []),
+            ],
+          }),
     },
     include: { compte: true },
   });
@@ -299,6 +323,9 @@ export async function grandLivre(exerciceId: number, compteCode?: string, annee?
         statut: "VALIDEE",
         // filtre par année de la date d'écriture (JJ/MM/AAAA) — ex. consultation d'une année passée
         ...(annee && Number.isFinite(annee) ? { date: { endsWith: `/${annee}` } } : {}),
+        // v1.21 : sans filtre d'année (vue cumulée), le RAN de clôture manuelle d'année est exclu :
+        // il restitue les soldes au 31/12/N, déjà présents dans le cumul — sinon solde doublé au 01/01/N+1
+        ...(annee ? {} : { NOT: { libelle: { contains: MARQUEUR_RAN_CLOTURE_ANNEE } } }),
       },
       ...(compteCode
         ? { compte: { code: compteCode } }

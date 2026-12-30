@@ -24,7 +24,7 @@
   <main class="main" id="contenu">
     <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
-      <div><h1>Affectation des écritures bancaires</h1><div class="subtitle">Compte 512 · Banque — 8 écritures à valider · zone brouillard · rapprochement multi-lignes (UC-RAP-01/02)</div></div>
+      <div><h1>Affectation des écritures bancaires</h1><div class="subtitle">Compte 512 · Banque — 9 écritures à valider · zone brouillard · rapprochement multi-lignes (UC-RAP-01/02)</div></div>
       <div>
         <a class="btn btn-secondary small" href="#">Filtres</a>
         <a class="btn btn-secondary small" href="#" aria-pressed="false">Non justifiées (2)</a>
@@ -53,6 +53,7 @@
           <span class="badge neutral">créera un lien PieceEcriture → écriture JUSTIFIEE</span>
         </p>
         <p class="small muted">Documents déposés : <span class="tag">tableau-amortissement-pret-2026.pdf</span> <span class="tag">echeancier-assurance-2026.jpg</span> <span class="tag">releve-fournisseur.pdf</span> <span class="badge ok">3 documents · lecture IA : 12 échéances + lignes fournisseur détectées</span></p>
+        <p class="small"><strong>Exonération versement d'associé (JUS-26/27/28)</strong> : une écriture bancaire dont une ligne impute le compte <code class="account">455</code> (compte courant d'associé) est automatiquement <span class="badge neutral">Exonérée (versement associé → 455)</span> — aucun justificatif requis. Si la détection auto ne s'applique pas, la case « Exonérer manuellement cette écriture » de la ligne positionne <code>exonerationJustificatif</code> (tracé en piste d'audit).</p>
       </div>
       <div class="card">
         <h2>Suggestion IA sur la sélection — ventilation par échéance (AFF-10/AFF-12, UC-RAP-01)</h2>
@@ -130,6 +131,17 @@
           <td><code class="account">411BET</code></td>
           <td><span class="badge ok">Justifiée</span></td>
           <td><span class="badge ok">Rattaché auto (montant/date)</span></td>
+          <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
+          <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
+        </tr>
+        <tr>
+          <td><input type="checkbox"></td>
+          <td>VERSEMENT ASSOCIÉ — APPORT EN COMPTE COURANT</td>
+          <td class="num">+10 000,00</td>
+          <td><code class="account">455</code> compte courant d'associé (D 512 / C 455)</td>
+          <td><code class="account">455ASS</code></td>
+          <td><span class="badge neutral">Exonérée (versement associé → 455)</span></td>
+          <td><span class="badge neutral">Justificatif non requis (JUS-26)</span> <label class="small"><input type="checkbox"> Exonérer manuellement cette écriture (JUS-27)</label></td>
           <td><button type="button" class="ai-chip" aria-label="Suggérer l'affectation par IA pour cette ligne">IA</button></td>
           <td><a class="btn btn-ghost small" href="#">Modifier</a></td>
         </tr>

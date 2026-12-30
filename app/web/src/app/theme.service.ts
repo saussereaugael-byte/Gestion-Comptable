@@ -49,4 +49,10 @@ export class ThemeService {
   init(): Saison {
     return this.appliquer(this.themeChoisi());
   }
+
+  /** Saison actuellement appliquée à l'interface (celle reproduite sur les exports PDF des États). */
+  saisonActive(): Saison {
+    const t = document.documentElement.dataset["theme"];
+    return t === "printemps" || t === "ete" || t === "automne" || t === "hiver" ? t : this.saisonDuJour();
+  }
 }

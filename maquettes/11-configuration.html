@@ -19,7 +19,7 @@
   <main class="main" id="contenu">
     <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
     <div class="topbar">
-      <div><h1>Configuration</h1><div class="subtitle">Clés API et paramètres société — aucune clé n'est codée en dur dans l'application (CFG-01)</div></div>
+      <div><h1>Configuration</h1><div class="subtitle">Clés API et identifiants des services externes uniquement — aucune clé n'est codée en dur dans l'application (CFG-01…06)</div></div>
       <a class="btn btn-primary small" href="#">Enregistrer</a>
     </div>
 
@@ -52,58 +52,50 @@
     </div>
 
     <div class="card">
-      <h2>Paramètres société (CFG-07)</h2>
-      <div class="grid cols-3">
-        <div><label for="fld-4">Dénomination sociale</label><input id="fld-4" autocomplete="organization" type="text" value="[Nom de la société]"></div>
-        <div><label for="fld-5">SIREN</label><input id="fld-5" inputmode="numeric" pattern="[0-9]{9}" aria-describedby="fld-5-note" type="text" value="[9 chiffres]"></div>
-        <div>
-          <label for="fld-6">Type de société (CFG-08)</label><select id="fld-6">
-            <option>Société numérique (commerciale / prestations de services)</option>
-            <option selected>SCI — Société civile immobilière</option>
-          </select>
-          <div class="field-note">Détermine les normes et formulaires applicables (voir encart ci-dessous).</div>
-        </div>
-        <div><label for="fld-7">Forme juridique</label><select id="fld-7"><option>SCI</option><option>SARL</option><option>SAS</option><option>EI / EURL</option></select></div>
-        <div><label for="fld-8">Régime fiscal</label><select id="fld-8"><option>IS — Impôt sur les sociétés</option><option>IR — BIC/BNC (SCI transparente)</option></select></div>
-        <div><label for="fld-9">Régime de TVA</label><select id="fld-9"><option>Réel normal</option><option>Réel simplifié</option><option>Franchise en base</option><option>Non assujetti (location nue SCI)</option></select></div>
-        <div><label for="fld-10">Date d'ouverture de l'exercice</label><input id="fld-10" type="text" value="01/01/2026"></div>
-        <div><label for="fld-11">Seuil d'immobilisation (€ HT)</label><input id="fld-11" type="number" value="500"></div>
-        <div><label for="fld-12">Plan de comptes</label><select id="fld-12"><option>PCG 2026 (exercice ouvert en 2026)</option><option>PCG 2025</option></select></div>
-        <div><label for="fld-13">Guide de comptabilité interne</label><input id="fld-13" type="text" value="guide-interne.md (chargé)"></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2>Normes comptables françaises applicables (CFG-09)</h2>
-      <p class="small muted">Référentiels communs aux deux types de société : PCG (règlement ANC n° 2014-03 modifié) · piste d'audit et FEC (art. L.47 A LPF, normes NF Z 42-020 / NF 20306) · conservation 10 ans (art. L.123-22 C. com.) · facturation électronique (art. 289 CGI, réforme 2026-2027) · TVA (CGI, art. 293 B pour la franchise en base).</p>
+      <h2>Paramètres de contrôle transverses</h2>
       <div class="grid cols-2">
         <div>
-          <h3>Société numérique</h3>
-          <ul class="small">
-            <li>Liasse fiscale 2050-2059 (réel normal IS) ou 2033 (simplifié) + déclaration 2065 (IS) ou 2035/2042 (IR)</li>
-            <li>TVA : CA3 / CA12 selon régime</li>
-            <li>Comptes de résultat par nature (classe 6/7), SIG</li>
-          </ul>
+          <label for="cfg-jus33">Contrôle à la clôture — écritures bancaires non justifiées (JUS-33)</label>
+          <select id="cfg-jus33">
+            <option selected>Alerte tracée (non bloquante)</option>
+            <option>Bloquant</option>
+          </select>
+          <div class="field-note">S'applique aux écritures du compte 512 ; OD et versements d'associés (455) exonérés exclus.</div>
         </div>
         <div>
-          <h3>SCI</h3>
-          <ul class="small">
-            <li>Si option IS : liasse 2072 + 2050-SD ; si IR (transparence) : déclaration 2044 (revenus fonciers) / 2072-C</li>
-            <li>TVA : location nue non assujettie ; location meublée assujettie (CA3/CA12)</li>
-            <li>Comptes spécifiques : 26/27 (titres SCI), 61/70 (loyers), 512 banque, inventaire des biens détenus</li>
-          </ul>
+          <label for="cfg-jus35">Contrôle à la validation — écriture 512 sans pièce (JUS-35)</label>
+          <select id="cfg-jus35">
+            <option selected>Avertissement</option>
+            <option>Aucun</option>
+          </select>
+          <div class="field-note">Avertissement si une écriture du compte 512 est validée sans justificatif.</div>
         </div>
       </div>
     </div>
 
     <div class="card">
-      <h2>Droits &amp; rôles (SOC-06)</h2>
+      <h2>Barème de l'impôt sur les sociétés (HIS-11) · <span class="badge ok">Réservé au rôle Administrateur</span></h2>
+      <p class="field-note">Paramètre légal <strong>national</strong> mémorisé par année d'application (table <code>TrancheIS</code>) — indépendant de la société. Chaque tranche : un <strong>taux</strong>, un <strong>plafond de bénéfice</strong> auquel s'applique ce taux (vide = illimité) et un <strong>seuil de CA HT max</strong> pour en bénéficier (vide = sans limite). Sans tranche enregistrée pour une année, le barème légal en vigueur s'applique (2026 : 15 % jusqu'à 42 500 € si CA HT &lt; 10 695 000 €, puis 25 %).</p>
+      <div class="grid cols-2">
+        <div>
+          <label for="is-annee">Année d'application</label>
+          <input type="number" id="is-annee" value="2026">
+          <div class="field-note"><span class="badge warn">Barème légal par défaut</span> — aucune tranche enregistrée pour cette année.</div>
+        </div>
+      </div>
       <table>
-        <tr><th scope="col">Utilisateur</th><th scope="col">Rôle</th><th scope="col">Dernière connexion</th></tr>
-        <tr><td>Dirigeant</td><td><span class="badge info">Saisie + Validation + Clôture</span></td><td>05/12/2026</td></tr>
-        <tr><td>Expert-comptable externe</td><td><span class="badge neutral">Lecture + validation à distance</span></td><td>04/12/2026</td></tr>
-        <tr><td>Collaborateur</td><td><span class="badge neutral">Saisie seule</span></td><td>03/12/2026</td></tr>
+        <thead><tr><th>Ordre</th><th>Taux (%)</th><th>Plafond de bénéfice (€)</th><th>Seuil CA HT max (€)</th><th></th></tr></thead>
+        <tbody>
+          <tr><td><input type="number" value="1" aria-label="Ordre tranche 1"></td><td><input type="number" step="0.01" value="15" aria-label="Taux tranche 1"></td><td><input type="number" step="0.01" value="42500" aria-label="Plafond tranche 1"></td><td><input type="number" step="0.01" value="10695000" aria-label="Seuil CA tranche 1"></td><td><button class="btn small danger">Supprimer</button></td></tr>
+          <tr><td><input type="number" value="2" aria-label="Ordre tranche 2"></td><td><input type="number" step="0.01" value="25" aria-label="Taux tranche 2"></td><td><input type="number" step="0.01" placeholder="illimité" aria-label="Plafond tranche 2"></td><td><input type="number" step="0.01" placeholder="sans limite" aria-label="Seuil CA tranche 2"></td><td><button class="btn small danger">Supprimer</button></td></tr>
+        </tbody>
       </table>
+      <p><button class="btn small">Ajouter une tranche</button> <button class="btn btn-primary small">Enregistrer le barème 2026</button></p>
+    </div>
+
+    <div class="callout note">
+      <span class="t">Dédoublonnage (SFD v1.11)</span>
+      Cette page ne contient plus les <strong>informations société / organisation</strong> (dénomination, SIREN, forme juridique, régimes, type de société, seuil d'immobilisation, plan de comptes, guide interne), ni les <strong>normes comptables applicables</strong>, ni le tableau des <strong>droits &amp; rôles</strong> : ces informations sont exclusivement dans la page <a href="15-organisation.html"><strong>Organisation</strong></a> (SFD §6.12, ORG-01/04/05).
     </div>
   </main>
 </div>

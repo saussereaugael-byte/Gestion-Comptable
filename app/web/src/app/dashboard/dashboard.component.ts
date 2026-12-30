@@ -101,11 +101,31 @@ import { ApiService } from "../api.service";
       <p *ngIf="!barres.length" class="muted">Pas d'exercice précédent à comparer.</p>
     </section>
 
+    <section aria-labelledby="t-aging" *ngIf="aging">
+      <h2 id="t-aging">Aging des créances (411) et dettes (401) — lignes non lettrées (TRV-05)</h2>
+      <table>
+        <caption class="muted">Soldes par ancienneté à aujourd'hui</caption>
+        <tr><th scope="col">Tranche</th><th scope="col" class="num">Créances</th><th scope="col" class="num">Dettes</th></tr>
+        <tr *ngFor="let b of aging.creances.buckets; let i = index">
+          <td>{{ b.tranche }} j</td>
+          <td class="num">{{ b.montant | number: '1.2-2' }} €</td>
+          <td class="num">{{ aging.dettes.buckets[i].montant | number: '1.2-2' }} €</td>
+        </tr>
+        <tr><th scope="row">Total</th><td class="num">{{ aging.creances.total | number: '1.2-2' }} €</td><td class="num">{{ aging.dettes.total | number: '1.2-2' }} €</td></tr>
+      </table>
+    </section>
+
     <section aria-labelledby="t-alertes">
       <h2 id="t-alertes">Alertes</h2>
       <ul>
         <li *ngFor="let a of alertes">{{ a }}</li>
-        <li *ngIf="!alertes.length" class="muted">Aucune alerte.</li>
+        <li *ngIf="compteursJus && compteursJus.nonJustifiees > 0" class="warn">
+          {{ compteursJus.nonJustifiees }} écriture(s) bancaire(s) non justifiée(s) (JUS-32) — <a routerLink="/ecritures">voir</a>
+        </li>
+        <li *ngIf="compteursJus && compteursJus.aTransmettre > 0">
+          {{ compteursJus.aTransmettre }} lot(s) de justificatifs à transmettre (JUS-30)
+        </li>
+        <li *ngIf="!alertes.length && !compteursJus?.nonJustifiees && !compteursJus?.aTransmettre" class="muted">Aucune alerte.</li>
       </ul>
     </section>
 
@@ -143,6 +163,10 @@ export class DashboardComponent implements OnInit {
   dettes = 0;
   alertes: string[] = [];
   statut = "";
+  /** TRV-05 avancé : aging créances/dettes + alertes du tableau de bord. */
+  aging: any = null;
+  /** JUS-32 : compteurs de justification (écritures non justifiées, lots à transmettre). */
+  compteursJus: { nonJustifiees: number; aTransmettre: number } | null = null;
 
   // Graphique 1 : courbe mensuelle du compte 512
   courbe: { x: number; y: number; solde: number; label: string }[] = [];
@@ -206,6 +230,15 @@ export class DashboardComponent implements OnInit {
         this.api.flux("A_AFFECTER").subscribe({
           next: (r: any) => (this.fluxEnAttente = (r.flux ?? []).length),
         });
+        // TRV-05 avancé : aging + alertes ; JUS-32 : compteurs de justification
+        this.api.agingTdb(id).subscribe({ next: (r: any) => {
+          this.aging = r.aging;
+          for (const a of r.alertes ?? []) this.alertes.push(a.message);
+        }, error: () => {} });
+        this.api.compteursJustification(id).subscribe({
+          next: (r: any) => (this.compteursJus = r.compteurs),
+          error: () => {},
+        });
         // comparaison N vs première année passée constatée dans les écritures (ex. 2022)
         const anneesPassees = ((r.anneesEcritures ?? []) as number[]).filter((a) => a !== this.exercice.annee);
         this.api.comparaison([], anneesPassees).subscribe({
@@ -240,16 +273,26 @@ export class DashboardComponent implements OnInit {
         this.calculerChargesPostes(cr.lignes ?? []);
       },
     });
-    this.api.grandLivre(exerciceId, "512", annee).subscribe({
+    // grand-livre 512 SANS filtre d'année : les lignes des années passées servent à calculer
+    // le solde d'ouverture (solde reporté au 31/12/N-1) d'où démarre la courbe de l'année affichée
+    this.api.grandLivre(exerciceId, "512").subscribe({
       next: (r: any) => this.calculerCourbeTresorerie((r.grandLivre ?? r ?? []) as any[]),
       error: () => (this.courbe = []),
     });
   }
 
-  /** Graphique 1 : solde cumulé du 512 par mois de l'année affichée (dernier solde du mois, reporté). */
+  /** Graphique 1 : solde cumulé du 512 par mois de l'année affichée (dernier solde du mois, reporté).
+   *  La courbe démarre du solde reporté de l'année précédente (31/12/N-1, ex. RAN de clôture d'année)
+   *  et non de 0 ; la ligne est lissée (Catmull-Rom → courbes de Bézier) pour un effet courbe. */
   private calculerCourbeTresorerie(lignes: any[]): void {
     const annee = this.anneeSelectionnee;
     if (!annee) return;
+    // solde d'ouverture = dernier solde du 512 antérieur au 01/01/annee (lignes triées chronologiquement)
+    let courant = 0;
+    for (const l of lignes) {
+      const d = String(l.date ?? "");
+      if (Number(d.split("/")[2]) < annee) courant = Number(l.solde ?? 0);
+    }
     const parMois = new Map<number, number>();
     for (const l of lignes) {
       if (!String(l.date ?? "").endsWith(`/${annee}`)) continue; // cohérent avec la comptabilisation limitée à l'année de l'exercice
@@ -257,7 +300,6 @@ export class DashboardComponent implements OnInit {
       parMois.set(m, Number(l.solde ?? 0)); // lignes triées chronologiquement : le dernier solde du mois l'emporte
     }
     const soldes: number[] = [];
-    let courant = 0;
     const pts: { x: number; y: number; solde: number; label: string }[] = [];
     for (let m = 1; m <= 12; m++) {
       if (parMois.has(m)) courant = parMois.get(m)!;
@@ -274,8 +316,27 @@ export class DashboardComponent implements OnInit {
       p.y = y(p.solde);
     });
     this.courbe = pts;
-    this.lignePath = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+    this.lignePath = this.lisser(pts);
     this.airePath = `${this.lignePath} L${pts[11].x.toFixed(1)},${this.yZero.toFixed(1)} L${pts[0].x.toFixed(1)},${this.yZero.toFixed(1)} Z`;
+  }
+
+  /** Lissage Catmull-Rom : chemin SVG en courbes de Bézier cubiques passant par tous les points. */
+  private lisser(pts: { x: number; y: number }[]): string {
+    if (pts.length === 0) return "";
+    if (pts.length === 1) return `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const c1x = p1.x + (p2.x - p0.x) / 6;
+      const c1y = p1.y + (p2.y - p0.y) / 6;
+      const c2x = p2.x - (p3.x - p1.x) / 6;
+      const c2y = p2.y - (p3.y - p1.y) / 6;
+      d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
   }
 
   /** Graphique 2 : donut des charges par poste (2 premiers chiffres du compte). */

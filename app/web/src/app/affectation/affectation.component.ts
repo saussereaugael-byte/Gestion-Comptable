@@ -88,7 +88,7 @@ interface LigneEdit {
           Date
           <span class="chevrons" aria-hidden="true"><span class="chev" [class.actif]="triDate === 'asc'">▲</span><span class="chev" [class.actif]="triDate === 'desc'">▼</span></span>
         </th><th scope="col">Libellé</th><th scope="col" class="num">Montant</th>
-        <th scope="col">Pièce</th><th scope="col">Statut</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
+        <th scope="col">Pièce</th><th scope="col">Statut</th><th scope="col">Justification (JUS-10/12)</th><th scope="col">Suggestion</th><th scope="col">Affectation</th>
       </tr>
       <tr *ngFor="let f of fluxAffiches()" [class.selected]="contexteId === f.id">
         <td><input type="checkbox" [checked]="selection.has(f.id)" (change)="toggle(f.id)" [attr.aria-label]="'Sélectionner le flux ' + f.reference"></td>
@@ -99,6 +99,23 @@ interface LigneEdit {
         <td>{{ f.pieceNom ? '📎 ' + f.pieceNom : '—' }}</td>
         <td>
           <span class="badge" [class.ok]="f.statut === 'AFFECTE'" [class.warn]="f.statut === 'A_AFFECTER'">{{ f.statut }}</span>
+        </td>
+        <td>
+          <ng-container *ngIf="f.ecriture as ecr">
+            <span class="badge"
+                  [class.ok]="ecr.statutJustification === 'JUSTIFIEE'"
+                  [class.ko]="ecr.statutJustification === 'NON_JUSTIFIEE'"
+                  [class.neutral]="ecr.statutJustification === 'EXONEREE'">
+              {{ ecr.statutJustification === 'JUSTIFIEE' ? 'Justifiée' : ecr.statutJustification === 'NON_JUSTIFIEE' ? 'Non justifiée' : 'Exonérée' + (ecr.exonerationJustificatif ? ' (versement associé → 455)' : '') }}
+            </span>
+            <!-- JUS-27 : dérogation manuelle si la détection auto (compte 455) ne s'applique pas -->
+            <label *ngIf="ecr.statutJustification === 'NON_JUSTIFIEE'" class="small">
+              <input type="checkbox" [checked]="ecr.exonerationJustificatif"
+                     (change)="basculerExoneration(ecr)" />
+              Exonérer cette écriture (versement d'associé)
+            </label>
+          </ng-container>
+          <span *ngIf="!f.ecriture" class="muted">—</span>
         </td>
         <td>
           <span *ngIf="f.suggestion" class="badge ok">{{ parseSug(f.suggestion).source }}</span>
@@ -230,6 +247,18 @@ export class AffectationComponent implements OnInit {
   libelleMasse = "";
 
   constructor(private api: ApiService) {}
+
+  /** JUS-27 : case « Exonérer cette écriture (versement d'associé) » — dérogation tracée en piste d'audit. */
+  basculerExoneration(ecr: any): void {
+    const cible = !ecr.exonerationJustificatif;
+    this.api.exonerationEcriture(ecr.id, cible, cible ? "versement d'associé non détecté automatiquement" : "").subscribe({
+      next: (r: any) => {
+        ecr.exonerationJustificatif = cible;
+        ecr.statutJustification = r.statutJustification ?? (cible ? "EXONEREE" : ecr.statutJustification);
+      },
+      error: () => undefined,
+    });
+  }
 
   ngOnInit(): void {
     this.api.exercices().subscribe((r: any) => {

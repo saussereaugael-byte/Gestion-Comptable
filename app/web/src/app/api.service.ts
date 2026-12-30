@@ -74,11 +74,16 @@ export class ApiService {
   validerSelection(exerciceId: number, ids: number[], lignesParFlux?: Record<number, any[]>) {
     return this.http.post(`${this.base}/flux/valider-selection`, { exerciceId, ids, ...(lignesParFlux ? { lignesParFlux } : {}) }, { headers: this.headers() });
   }
-  uploadPiece(file: File, fluxId?: number, ecritureId?: number) {
+  uploadPiece(file: File, fluxId?: number, ecritureId?: number, categorie?: string) {
     const q = new URLSearchParams({ nom: file.name });
     if (fluxId) q.set("fluxId", String(fluxId));
     if (ecritureId) q.set("ecritureId", String(ecritureId));
+    if (categorie) q.set("categorie", categorie);
     return this.http.post(`${this.base}/pieces?${q.toString()}`, file, { headers: this.headers() });
+  }
+  /** JUS-36 : justification en masse — une PJ rattachée à toutes les écritures sélectionnées. */
+  justifierSelection(ids: number[], pieceId: number) {
+    return this.http.post(`${this.base}/ecritures/justifier-selection`, { ids, pieceId }, { headers: this.headers() });
   }
   pieces(fluxId?: number, ecritureId?: number) {
     const q = new URLSearchParams();
@@ -121,11 +126,23 @@ export class ApiService {
     if (annees?.length) q.set("annees", annees.join(","));
     return this.http.get(`${this.base}/etats/comparaison?${q.toString()}`, { headers: this.headers() });
   }
+  /** HIS-10 : clôture manuelle (rattrapage) d'une année passée — aucun nouvel exercice ouvert. */
+  cloturerAnnee(exerciceId: number, annee: number, dateCloture?: string) {
+    return this.http.post(`${this.base}/exercices/${exerciceId}/cloturer-annee`, { annee, ...(dateCloture ? { dateCloture } : {}) }, { headers: this.headers() });
+  }
   cloturerExercice(id: number, dateCloture: string) {
     return this.http.post(`${this.base}/exercices/${id}/cloturer`, { dateCloture }, { headers: this.headers() });
   }
   deverrouillerExercice(id: number, motif: string) {
     return this.http.post(`${this.base}/exercices/${id}/deverrouiller`, { motif }, { headers: this.headers() });
+  }
+  /** Barème IS paramétrable (paramètre légal national, HIS-11) : tranches effectives d'une année d'application. */
+  getBaremeIS(annee: number) {
+    return this.http.get(`${this.base}/bareme-is?annee=${annee}`, { headers: this.headers() });
+  }
+  /** Remplace les tranches d'une année d'application (réservé ADMINISTRATEUR). */
+  putBaremeIS(anneeApplication: number, tranches: any[]) {
+    return this.http.put(`${this.base}/bareme-is`, { anneeApplication, tranches }, { headers: this.headers() });
   }
 
   // ---------- P2 : banque (BAN), TVA, FE, EDI, TOTP, configuration ----------
@@ -194,8 +211,29 @@ export class ApiService {
   exportCRCsv(exerciceId: number, annee?: number) {
     return this.http.get(`${this.base}/exports/compte-de-resultat?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}&format=csv`, { headers: this.headers(), responseType: "text" });
   }
-  exportCRPdf(exerciceId: number, annee?: number) {
-    return this.http.get(`${this.base}/exports/compte-de-resultat?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}&format=pdf`, { headers: this.headers(), responseType: "blob" });
+  exportCRPdf(exerciceId: number, annee?: number, theme?: string) {
+    return this.http.get(`${this.base}/exports/compte-de-resultat?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}&format=pdf${theme ? `&theme=${theme}` : ""}`, { headers: this.headers(), responseType: "blob" });
+  }
+  // Maquette 17 : exports Bilan détaillé et Bilan + Résultat — `theme` = saison active reproduite sur le PDF
+  exportBilan(exerciceId: number, format: "pdf" | "csv", annee?: number, theme?: string, annees?: number[]): Observable<any> {
+    const q = new URLSearchParams({ exerciceId: String(exerciceId), format });
+    if (annee) q.set("annee", String(annee));
+    if (annees?.length) q.set("annees", annees.join(","));
+    if (theme) q.set("theme", theme);
+    const url = `${this.base}/exports/bilan?${q.toString()}`;
+    return format === "pdf"
+      ? this.http.get(url, { headers: this.headers(), responseType: "blob" })
+      : this.http.get(url, { headers: this.headers(), responseType: "text" });
+  }
+  exportBilanComplet(exerciceId: number, format: "pdf" | "csv", annee?: number, theme?: string, annees?: number[]): Observable<any> {
+    const q = new URLSearchParams({ exerciceId: String(exerciceId), format });
+    if (annee) q.set("annee", String(annee));
+    if (annees?.length) q.set("annees", annees.join(","));
+    if (theme) q.set("theme", theme);
+    const url = `${this.base}/exports/bilan-complet?${q.toString()}`;
+    return format === "pdf"
+      ? this.http.get(url, { headers: this.headers(), responseType: "blob" })
+      : this.http.get(url, { headers: this.headers(), responseType: "text" });
   }
 
   clesStatut() { return this.http.get(`${this.base}/configuration/cles/statut`, { headers: this.headers() }); }
@@ -212,6 +250,53 @@ export class ApiService {
   }
   changerMotDePasse(ancien: string, nouveau: string) {
     return this.http.post(`${this.base}/auth/changer-mot-de-passe`, { ancien, nouveau }, { headers: this.headers() });
+  }
+
+  // ---------- JUS (SFD §6.14) ----------
+  ecrituresJustification(exerciceId: number, justification: string) {
+    return this.http.get(`${this.base}/ecritures?exerciceId=${exerciceId}&justification=${justification}`, { headers: this.headers() });
+  }
+  exonerationEcriture(id: number, exoneration: boolean, motif = "") {
+    return this.http.put(`${this.base}/ecritures/${id}/exoneration`, { exoneration, motif }, { headers: this.headers() });
+  }
+  compteursJustification(exerciceId: number) {
+    return this.http.get(`${this.base}/justificatifs/compteurs?exerciceId=${exerciceId}`, { headers: this.headers() });
+  }
+  lotsTransmission() { return this.http.get(`${this.base}/justificatifs/lots`, { headers: this.headers() }); }
+  creerLot(nom: string, ecritureIds: number[]) {
+    return this.http.post(`${this.base}/justificatifs/lots`, { nom, ecritureIds }, { headers: this.headers() });
+  }
+  transmettreLot(id: number, accuse?: string) {
+    return this.http.post(`${this.base}/justificatifs/lots/${id}/transmettre`, accuse ? { accuse } : {}, { headers: this.headers() });
+  }
+  pieceEcritures(pieceId: number) { return this.http.get(`${this.base}/pieces/${pieceId}/ecritures`, { headers: this.headers() }); }
+  rattacherPieceEcritures(pieceId: number, ecritureIds: number[]) {
+    return this.http.post(`${this.base}/pieces/${pieceId}/ecritures`, { ecritureIds }, { headers: this.headers() });
+  }
+
+  // ---------- Organisation (SFD §6.12) + habilitations (SFD §6.13) ----------
+  organisation() { return this.http.get(`${this.base}/organisation`, { headers: this.headers() }); }
+  /** ORG-03 : chargement manuel du guide de comptabilité interne (HTML/PDF textuel/TXT, rôle CLÔTURE). */
+  chargerGuide(file: File) {
+    return this.http.post(`${this.base}/organisation/guide?nom=${encodeURIComponent(file.name)}`, file, { headers: this.headers() });
+  }
+  utilisateurs() { return this.http.get(`${this.base}/utilisateurs`, { headers: this.headers() }); }
+  setRoleUtilisateur(id: number, role: string) {
+    return this.http.put(`${this.base}/utilisateurs/${id}/role`, { role }, { headers: this.headers() });
+  }
+  register(email: string, password: string) { return this.http.post(`${this.base}/auth/register`, { email, password }); }
+  demandesAdmin() { return this.http.get(`${this.base}/admin/demandes`, { headers: this.headers() }); }
+  decisionDemande(id: number, decision: "VALIDER" | "REFUSER") {
+    return this.http.put(`${this.base}/admin/demandes/${id}`, { decision }, { headers: this.headers() });
+  }
+  motDePasseOublie(email: string) { return this.http.post(`${this.base}/auth/mot-de-passe-oublie`, { email }); }
+  reinitialiserMdp(token: string, nouveau: string) {
+    return this.http.post(`${this.base}/auth/reinitialiser`, { token, nouveau });
+  }
+
+  // ---------- TRV-05 avancé ----------
+  agingTdb(exerciceId: number, annee?: number) {
+    return this.http.get(`${this.base}/tableaux-de-bord/aging?exerciceId=${exerciceId}${annee ? `&annee=${annee}` : ""}`, { headers: this.headers() });
   }
   loginTotp(email: string, password: string, totp?: string) {
     return this.http.post(`${this.base}/auth/login`, { email, password, ...(totp ? { totp } : {}) });

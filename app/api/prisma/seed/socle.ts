@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { readFileSync, readdirSync, existsSync } from "fs";
 
 import { join } from "path";
 
@@ -36,6 +36,19 @@ export const JOURNAUX_STANDARDS = [
   ["OD", "Opérations diverses"],
 ] as const;
 
+/** Résout le fichier de plan PCG pour une année d'exercice (DOC-06, multi-versions). */
+export function fichierPlanPour(annee: number): { fichier: string; version: string } {
+  const dispo = readdirSync(__dirname)
+    .map((f) => /^pcg-(\d{4})\.csv$/.exec(f)?.[1])
+    .filter((v): v is string => !!v)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const exact = dispo.find((v) => v === annee);
+  const inferieures = dispo.filter((v) => v <= annee);
+  const retenu = exact ?? inferieures[inferieures.length - 1] ?? dispo[0];
+  return { fichier: `pcg-${retenu}.csv`, version: String(retenu) };
+}
+
 export async function creerSocleSociete(
   prisma: PrismaClient,
   societeId: number,
@@ -49,6 +62,11 @@ export async function creerSocleSociete(
     });
   }
 
+  // DOC-06 : version du plan PCG selon la date d'ouverture de l'exercice.
+  // Si `pcg-<annee>.csv` n'existe pas, on retombe sur la version disponible la plus
+  // proche (plus grande année <= annee, sinon la plus petite disponible) — le label
+  // planVersion tracé est celui du fichier réellement chargé.
+  const plan = fichierPlanPour(annee);
   const exercice = await prisma.exercice.upsert({
     where: { societeId_annee: { societeId, annee } },
     update: {},
@@ -56,11 +74,11 @@ export async function creerSocleSociete(
       societeId,
       annee,
       dateOuverture: `01/01/${annee}`,
-      planVersion: String(annee),
+      planVersion: plan.version,
     },
   });
 
-  const csv = readFileSync(join(__dirname, `pcg-${annee}.csv`), "utf8");
+  const csv = readFileSync(join(__dirname, plan.fichier), "utf8");
   const lines = csv.split(/\r?\n/).filter((l) => l.trim().length > 0);
   const header = parseCsvLine(lines[0]);
   const idx = Object.fromEntries(header.map((h, i) => [h, i]));

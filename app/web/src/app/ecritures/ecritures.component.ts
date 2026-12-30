@@ -22,6 +22,12 @@ import { ApiService } from "../api.service";
         <button class="btn-primary" (click)="validerMasse()" [disabled]="selection.size === 0">
           Valider la sélection ({{ selection.size }})
         </button>
+        <!-- JUS-36 : justification en masse — on dépose une PJ puis on la rattache à toute la sélection -->
+        <button class="btn-primary" (click)="inputPj.click()" [disabled]="selection.size === 0"
+          aria-label="Justifier la sélection : déposer une pièce justificative rattachée à toutes les écritures sélectionnées">
+          📎 Justifier la sélection ({{ selection.size }})
+        </button>
+        <input #inputPj type="file" class="sr-only" (change)="justifierSelection(inputPj)" aria-hidden="true" tabindex="-1" />
       </nav>
     </header>
     <p class="muted">Exercice {{ exerciceId }} — {{ ecritures.length }} écriture(s)</p>
@@ -40,6 +46,13 @@ import { ApiService } from "../api.service";
         <option *ngFor="let a of annees" [ngValue]="a">{{ a }}</option>
       </select>
       <span *ngIf="filtreAnnee" class="badge warn">Année {{ filtreAnnee }} active</span>
+      <label for="filtre-justification">Justification (JUS-13) :</label>
+      <select id="filtre-justification" [(ngModel)]="filtreJustification" (ngModelChange)="chargerEcritures()">
+        <option [ngValue]="null">Toutes</option>
+        <option value="NON_JUSTIFIEE">Non justifiées</option>
+        <option value="JUSTIFIEE">Justifiées</option>
+        <option value="EXONEREE">Exonérées</option>
+      </select>
     </p>
     <p role="status" aria-live="polite" class="muted">{{ statut }}</p>
     <table>
@@ -52,7 +65,7 @@ import { ApiService } from "../api.service";
           <span class="chevrons" aria-hidden="true"><span class="chev" [class.actif]="triDate === 'asc'">▲</span><span class="chev" [class.actif]="triDate === 'desc'">▼</span></span>
         </th><th scope="col">Journal</th><th scope="col">Libellé</th>
         <th scope="col">Compte affecté (hors banque)</th><th scope="col">Tiers</th>
-        <th scope="col">Statut</th><th scope="col" class="num">Montant</th><th scope="col"></th>
+        <th scope="col">Statut</th><th scope="col">Justification (JUS-10/12)</th><th scope="col" class="num">Montant</th><th scope="col"></th>
       </tr>
       <tr *ngFor="let e of ecrituresAffichees()">
         <td><input type="checkbox" [checked]="selection.has(e.id)" (change)="toggle(e.id)" [attr.aria-label]="'Sélectionner ' + e.numero"></td>
@@ -69,6 +82,14 @@ import { ApiService } from "../api.service";
         </td>
         <td>{{ auxiliaireDe(e) || '—' }}</td>
         <td><span class="badge" [class.ok]="e.statut === 'VALIDEE'" [class.warn]="e.statut === 'BROUILLARD'">{{ e.statut }}</span></td>
+        <td>
+          <span class="badge"
+                [class.ok]="e.statutJustification === 'JUSTIFIEE'"
+                [class.ko]="e.statutJustification === 'NON_JUSTIFIEE'"
+                [class.neutral]="e.statutJustification === 'EXONEREE'">
+            {{ e.statutJustification === 'JUSTIFIEE' ? 'Justifiée' : e.statutJustification === 'NON_JUSTIFIEE' ? 'Non justifiée' : (e.exonerationJustificatif || lignesEn455(e) ? 'Exonérée (versement associé → 455)' : 'Exonérée') }}
+          </span>
+        </td>
         <td class="num">{{ total(e) | number: '1.2-2' }} €</td>
         <td>
           <button *ngIf="e.statut === 'BROUILLARD'" class="btn-small" (click)="valider(e.id)">Valider</button>
@@ -87,20 +108,27 @@ export class EcrituresComponent implements OnInit {
   filtreTiers = "";
   filtreCompte = "";
   filtreAnnee: number | null = null;
+  /** exerciceId transmis par la page de départ (États/Balance) — prioritaire sur l'exercice par défaut. */
+  exerciceIdParam: number | null = null;
   annees: number[] = [];
+  /** JUS-13 : filtre par état de justification (NON_JUSTIFIEE / JUSTIFIEE / EXONEREE). */
+  filtreJustification: string | null = null;
 
   constructor(private api: ApiService, private route: ActivatedRoute) {}
 
   ngOnInit(): void {
-    // préfiltres éventuels depuis l'URL (ex. clic sur un montant du compte de résultat : ?compte=62&annee=2022)
+    // préfiltres éventuels depuis l'URL (ex. clic sur un montant du compte de résultat : ?compte=62&annee=2022&exerciceId=1)
     this.route.queryParamMap.subscribe((qp) => {
       this.filtreCompte = qp.get("compte") ?? this.filtreCompte;
       this.filtreTiers = qp.get("aux") ?? this.filtreTiers;
       const a = qp.get("annee");
       if (a) this.filtreAnnee = Number(a);
+      const ex = qp.get("exerciceId");
+      if (ex && Number.isFinite(Number(ex))) this.exerciceIdParam = Number(ex);
     });
     this.api.exercices().subscribe((r: any) => {
-      this.exerciceId = r.exercices[0]?.id ?? 0;
+      // le filtre de départ (redirection depuis États/Balance) prime sur l'exercice par défaut
+      this.exerciceId = this.exerciceIdParam ?? r.exercices[0]?.id ?? 0;
       this.annees = r.anneesEcritures ?? [];
       this.chargerEcritures();
     });
@@ -109,6 +137,7 @@ export class EcrituresComponent implements OnInit {
   /** Filtres courants transmis dans l'URL du formulaire d'édition pour être conservés au retour. */
   get filtresQueryParams(): Record<string, any> {
     const q: Record<string, any> = {};
+    if (this.exerciceId) q["exerciceId"] = this.exerciceId;
     if (this.filtreTiers.trim()) q["aux"] = this.filtreTiers.trim();
     if (this.filtreCompte.trim()) q["compte"] = this.filtreCompte.trim();
     if (this.filtreAnnee) q["annee"] = this.filtreAnnee;
@@ -170,13 +199,20 @@ export class EcrituresComponent implements OnInit {
    *  triées par date selon le tri demandé (défaut : plus récent en haut). */
   ecrituresAffichees(): any[] {
     const q = this.filtreTiers.trim().toLowerCase();
-    const filtres = q
+    let filtres = q
       ? this.ecritures.filter((e) =>
           this.auxiliaireDe(e).toLowerCase().includes(q) || (e.libelle ?? "").toLowerCase().includes(q)
         )
       : [...this.ecritures];
+    // JUS-13 : filtre « non justifiées » / état de justification
+    if (this.filtreJustification) filtres = filtres.filter((e) => e.statutJustification === this.filtreJustification);
     const sens = this.triDate === "desc" ? -1 : 1;
     return filtres.sort((a, b) => sens * (this.cleDate(a.date).localeCompare(this.cleDate(b.date)) || (b.id - a.id) * sens));
+  }
+
+  /** JUS-28 : badge « versement associé → 455 » si une ligne impute le compte 455. */
+  lignesEn455(e: any): boolean {
+    return (e.lignes ?? []).some((l: any) => String(l.compte?.code ?? "").startsWith("455"));
   }
 
   toggle(id: number): void {
@@ -206,6 +242,35 @@ export class EcrituresComponent implements OnInit {
   }
 
   /** Validation en masse des écritures sélectionnées (une erreur n'empêche pas les autres). */
+  /** JUS-36 : dépose la PJ choisie puis la rattache à toutes les écritures sélectionnées
+   *  (bouton « Justifier la sélection ») — chaque écriture passe JUSTIFIEE. */
+  justifierSelection(input: HTMLInputElement): void {
+    const fichier = input.files?.[0];
+    if (!fichier || this.selection.size === 0) return;
+    const ids = [...this.selection];
+    this.statut = `Dépôt de ${fichier.name} puis justification de ${ids.length} écriture(s)…`;
+    this.api.uploadPiece(fichier, undefined, undefined, "JUSTIFICATIF_COMMUN").subscribe({
+      next: (r: any) => {
+        const pieceId = r.piece.id;
+        this.api.justifierSelection(ids, pieceId).subscribe({
+          next: (r2: any) => {
+            this.statut = `${r2.justifiees.length} écriture(s) justifiée(s) par ${fichier.name} (JUS-36)`;
+            for (const id of r2.justifiees) this.majStatutLocal(id, this.ecritures.find((e) => e.id === id)?.statut ?? "");
+            // met à jour le badge de justification localement
+            for (const e of this.ecritures) if (r2.justifiees.includes(e.id)) e.statutJustification = "JUSTIFIEE";
+            this.selection.clear();
+            input.value = "";
+          },
+          error: (err) => (this.statut = "Justification refusée : " + (err?.error?.message ?? err?.message ?? err?.status)),
+        });
+      },
+      error: (err) => {
+        this.statut = "Dépôt de la pièce refusé : " + (err?.error?.message ?? err?.message ?? err?.status);
+        input.value = "";
+      },
+    });
+  }
+
   validerMasse(): void {
     const ids = [...this.selection];
     this.statut = `Validation de ${ids.length} écriture(s)…`;

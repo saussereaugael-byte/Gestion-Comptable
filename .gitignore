@@ -5,3 +5,7 @@ app/api/prisma/dev.db-journal
 app/api/.env
 app/web/.angular/
 *.log
+app/api/prisma/test.db
+app/api/prisma/test.db-journal
+app/api/prisma/seed/reset-gael-asel.ts
+app/api/dev.db

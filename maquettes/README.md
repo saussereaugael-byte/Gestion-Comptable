@@ -35,11 +35,13 @@ Contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) pour les 4 pal
 | `08-facturation-electronique.html` | Facturation électronique (FE-01…06) |
 | `09-tva.html` | TVA activable / désactivable (TVA-01…06) |
 | `10-edi-fiscal.html` | EDI fiscal annuel (EDI-01…09) |
-| `11-configuration.html` | Clés API + **type de société (société numérique / SCI)** + normes applicables (CFG-01…09) |
+| `11-configuration.html` | **Clés API et identifiants des services externes uniquement** (CFG-01…06) — depuis la v1.11 (SFD), les informations société/organisation, le type de société, les normes comptables et les droits & rôles ne figurent plus ici mais dans `15-organisation.html` |
 | `12-facturation-clients.html` | Facturation clients (TRV-01) |
 | `13-comparaison-exercices.html` | **Comparaison d'exercices** : structure conforme au compte de résultats annuel (liasse 2052), 5 exercices 2026→2022, SIG inclus (HIS-02) |
 | `14-accessibilite.html` | Déclaration d'accessibilité RGAA v4.1.2 + plan du site (ACC-01…08) |
-| `15-organisation.html` | Page **Organisation** (SFD §6.12 v1.10, ORG-01…06) : informations société + récupération auto SIRET/SIREN + utilisateur actif (ORG-01/02), **lecture seule** du guide de comptabilité interne (ORG-03), normes comptables applicables (ORG-04, reprend CFG-09), et tableau des **droits & rôles** listant tous les utilisateurs de la société avec édition des rôles par le dirigeant (rôle CLÔTURE) (ORG-05) |
+| `15-organisation.html` | Page **Organisation** (SFD §6.12 v1.10, ORG-01…06) — **seule page** (depuis la v1.11) portant les informations société + récupération auto SIRET/SIREN + utilisateur actif (ORG-01/02), **lecture seule** du guide de comptabilité interne (ORG-03), normes comptables applicables (ORG-04, ex-CFG-09) et tableau des **droits & rôles** avec édition des rôles par le dirigeant (rôle CLÔTURE) (ORG-05) |
+| `16-compte-de-resultats-export.html` | Export PDF « Compte de résultats » — comparatif N/N-1, formalisme maquette de restitution |
+| `17-etats-bilan-complet.html` | **Volet Bilan détaillé** (niveau compte, comme le CR) + exports **Bilan (PDF/CSV)** et **« Bilan + Résultat »** (un seul PDF multi-sections, défaut année page + N-1, `annees=` pour plusieurs bilans), PDF rendus dans le **visuel saisonnier actif** de l'utilisateur |
 
 ## Accessibilité (RGAA v4.1.2, niveau AA)
 

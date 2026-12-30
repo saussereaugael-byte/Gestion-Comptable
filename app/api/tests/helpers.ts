@@ -8,6 +8,12 @@ export const TEST_EMAIL = "test@compta.local";
 export const TEST_PASSWORD = "Test-1234!x";
 
 /**
+ * SIREN de l'environnement réel (SCI GAEL & ASEL) : INTERDIT dans tous les jeux
+ * de tests et fixtures (voir plan-de-tests §5 et tests/setup-global.ts).
+ */
+export const SIREN_INTERDIT = "909130999";
+
+/**
  * Socle de test autonome : la base peut être vide (plus de compte de démo seedé).
  * - upsert la société « Societe Test » (siren 000000001)
  * - crée journaux + exercice 2026 + plan comptable PCG 2026 via creerSocleSociete

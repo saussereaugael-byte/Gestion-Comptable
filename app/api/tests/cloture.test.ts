@@ -148,13 +148,27 @@ describe("HIS-05 — Exports par exercice", () => {
 });
 
 describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", () => {
-  it("clôture l'exercice : IS 25 % (175 €), soldation 6/7 contre 120, verrouillage, exercice 2028 + report à nouveau", async () => {
+  it("garde-fou : dateCloture hors année de l'exercice → 422, exercice non verrouillé (ex. filtre 2022 actif côté front)", async () => {
+    const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set(H()).send({ dateCloture: "31/12/2022" });
+    expect(r.status).toBe(422);
+    expect(r.body.code).toBe("DATE_CLOTURE_HORS_EXERCICE");
+    const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+    expect(ex.verrouille).toBe(false);
+    expect(ex.dateCloture).toBeNull();
+  });
+
+  it("clôture l'exercice : IS 15 % (105 € car CA < 10 695 000 €), soldation 6/7 contre 120, verrouillage, exercice 2028 + report à nouveau", async () => {
     const r = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set(H()).send({ dateCloture: "31/12/2027" });
     expect(r.status).toBe(200);
     expect(r.body.exercice.verrouille).toBe(true);
-    expect(r.body.resultat).toBeCloseTo(525, 2); // 700 - 175 d'IS
+    expect(r.body.resultat).toBeCloseTo(595, 2); // 700 - 105 d'IS (taux réduit 15 %)
     expect(r.body.exerciceSuivant).toBeTruthy();
     exerciceSuivantId = r.body.exerciceSuivant.id;
+
+    // un exercice passé déjà clôturé ne peut pas être re-clôturé (mécanique réservée à l'exercice en cours)
+    const r2 = await request(app).post(`/api/v1/exercices/${exerciceId}/cloturer`).set(H()).send({ dateCloture: "31/12/2027" });
+    expect(r2.status).toBe(422);
+    expect(r2.body.message).toMatch(/déjà clôturé/i);
 
     // écriture d'IS 695/444 validée
     const ecritures = await prisma.ecriture.findMany({
@@ -162,8 +176,8 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
       include: { lignes: { include: { compte: true } } },
     });
     expect(ecritures.length).toBe(1);
-    expect(ecritures[0].lignes.find((l) => l.compte.code === "695")?.debit).toBeCloseTo(175, 2);
-    expect(ecritures[0].lignes.find((l) => l.compte.code === "444")?.credit).toBeCloseTo(175, 2);
+    expect(ecritures[0].lignes.find((l) => l.compte.code === "695")?.debit).toBeCloseTo(105, 2);
+    expect(ecritures[0].lignes.find((l) => l.compte.code === "444")?.credit).toBeCloseTo(105, 2);
 
     // report à nouveau sur 2028 : compte 411 au débit 1200, contrepartie 119
     const ran = await prisma.ecriture.findMany({
@@ -195,10 +209,10 @@ describe("HIS-06/03/04 — Clôture guidée, report à nouveau, dérogation", ()
     const l607 = comp.lignes.find((l) => l.compte === "607");
     expect(l607!.n1).toBeCloseTo(500, 2); // achat 2027
     const l695 = comp.lignes.find((l) => l.compte === "695");
-    expect(l695!.n1).toBeCloseTo(175, 2); // IS 2027 constaté à la clôture (hors soldation)
-    // résultat N-1 reconstitué : 1200 - 500 - 175 = 525
+    expect(l695!.n1).toBeCloseTo(105, 2); // IS 2027 constaté à la clôture (taux réduit 15 %, hors soldation)
+    // résultat N-1 reconstitué : 1200 - 500 - 105 = 595
     const benef = comp.lignes.find((l) => l.libelle === "Bénéfice ou perte");
-    expect(benef!.n1).toBeCloseTo(525, 2);
+    expect(benef!.n1).toBeCloseTo(595, 2);
   });
 
   it("HIS-02 : comparaison N (2028) / N-1 (2027) avec variations", async () => {

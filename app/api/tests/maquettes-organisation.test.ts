@@ -63,10 +63,14 @@ describe("Maquette 15 — Organisation (ORG-01…06)", () => {
       expect(html).toContain("vous"); // badge « vous » sur l'utilisateur courant
     });
 
-    it("ORG-03 : volet guide de comptabilité interne en lecture seule (aucun champ d'édition, avertissement annuel)", () => {
+    it("ORG-03 : volet guide en lecture seule (aucun champ d'édition texte) + chargement manuel par fichier (SFD v1.16)", () => {
       const g = volet("Guide de comptabilité interne");
       expect(g).toContain("lecture seule");
-      expect(g).not.toMatch(/<(input|textarea|select)\b/);
+      // pas d'édition de texte, mais un sélecteur de fichier autorisé (chargement manuel du guide)
+      expect(g).not.toMatch(/<(textarea|select)\b/);
+      expect(g).not.toMatch(/<input[^>]*type="text"/);
+      expect(g).toMatch(/<input[^>]*type="file"/);
+      expect(g).toMatch(/Charger le guide/);
       expect(g).toContain("chaque année");
     });
 

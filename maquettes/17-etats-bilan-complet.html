@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17 · États — Bilan détaillé & exports Bilan + Résultat — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+<script src="assets/theme-saison.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
+<div class="app">
+  <nav class="sidebar" aria-label="Navigation principale">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Général</div>
+      <a href="01-tableau-de-bord.html">Tableau de bord</a>
+      <a href="04-etats-comptables.html" class="active" aria-current="page">États comptables</a>
+      <a href="06-historique-exercices.html">Historique exercices</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a></div>
+  </nav>
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">17 · Bilan détaillé & exports</li></ol></nav>
+    <div class="topbar">
+      <div><h1>États, exercices et clôture</h1><div class="subtitle">Exercice 2026 · filtre année : 2026 (en cours)</div></div>
+    </div>
+
+    <div class="card">
+      <h2>Exercice / année</h2>
+      <label for="exo">Exercice / année</label>
+      <select id="exo">
+        <option selected>2026 (en cours)</option>
+        <option>2025 (écritures de 2025)</option>
+        <option>2024 (écritures de 2024)</option>
+        <option>2023 (écritures de 2023)</option>
+        <option>2022 (écritures de 2022)</option>
+      </select>
+      <p class="muted small">Exports (le filtre « Année » s'applique ; les PDF reprennent le <strong>visuel saisonnier actif</strong>) :
+        <a href="#">FEC</a> ·
+        <strong><a href="#">Bilan + Résultat (PDF)</a> · <a href="#">Bilan + Résultat (CSV)</a></strong>
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Bilan (détail par compte — comme le compte de résultat)</h2>
+      <p class="muted small">Exports : <a href="#">Bilan (PDF)</a> · <a href="#">Bilan (CSV)</a> — par défaut : année de la page + N-1 (bilans au 31/12/2026 et 31/12/2025 ; plusieurs bilans possibles via le paramètre années).</p>
+      <table>
+        <caption class="sr-only">Bilan détaillé actif et passif par compte</caption>
+        <tr><th scope="col">Compte</th><th scope="col">Libellé</th><th class="num" scope="col">Montant (€)</th></tr>
+        <tr><td><code class="account">261</code></td><td>Titres de participation</td><td class="num">199 990,00</td></tr>
+        <tr><td><code class="account">444</code></td><td>État — Impôts sur les bénéfices</td><td class="num">1 246,00</td></tr>
+        <tr><td><code class="account">486</code></td><td>Charges constatées d'avance</td><td class="num">831,47</td></tr>
+        <tr><td><code class="account">512</code></td><td>Banques</td><td class="num">-577,02</td></tr>
+        <tr><td colspan="2"><strong>Total actif</strong></td><td class="num"><strong>201 490,45</strong></td></tr>
+        <tr><td><code class="account">1013</code></td><td>Capital souscrit — appelé, versé</td><td class="num">1 000,00</td></tr>
+        <tr><td><code class="account">164</code></td><td>Emprunts auprès des établissements de crédit</td><td class="num">180 918,80</td></tr>
+        <tr><td><code class="account">4181</code></td><td>Clients — Factures à établir</td><td class="num">699,60</td></tr>
+        <tr><td><code class="account">4551</code></td><td>Principal (compte courant d'associé)</td><td class="num">10 016,86</td></tr>
+        <tr><td><code class="account">120</code></td><td>Résultat de l'exercice</td><td class="num">240,12</td></tr>
+        <tr><td colspan="2"><strong>Total passif</strong></td><td class="num"><strong>192 875,38</strong></td></tr>
+      </table>
+      <p class="muted small">Clic sur un n° de compte → écran Écritures préfiltré (compte + exercice + année courante).</p>
+    </div>
+
+    <div class="card">
+      <h2>Compte de résultat (rappel)</h2>
+      <p class="muted small">Exports : <a href="#">Compte de résultat (CSV)</a> · <a href="#">Compte de résultat (PDF)</a> — détail par poste avec drill-down identique au bilan. Le PDF « Bilan + Résultat » (en haut de page) produit un <strong>seul document</strong> : section Bilan (colonnes 2026 / 2025) puis section Compte de résultats comparatif N/N-1, même formalisme que <code>compte_de_résultats.pdf</code> (maquette 16), dans la <strong>saison active</strong> (hiver / printemps / été / automne).</p>
+    </div>
+  </main>
+</div>
+</body>
+</html>

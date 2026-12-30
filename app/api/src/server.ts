@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import argon2 from "argon2";
+import crypto from "crypto";
 import { PrismaClient } from "@prisma/client";
 import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
@@ -13,14 +14,14 @@ import {
 } from "./services/affectation.service";
 import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
-  metaPiece, cheminAbsolu, ErreurDoublon, ErreurTaille, TAILLE_MAX_PIECE,
+  metaPiece, cheminAbsolu, ErreurDoublon, ErreurTaille, TAILLE_MAX_PIECE, extraireTexte,
 } from "./services/pieces.service";
 import {
   creerModele, listerModeles, supprimerModele, genererDepuisModele, executerModelesDus,
   odRegularisation, suggestionOD, suggestionODia, REGULARISATIONS,
 } from "./services/od.service";
-import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, deverrouillerExercice, crComparatif } from "./services/cloture.service";
-import { genererPdf, genererPdfTableau, LignePdfTableau } from "./services/pdf.service";
+import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, cloturerAnnee, deverrouillerExercice, crComparatif, bilanComparatif } from "./services/cloture.service";
+import { genererPdf, genererPdfTableau, genererPdfSections, LignePdfTableau, SAISONS_PDF, SaisonPdf } from "./services/pdf.service";
 import { anneesFlux, cleDate, importerCsvBancaire, listerFlux } from "./services/csv-bancaire.service";
 import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
 import {
@@ -35,6 +36,10 @@ import { genererLiasse, validerLiasse, envoyerLiasse, suivreLiasse, listerLiasse
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "./services/totp.service";
 import { ocrImage } from "./services/ocr.service";
 import { aCleIA } from "./services/ia.service";
+import {
+  recalculerStatutJustification, recalculerJustificationsPiece, recalculerJustificationFlux,
+  compteursJustification, nonJustifieesExercice,
+} from "./services/justification.service";
 import banqueOauthRouter from "./routes/banque-oauth";
 
 const prisma = new PrismaClient();
@@ -43,8 +48,8 @@ app.use(helmet());
 app.use(cors());
 // Routes d'upload binaire (pièces, exports bancaires) : gérées par express.raw,
 // jamais par express.json (limite 100 Ko par défaut qui bloquerait les gros dépôts).
-const EST_UPLOAD_BINAIRE = (req: express.Request) =>
-  req.path === "/api/v1/pieces" || req.path === "/api/v1/banque/import-export";
+const EST_UPLOAD_BINAIRE = (req: any) =>
+  req.path === "/api/v1/pieces" || req.path === "/api/v1/banque/import-export" || req.path === "/api/v1/organisation/guide";
 app.use(
   express.json({
     limit: "100kb",
@@ -60,18 +65,92 @@ app.post("/api/v1/auth/login", async (req, res) => {
   if (!user) return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
   const ok = await argon2.verify(user.passwordHash, password);
   if (!ok) return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
+  // AUT-01 : un compte EN_ATTENTE (ou REFUSE) ne peut pas se connecter
+  // (statut absent sur une base non migrée = compte historique, autorisé)
+  if ((user.statut && user.statut !== "ACTIF") || (user.statut !== undefined && user.statut !== null && !user.societeId)) {
+    return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
+  }
   // 2FA TOTP : si activée, un code valide est exigé (fenêtre ±30 s)
   if (user.totpSecret) {
     const code = String(req.body?.totp ?? "");
     if (!code) return res.status(401).json({ code: "TOTP_REQUIRED", message: "Code TOTP requis (2FA activée)" });
     if (!verifierTotp(user.totpSecret, code)) return res.status(401).json({ code: "TOTP_INVALID", message: "Code TOTP invalide" });
   }
-  const token = signToken({ id: user.id, email: user.email, role: user.role, societeId: user.societeId });
+  const token = signToken({ id: user.id, email: user.email, role: user.role, societeId: user.societeId! });
   res.json({ token, user: { id: user.id, email: user.email, role: user.role, societeId: user.societeId } });
 });
 
 app.get("/api/v1/moi", authMiddleware, async (req: AuthRequest, res) => {
   res.json({ user: req.user });
+});
+
+// AUT-01 : auto-enregistrement — compte créé EN_ATTENTE (société attribuée à la validation admin)
+app.post("/api/v1/auth/register", async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (!email || !password) return res.status(400).json({ code: "BAD_REQUEST", message: "email et password requis" });
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email))) return res.status(422).json({ code: "UNPROCESSABLE", message: "Email invalide" });
+  if (String(password).length < 12) return res.status(422).json({ code: "UNPROCESSABLE", message: "Mot de passe : 12 caractères minimum" });
+  const existe = await prisma.utilisateur.findUnique({ where: { email: String(email) } });
+  if (existe) return res.status(409).json({ code: "DEJA_EXISTE", message: "Un compte existe déjà pour cet email" });
+  const user = await prisma.utilisateur.create({
+    data: { email: String(email), passwordHash: await argon2.hash(String(password)), role: "SAISIE", statut: "EN_ATTENTE", societeId: null },
+  });
+  res.status(201).json({ ok: true, statut: user.statut, message: "Votre compte est en attente de validation par l'administrateur" });
+});
+
+// AUT-02/03 : cloche administrateur — demandes d'habilitation en attente + décision (valider/refuser)
+app.get("/api/v1/admin/demandes", authMiddleware, requireRole("ADMINISTRATEUR"), async (req: AuthRequest, res) => {
+  const demandes = await prisma.utilisateur.findMany({
+    where: { statut: "EN_ATTENTE" },
+    select: { id: true, email: true, statut: true, role: true, createdAt: true },
+    orderBy: { createdAt: "asc" },
+  });
+  res.json({ demandes, enAttente: demandes.length });
+});
+
+app.put("/api/v1/admin/demandes/:id", authMiddleware, requireRole("ADMINISTRATEUR"), async (req: AuthRequest, res) => {
+  const decision = String(req.body?.decision ?? "");
+  if (!["VALIDER", "REFUSER"].includes(decision)) return res.status(422).json({ code: "UNPROCESSABLE", message: "decision : VALIDER | REFUSER" });
+  const user = await prisma.utilisateur.findUnique({ where: { id: Number(req.params.id) } });
+  if (!user || user.statut !== "EN_ATTENTE") return res.status(404).json({ code: "NOT_FOUND", message: "Demande introuvable" });
+  const maj = await prisma.utilisateur.update({
+    where: { id: user.id },
+    data: { statut: decision === "VALIDER" ? "ACTIF" : "REFUSE", societeId: decision === "VALIDER" ? req.user!.societeId : null },
+  });
+  await audit(req.user!.id, decision === "VALIDER" ? "VALIDATION_COMPTE" : "REFUS_COMPTE", `utilisateur:${user.id} email:${user.email}`);
+  res.json({ utilisateur: { id: maj.id, email: maj.email, statut: maj.statut, role: maj.role, societeId: maj.societeId } });
+});
+
+// AUT-04 : mot de passe oublié — réponse générique identique (ne divulgue pas la liste des utilisateurs)
+app.post("/api/v1/auth/mot-de-passe-oublie", async (req, res) => {
+  const email = String(req.body?.email ?? "");
+  const user = email ? await prisma.utilisateur.findUnique({ where: { email } }) : null;
+  if (user && user.statut === "ACTIF") {
+    // Jeton à usage unique, durée limitée (1 h) ; seul le hash est stocké (jamais le jeton en clair).
+    // En production, le jeton en clair est transmis par email dans le lien de réinitialisation.
+    const clair = crypto.randomBytes(24).toString("hex");
+    await prisma.jetonReinitialisation.create({
+      data: { utilisateurId: user.id, tokenHash: crypto.createHash("sha256").update(clair).digest("hex"), expireLe: new Date(Date.now() + 3600_000) },
+    });
+    (res as any).locals = {}; // le jeton n'est jamais renvoyé par l'API en clair (email en prod)
+  }
+  res.json({ ok: true, message: "Si cette adresse correspond à un compte, un email de réinitialisation a été envoyé" });
+});
+
+// AUT-05 : réinitialisation via jeton (usage unique, expiration) — le jeton en clair vient du lien email
+app.post("/api/v1/auth/reinitialiser", async (req, res) => {
+  const { token, nouveau } = req.body ?? {};
+  if (!token || !nouveau) return res.status(400).json({ code: "BAD_REQUEST", message: "token et nouveau requis" });
+  if (String(nouveau).length < 12) return res.status(422).json({ code: "UNPROCESSABLE", message: "Nouveau mot de passe : 12 caractères minimum" });
+  const hash = crypto.createHash("sha256").update(String(token)).digest("hex");
+  const jeton = await prisma.jetonReinitialisation.findFirst({
+    where: { tokenHash: hash, usedAt: null, expireLe: { gt: new Date() } },
+    orderBy: { id: "desc" },
+  });
+  if (!jeton) return res.status(400).json({ code: "JETON_INVALIDE", message: "Jeton invalide, expiré ou déjà utilisé" });
+  await prisma.jetonReinitialisation.update({ where: { id: jeton.id }, data: { usedAt: new Date() } }); // usage unique
+  await prisma.utilisateur.update({ where: { id: jeton.utilisateurId }, data: { passwordHash: await argon2.hash(String(nouveau)) } });
+  res.json({ ok: true });
 });
 
 // Changement de mot de passe (ex. compte créé avec un mot de passe temporaire à remplacer)
@@ -149,12 +228,98 @@ app.put("/api/v1/societe", authMiddleware, requireRole("CLOTURE"), async (req: A
       data.dureeConservationAn = v;
     }
     if (b.guideInterne !== undefined) data.guideInterne = b.guideInterne === null ? null : String(b.guideInterne);
+    // Paramètres de configuration transverses (restés en Configuration après le dédoublonnage v1.11)
+    if (b.controleClotureJustificatifs !== undefined) {
+      const v = String(b.controleClotureJustificatifs);
+      if (!["ALERTE", "BLOQUANT"].includes(v)) return res.status(422).json({ code: "UNPROCESSABLE", message: "controleClotureJustificatifs : ALERTE | BLOQUANT" });
+      data.controleClotureJustificatifs = v; // JUS-33
+    }
+    if (b.cleIaBloquante !== undefined) data.cleIaBloquante = !!b.cleIaBloquante; // DOC-07 / CFG-02
     const societe = await prisma.societe.update({ where: { id: req.user!.societeId }, data });
     await audit(req.user!.id, "MODIFICATION_SOCIETE", `societe:${societe.id} champs:${Object.keys(data).join(",")}`);
     res.json({ societe });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
+});
+
+// ---------- Organisation (SFD §6.12, ORG-01…06 — page unique depuis le dédoublonnage v1.11) ----------
+// ORG-01/02/03/04 : infos société + guide interne + normes selon typeSociete + utilisateur actif
+app.get("/api/v1/organisation", authMiddleware, async (req: AuthRequest, res) => {
+  const societe = await prisma.societe.findUnique({ where: { id: req.user!.societeId } });
+  if (!societe) return res.status(404).json({ code: "NOT_FOUND", message: "Société introuvable" });
+  const utilisateurs = await prisma.utilisateur.findMany({
+    where: { societeId: req.user!.societeId },
+    select: { id: true, email: true, role: true, statut: true, societeId: true, createdAt: true },
+    orderBy: { email: "asc" },
+  });
+  // ORG-04 : normes comptables applicables selon le type de société
+  const normes = {
+    communes: "PCG (règlement ANC n° 2014-03 modifié) · piste d'audit et FEC (art. L.47 A LPF, NF Z 42-020 / NF 20306) · conservation 10 ans (art. L.123-22 C. com.) · facturation électronique (art. 289 CGI) · TVA (CGI, art. 293 B)",
+    NUMERIQUE: "Liasse 2050-2059 (réel normal IS) ou 2033 (simplifié) + 2065 (IS) ou 2035/2042 (IR) ; TVA CA3/CA12 ; CR par nature (classes 6/7) avec SIG",
+    SCI: "IS : liasse 2072 + 2050-SD ; IR (transparence) : déclaration 2044 ; TVA selon location (nue : non assujettie ; meublée : CA3/CA12) ; comptes 26/27, 61/70",
+  };
+  res.json({
+    societe,
+    moi: { id: req.user!.id, email: req.user!.email, role: req.user!.role, societeId: req.user!.societeId },
+    utilisateurs,
+    normes: { ...normes, applicables: normes[societe.typeSociete as "NUMERIQUE" | "SCI"] ?? normes.NUMERIQUE },
+  });
+});
+
+// ORG-03 : chargement manuel du guide de comptabilité interne (fichier HTML / PDF textuel / TXT →
+// texte extrait puis stocké en societe.guideInterne ; la page Organisation reste en lecture seule ensuite).
+// Rôle CLÔTURE requis (dirigeant), tracé dans la piste d'audit.
+app.post("/api/v1/organisation/guide", authMiddleware, requireRole("CLOTURE"), express.raw({ type: "*/*", limit: "10mb" }), async (req: AuthRequest, res) => {
+  try {
+    const nom = String(req.query.nom ?? "guide");
+    const type = String(req.headers["content-type"] ?? "application/octet-stream");
+    const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
+    if (contenu.length === 0) return res.status(400).json({ code: "BAD_REQUEST", message: "contenu vide" });
+    if (contenu.length > 10 * 1024 * 1024) return res.status(413).json({ code: "TROP_GROS", message: "Guide trop volumineux (10 Mo max)" });
+    const texte = extraireTexte(nom, type, contenu);
+    if (!texte || !texte.trim()) {
+      return res.status(422).json({
+        code: "TEXTE_NON_EXTRACTIBLE",
+        message: "Aucun texte extractible (PDF scanné/image ?) — fournissez un HTML, un PDF textuel ou un fichier texte",
+      });
+    }
+    const guide = texte.slice(0, 500000); // borne de stockage du guide
+    const societe = await prisma.societe.update({ where: { id: req.user!.societeId }, data: { guideInterne: guide } });
+    await audit(req.user!.id, "CHARGEMENT_GUIDE_INTERNE", `societe:${societe.id} fichier:${nom} longueur:${guide.length}`);
+    res.status(201).json({ ok: true, longueur: guide.length, extrait: guide.slice(0, 500), societeId: societe.id });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ORG-05 : liste des utilisateurs de la société de l'utilisateur connecté (filtrée côté serveur par societeId du JWT)
+app.get("/api/v1/utilisateurs", authMiddleware, async (req: AuthRequest, res) => {
+  const utilisateurs = await prisma.utilisateur.findMany({
+    where: { societeId: req.user!.societeId },
+    select: { id: true, email: true, role: true, statut: true, societeId: true, createdAt: true },
+    orderBy: { email: "asc" },
+  });
+  res.json({ utilisateurs });
+});
+
+// ORG-05 : le dirigeant (rôle CLÔTURE) modifie le rôle d'un utilisateur de SA société ;
+// 403 si non CLÔTURE, si autre société, ou si l'utilisateur vise son propre compte ; tracé dans l'audit
+app.put("/api/v1/utilisateurs/:id/role", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  const role = String(req.body?.role ?? "");
+  if (!["SAISIE", "VALIDATION", "CLOTURE"].includes(role)) {
+    return res.status(422).json({ code: "UNPROCESSABLE", message: "role : SAISIE | VALIDATION | CLOTURE" });
+  }
+  const cible = await prisma.utilisateur.findUnique({ where: { id: Number(req.params.id) } });
+  if (!cible || cible.societeId !== req.user!.societeId) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Utilisateur d'une autre société ou introuvable" });
+  }
+  if (cible.id === req.user!.id) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Un utilisateur ne peut pas modifier son propre rôle" });
+  }
+  const maj = await prisma.utilisateur.update({ where: { id: cible.id }, data: { role } });
+  await audit(req.user!.id, "CHANGEMENT_ROLE", `utilisateur:${cible.id} ancien:${cible.role} nouveau:${role}`);
+  res.json({ utilisateur: { id: maj.id, email: maj.email, role: maj.role, statut: maj.statut, societeId: maj.societeId } });
 });
 
 app.get("/api/v1/exercices", authMiddleware, async (req: AuthRequest, res) => {
@@ -197,12 +362,14 @@ app.get("/api/v1/journaux", authMiddleware, async (req: AuthRequest, res) => {
 
 // ---------- Écritures ----------
 app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
-  const { exerciceId, statut, compte, annee } = req.query;
+  const { exerciceId, statut, compte, annee, justification } = req.query;
   const ecritures = await prisma.ecriture.findMany({
     where: {
       exercice: { societeId: req.user!.societeId },
       ...(exerciceId ? { exerciceId: Number(exerciceId) } : {}),
       ...(statut ? { statut: String(statut) } : {}),
+      // JUS-13 : filtre par état de justification (JUSTIFIEE | NON_JUSTIFIEE | EXONEREE)
+      ...(justification ? { statutJustification: String(justification) } : {}),
       // filtre par compte (préfixe, ex. "62" → toutes les écritures avec une ligne en 62xx)
       ...(compte ? { lignes: { some: { compte: { code: { startsWith: String(compte) } } } } } : {}),
       // filtre par année de la date d'écriture (JJ/MM/AAAA)
@@ -223,7 +390,8 @@ app.post("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
       return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
     }
     const e = await creerEcriture(exerciceId, req.body as EcritureInput, req.user!.id);
-    res.status(201).json({ ecriture: e });
+    const statut = await recalculerStatutJustification(e.id); // RG9 à la création des lignes (JUS-26)
+    res.status(201).json({ ecriture: { ...e, statutJustification: statut ?? e.statutJustification } });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
@@ -236,7 +404,14 @@ app.post("/api/v1/ecritures/:id/valider", authMiddleware, requireRole("VALIDATIO
       return res.status(403).json({ code: "FORBIDDEN", message: "Écriture d'une autre société" });
     }
     const e = await validerEcriture(Number(req.params.id), req.user!.id);
-    res.json({ ecriture: e });
+    // JUS-35 : avertissement si écriture du compte 512 (BQ) validée sans pièce justificative
+    let avertissement: string | null = null;
+    const eFull = await prisma.ecriture.findUnique({ where: { id: e.id }, include: { journal: true } });
+    if (eFull?.journal.code === "BQ" && eFull.statutJustification === "NON_JUSTIFIEE") {
+      avertissement = "Écriture du compte 512 validée sans pièce justificative (JUS-35) — OD et versements d'associés (455) exonérés exclus";
+      await audit(req.user!.id, "AVERTISSEMENT_VALIDATION_SANS_PIECE", `ecriture:${e.id}`);
+    }
+    res.json({ ecriture: e, avertissement });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
@@ -284,7 +459,8 @@ app.put("/api/v1/ecritures/:id", authMiddleware, async (req: AuthRequest, res) =
       return res.status(403).json({ code: "FORBIDDEN", message: "Écriture d'une autre société" });
     }
     const e = await modifierEcriture(Number(req.params.id), req.body as EcritureInput, req.user!.id);
-    res.json({ ecriture: e });
+    const statut = await recalculerStatutJustification(e.id); // RG9 à la modification des lignes (JUS-26)
+    res.json({ ecriture: { ...e, statutJustification: statut ?? e.statutJustification } });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
@@ -421,8 +597,20 @@ app.post(
   }
 );
 
+// DOC-07 (CFG-02) : si le paramètre transverse cleIaBloquante est actif et qu'aucune clé
+// API IA n'est configurée, les appels à la puce IA sont refusés (422) au lieu du repli mock.
+async function gardeCleIA(req: AuthRequest, res: express.Response): Promise<boolean> {
+  const societe = await prisma.societe.findUnique({ where: { id: req.user!.societeId } });
+  if (societe?.cleIaBloquante && !(await aCleIA(req.user!.societeId))) {
+    res.status(422).json({ code: "CLE_IA_MANQUANTE", message: "Clé API IA non configurée (CFG-02) et mode bloquant actif — configurez la clé IA dans Configuration" });
+    return false;
+  }
+  return true;
+}
+
 app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
   try {
+    if (!(await gardeCleIA(req, res))) return;
     const sug = await enregistrerSuggestion(Number(req.params.id), req.user!.societeId);
     res.json({ suggestion: sug, ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
   } catch (err) {
@@ -434,6 +622,7 @@ app.post("/api/v1/flux/:id/affecter", authMiddleware, async (req: AuthRequest, r
   try {
     const { exerciceId, lignes } = req.body ?? {};
     const r = await affecterFlux(Number(req.params.id), req.user!.societeId, Number(exerciceId), lignes, req.user!.id);
+    await recalculerJustificationFlux(Number(req.params.id)); // RG9 (JUS-11/15)
     res.json(r);
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
@@ -454,6 +643,7 @@ app.post("/api/v1/flux/valider-selection", authMiddleware, requireRole("VALIDATI
   try {
     const { exerciceId, ids, lignesParFlux } = req.body ?? {};
     const r = await validerSelection(req.user!.societeId, Number(exerciceId), ids ?? [], req.user!.id, lignesParFlux);
+    for (const id of (ids ?? []).map(Number)) await recalculerJustificationFlux(id); // RG9
     res.json({ ...r, ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
@@ -474,6 +664,7 @@ app.get("/api/v1/flux/memes-tiers", authMiddleware, async (req: AuthRequest, res
 // AFF-10/12 + UC-RAP-01/02 : « Suggérer l'affectation » depuis un ou N documents déposés
 app.post("/api/v1/flux/suggestion-document", authMiddleware, async (req: AuthRequest, res) => {
   try {
+    if (!(await gardeCleIA(req, res))) return;
     const { fluxIds, pieceIds, comptePrincipal, compteInterets, compteCharge } = req.body ?? {};
     if (!Array.isArray(fluxIds) || fluxIds.length === 0) {
       return res.status(400).json({ code: "BAD_REQUEST", message: "fluxIds (tableau non vide) requis" });
@@ -533,6 +724,7 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: `${
       ecritureId,
       categorie,
     });
+    await recalculerJustificationsPiece(piece.id); // RG9 (JUS-11)
     res.status(201).json({ piece: metaPiece(piece) });
   } catch (err) {
     if (err instanceof ErreurDoublon) {
@@ -550,12 +742,56 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: `${
 });
 
 app.get("/api/v1/pieces", authMiddleware, async (req: AuthRequest, res) => {
+  const tri = String(req.query.tri ?? "");
   const pieces = await listerPieces(req.user!.societeId, {
     fluxId: req.query.fluxId ? Number(req.query.fluxId) : undefined,
     ecritureId: req.query.ecritureId ? Number(req.query.ecritureId) : undefined,
     categorie: req.query.categorie ? String(req.query.categorie) : undefined,
   });
+  // JUS-16 (v1.12) : classement par exercice et ordre chronologique du bac de pièces
+  if (tri === "exercice,date") {
+    const brut = await prisma.piece.findMany({
+      where: { societeId: req.user!.societeId },
+      include: { ecriture: { include: { exercice: true } } },
+      orderBy: { createdAt: "asc" },
+    });
+    brut.sort((a, b) => (a.ecriture?.exercice?.annee ?? 0) - (b.ecriture?.exercice?.annee ?? 0) || a.createdAt.getTime() - b.createdAt.getTime());
+    return res.json({ pieces: brut.map(metaPiece) });
+  }
   res.json({ pieces: pieces.map(metaPiece) });
+});
+
+// JUS-16 (v1.12) : vue depuis la pièce — liste des écritures rattachées (lien bidirectionnel)
+app.get("/api/v1/pieces/:id/ecritures", authMiddleware, async (req: AuthRequest, res) => {
+  const p = await prisma.piece.findUnique({
+    where: { id: Number(req.params.id) },
+    include: { ecriture: { include: { exercice: true } }, ecritures: { include: { exercice: true } } },
+  });
+  if (!p || p.societeId !== req.user!.societeId) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
+  const map = new Map<number, any>();
+  if (p.ecriture) map.set(p.ecriture.id, p.ecriture);
+  for (const e of p.ecritures) map.set(e.id, e);
+  res.json({ ecritures: [...map.values()] });
+});
+
+// JUS-25 (v1.11/1.12) : rattachement one-to-many d'un justificatif commun à de nouvelles écritures
+app.post("/api/v1/pieces/:id/ecritures", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const ids: number[] = Array.isArray(req.body?.ecritureIds) ? req.body.ecritureIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];
+    if (!ids.length) return res.status(400).json({ code: "BAD_REQUEST", message: "ecritureIds (tableau non vide) requis" });
+    const p = await pieceDeLaSociete(Number(req.params.id), req.user!.societeId);
+    if (!p) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
+    const ecritures = await prisma.ecriture.findMany({ where: { id: { in: ids }, exercice: { societeId: req.user!.societeId } } });
+    if (ecritures.length !== ids.length) return res.status(403).json({ code: "FORBIDDEN", message: "Écriture introuvable ou d'une autre société" });
+    for (const e of ecritures) {
+      await prisma.piece.update({ where: { id: p.id }, data: { ecritures: { connect: { id: e.id } } } });
+      await recalculerStatutJustification(e.id); // → JUSTIFIEE (JUS-21)
+    }
+    await audit(req.user!.id, "RATTACHEMENT_PIECE_COMMUNE", `piece:${p.id} ecritures:${ids.join(",")}`);
+    res.status(201).json({ piece: metaPiece(await pieceDeLaSociete(p.id, req.user!.societeId) as any) });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
 });
 
 app.get("/api/v1/pieces/:id", authMiddleware, async (req: AuthRequest, res) => {
@@ -575,6 +811,7 @@ app.post("/api/v1/pieces/:id/rattacher", authMiddleware, async (req: AuthRequest
   try {
     const { fluxId, ecritureId } = req.body ?? {};
     const p = await rattacherPiece(Number(req.params.id), req.user!.societeId, { fluxId, ecritureId }, req.user!.id);
+    await recalculerJustificationsPiece(p.id); // RG9 (JUS-11/14)
     res.json({ piece: metaPiece(p) });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
@@ -583,11 +820,175 @@ app.post("/api/v1/pieces/:id/rattacher", authMiddleware, async (req: AuthRequest
 
 app.delete("/api/v1/pieces/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
   try {
+    const avant = await prisma.piece.findUnique({ where: { id: Number(req.params.id) } });
     await supprimerPiece(Number(req.params.id), req.user!.societeId, req.user!.id);
+    if (avant) await recalculerJustificationsPiece(avant.id); // RG9 (détachement)
     res.json({ ok: true });
   } catch (err) {
     res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
   }
+});
+
+// JUS-27 (v1.11) : dérogation manuelle de l'obligation de justificatif (versement d'associé)
+app.put("/api/v1/ecritures/:id/exoneration", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const exoneration = !!req.body?.exoneration;
+    const e0 = await prisma.ecriture.findUnique({ where: { id: Number(req.params.id) }, include: { exercice: true } });
+    if (!e0 || e0.exercice.societeId !== req.user!.societeId) {
+      return res.status(404).json({ code: "NOT_FOUND", message: "Écriture introuvable" });
+    }
+    await prisma.ecriture.update({ where: { id: e0.id }, data: { exonerationJustificatif: exoneration } });
+    const statut = await recalculerStatutJustification(e0.id); // RG9
+    await audit(req.user!.id, "EXONERATION_JUSTIFICATIF", `ecriture:${e0.id} exoneration:${exoneration} motif:${String(req.body?.motif ?? "")}`);
+    res.json({ ecriture: { ...e0, exonerationJustificatif: exoneration, statutJustification: statut }, statutJustification: statut });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// JUS-36 : justification EN MASSE — une même pièce justificative rattachée à toutes les
+// écritures sélectionnées (bouton « Justifier la sélection » de l'écran Écritures).
+app.post("/api/v1/ecritures/justifier-selection", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const ids: number[] = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter((n: number) => Number.isFinite(n)) : [];
+    const pieceId = Number(req.body?.pieceId);
+    if (!ids.length) return res.status(400).json({ code: "BAD_REQUEST", message: "ids (tableau non vide) requis" });
+    if (!Number.isFinite(pieceId)) return res.status(400).json({ code: "BAD_REQUEST", message: "pieceId requis" });
+    const p = await pieceDeLaSociete(pieceId, req.user!.societeId);
+    if (!p) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
+    const ecritures = await prisma.ecriture.findMany({
+      where: { id: { in: ids }, exercice: { societeId: req.user!.societeId } },
+    });
+    if (ecritures.length !== new Set(ids).size) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Écriture introuvable ou d'une autre société" });
+    }
+    for (const e of ecritures) {
+      await prisma.piece.update({ where: { id: p.id }, data: { ecritures: { connect: { id: e.id } } } });
+      await recalculerStatutJustification(e.id); // → JUSTIFIEE (JUS-21)
+    }
+    await audit(req.user!.id, "JUSTIFICATION_SELECTION", `piece:${p.id} ecritures:${ids.join(",")}`);
+    res.json({ justifiees: ecritures.map((e) => e.id), pieceId: p.id, statutJustification: "JUSTIFIEE" });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ---------- Justification des écritures : compteurs et lots de transmission (SFD §6.14) ----------
+// JUS-32 : compteurs du tableau de bord (écritures 512 non justifiées, pièces en attente de transmission)
+app.get("/api/v1/justificatifs/compteurs", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = req.query.exerciceId ? Number(req.query.exerciceId) : undefined;
+  if (exerciceId) {
+    const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
+    if (!ex || ex.societeId !== req.user!.societeId) return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  res.json({ compteurs: await compteursJustification(req.user!.societeId, exerciceId) });
+});
+
+// JUS-30/34 : lots de justificatifs à transmettre (A_TRANSMETTRE → TRANSMIS → ACCUSE_RECEPTION_RECU)
+app.get("/api/v1/justificatifs/lots", authMiddleware, async (req: AuthRequest, res) => {
+  const lots = await prisma.lotTransmission.findMany({
+    where: { societeId: req.user!.societeId },
+    orderBy: { id: "desc" },
+  });
+  res.json({ lots });
+});
+
+app.post("/api/v1/justificatifs/lots", authMiddleware, async (req: AuthRequest, res) => {
+  const nom = String(req.body?.nom ?? "").trim();
+  if (!nom) return res.status(400).json({ code: "BAD_REQUEST", message: "nom requis" });
+  const ecritureIds: number[] = Array.isArray(req.body?.ecritureIds) ? req.body.ecritureIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];
+  const pieceIds: number[] = Array.isArray(req.body?.pieceIds) ? req.body.pieceIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];
+  const lot = await prisma.lotTransmission.create({
+    data: {
+      societeId: req.user!.societeId,
+      nom,
+      ecritureIds: JSON.stringify(ecritureIds),
+      pieceIds: JSON.stringify(pieceIds),
+      createdBy: req.user!.id,
+    },
+  });
+  await audit(req.user!.id, "CREATION_LOT_TRANSMISSION", `lot:${lot.id} nom:${nom}`);
+  res.status(201).json({ lot });
+});
+
+app.post("/api/v1/justificatifs/lots/:id/transmettre", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
+  const lot = await prisma.lotTransmission.findUnique({ where: { id: Number(req.params.id) } });
+  if (!lot || lot.societeId !== req.user!.societeId) return res.status(404).json({ code: "NOT_FOUND", message: "Lot introuvable" });
+  const accuse = req.body?.accuse ? String(req.body.accuse) : null;
+  const maj = await prisma.lotTransmission.update({
+    where: { id: lot.id },
+    data: {
+      statut: accuse ? "ACCUSE_RECEPTION_RECU" : "TRANSMIS",
+      envoyeLe: new Date().toLocaleString("fr-FR"),
+      accuse: accuse ?? lot.accuse,
+    },
+  });
+  await audit(req.user!.id, "TRANSMISSION_LOT", `lot:${lot.id} statut:${maj.statut}`);
+  res.json({ lot: maj });
+});
+
+// ---------- TRV-05 avancé : tableau de bord (aging créances/dettes, alertes, compteurs JUS-32) ----------
+function trancheAnciennete(jours: number): string {
+  if (jours <= 30) return "0-30";
+  if (jours <= 60) return "31-60";
+  if (jours <= 90) return "61-90";
+  return ">90";
+}
+
+app.get("/api/v1/tableaux-de-bord/aging", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
+  if (!ex || ex.societeId !== req.user!.societeId) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  const annee = req.query.annee ? Number(req.query.annee) : ex.annee; // défaut : année de l'exercice (HIS-07)
+  const lignes = await prisma.ligneEcriture.findMany({
+    where: {
+      lettrage: null, // seules les lignes non lettrées restent en créance/dette
+      ecriture: { statut: { not: "ANNULEE" }, exerciceId, date: { endsWith: `/${annee}` } },
+      compte: { code: { startsWith: "411" } },
+    },
+    include: { ecriture: true },
+  });
+  const lignesDettes = await prisma.ligneEcriture.findMany({
+    where: {
+      lettrage: null,
+      ecriture: { statut: { not: "ANNULEE" }, exerciceId, date: { endsWith: `/${annee}` } },
+      compte: { code: { startsWith: "401" } },
+    },
+    include: { ecriture: true },
+  });
+  const aujourdhui = new Date();
+  const buckets = () => [{ tranche: "0-30", montant: 0 }, { tranche: "31-60", montant: 0 }, { tranche: "61-90", montant: 0 }, { tranche: ">90", montant: 0 }];
+  const creances = buckets();
+  for (const l of lignes) {
+    const [j, m, a] = l.ecriture.date.split("/").map(Number);
+    const jours = Math.floor((aujourdhui.getTime() - new Date(a, m - 1, j).getTime()) / 86400000);
+    const solde = l.debit - l.credit;
+    if (solde <= 0) continue;
+    creances.find((b) => b.tranche === trancheAnciennete(jours))!.montant += solde;
+  }
+  const dettes = buckets();
+  for (const l of lignesDettes) {
+    const [j, m, a] = l.ecriture.date.split("/").map(Number);
+    const jours = Math.floor((aujourdhui.getTime() - new Date(a, m - 1, j).getTime()) / 86400000);
+    const solde = l.credit - l.debit;
+    if (solde <= 0) continue;
+    dettes.find((b) => b.tranche === trancheAnciennete(jours))!.montant += solde;
+  }
+  const total = (b: { montant: number }[]) => b.reduce((s, x) => s + x.montant, 0);
+  const creancesEchouees = creances.find((b) => b.tranche === ">90")!.montant;
+  const compteurs = await compteursJustification(req.user!.societeId, exerciceId);
+  const alertes = [
+    ...(creancesEchouees > 0 ? [{ type: "CREANCES_ECHOUES", message: `${creancesEchouees.toFixed(2)} € de créances échues depuis plus de 90 jours`, montant: creancesEchouees }] : []),
+    ...(compteurs.nonJustifiees > 0 ? [{ type: "ECRITURES_NON_JUSTIFIEES", message: `${compteurs.nonJustifiees} écriture(s) bancaire(s) non justifiée(s) (JUS-32)`, montant: compteurs.nonJustifiees }] : []),
+    ...(compteurs.aTransmettre > 0 ? [{ type: "PIECES_A_TRANSMETTRE", message: `${compteurs.aTransmettre} lot(s) de justificatifs à transmettre (JUS-30)`, montant: compteurs.aTransmettre }] : []),
+  ];
+  res.json({
+    aging: { creances: { total: total(creances), buckets: creances }, dettes: { total: total(dettes), buckets: dettes } },
+    alertes,
+    justification: compteurs,
+  });
 });
 
 // ---------- États financiers, comparaison et clôture (HIS-01…06) ----------
@@ -653,8 +1054,7 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
       libelle: l.libelle,
       compte: l.compte,
       pct: fmtPct(l.n, l.n1),
-      n: fmtEur(l.n),
-      n1: fmtEur(l.n1),
+      valeurs: [fmtEur(l.n), fmtEur(l.n1)],
     }));
     const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
     const pdf = genererPdfTableau({
@@ -666,6 +1066,8 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
       // Dernière colonne toujours « Balance N-1 (€) » (l'année N-1 effective figure dans la période « comparatif avec … »)
       colonnes: ["%", `Balance ${comp.anneeN} (€)`, "Balance N-1 (€)"],
       lignes: lignesPdf,
+      // `theme` : visuel saisonnier actif de l'utilisateur reproduit sur le PDF (défaut hiver/Iceberg)
+      theme: SAISONS_PDF.includes(String(req.query.theme) as SaisonPdf) ? String(req.query.theme) : undefined,
     });
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="compte_de_resultat_${exerciceId}${annee ? `_${annee}` : ""}.pdf"`);
@@ -686,18 +1088,228 @@ app.get("/api/v1/exports/compte-de-resultat", authMiddleware, async (req: AuthRe
   res.send(rows.join("\r\n") + "\r\n");
 });
 
+// ---------- HIS-05 (maquette 17) : exports Bilan détaillé et Bilan + Résultat ----------
+// Colonnes d'années : `annees=2026,2025,…` (plusieurs bilans possibles) — défaut : année de la page + N-1.
+// `theme` : visuel saisonnier de l'utilisateur reproduit sur les PDF (hiver|printemps|ete|automne, défaut hiver).
+
+function themeRequete(req: { query: Record<string, unknown> }): string | undefined {
+  return SAISONS_PDF.includes(String(req.query.theme) as SaisonPdf) ? String(req.query.theme) : undefined;
+}
+
+async function infosSocietePdf(societeId: number) {
+  const societe = await prisma.societe.findUniqueOrThrow({ where: { id: societeId } });
+  const siren = societe.siren ?? "";
+  const cleTva = siren ? String((12 + (3 * (Number(siren) % 97))) % 97).padStart(2, "0") : "";
+  return {
+    societe,
+    siren,
+    bloc: { nom: societe.denomination, siren, adresse: societe.adresse ?? undefined, tva: cleTva ? `FR${cleTva}${siren}` : undefined },
+  };
+}
+
+const fmtEurPdf = (v: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ | /g, " ");
+const fmtPctPdf = (n: number, n1: number) =>
+  n1 === 0 ? (n !== 0 ? "n/a" : "0,0%") : `${((n - n1) / Math.abs(n1) * 100).toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+
+/** Années à exporter : `annees` explicite, sinon année de la page (filtre `annee` ou exercice) + N-1. */
+async function anneesExport(req: { query: Record<string, unknown> }, exerciceId: number): Promise<number[]> {
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const anneePage = req.query.annee && Number.isFinite(Number(req.query.annee)) ? Number(req.query.annee) : ex.annee;
+  const liste = String(req.query.annees ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .map(Number)
+    .filter((n) => Number.isFinite(n));
+  return liste.length ? liste : [anneePage, anneePage - 1];
+}
+
+function sectionBilanPdf(comp: { annees: number[]; lignes: Awaited<ReturnType<typeof bilanComparatif>>["lignes"] }, theme?: string) {
+  return {
+    titre: "Bilan",
+    periode: comp.annees.length > 1 ? `Bilans au ${comp.annees.map((a) => `31/12/${a}`).join(", au ")}` : `Bilan au 31/12/${comp.annees[0]}`,
+    colonnes: ["%", ...comp.annees.map((a) => `Bilan ${a} (€)`)],
+    lignes: comp.lignes.map((l): LignePdfTableau => ({
+      classe: l.niveau === 0 ? "bloc" : l.niveau === 4 ? "total" : l.niveau === 3 ? "compte" : "sous",
+      libelle: l.libelle,
+      compte: l.compte,
+      pct: comp.annees.length >= 2 ? fmtPctPdf(l.valeurs[0], l.valeurs[1]) : undefined,
+      valeurs: l.valeurs.map(fmtEurPdf),
+    })),
+    theme,
+  };
+}
+
+app.get("/api/v1/exports/bilan", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  const format = String(req.query.format ?? "csv");
+  const theme = themeRequete(req);
+  const annees = await anneesExport(req, exerciceId);
+  const comp = await bilanComparatif(exerciceId, annees);
+  const suffix = `${exerciceId}${annees.length ? `_${annees.join("-")}` : ""}`;
+  if (format === "pdf") {
+    const { bloc } = await infosSocietePdf(req.user!.societeId);
+    const pdf = genererPdfTableau({ ...sectionBilanPdf(comp, theme), societe: bloc });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="bilan_${suffix}.pdf"`);
+    return res.send(pdf);
+  }
+  const rows = [
+    ["code", "libelle", ...annees.map((a) => `bilan_${a}_EUR`)].join(";"),
+    ...comp.lignes.map((l) =>
+      [l.compte ?? "", `"${l.libelle.replace(/"/g, '""')}"`, ...l.valeurs.map((v) => v.toFixed(2).replace(".", ","))].join(";")
+    ),
+  ];
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="bilan_${suffix}.csv"`);
+  res.send(rows.join("\r\n") + "\r\n");
+});
+
+// Bilan complet = Bilan + Compte de résultat (+ SIG en CSV) dans un seul export (maquette 17, haut de page États)
+app.get("/api/v1/exports/bilan-complet", authMiddleware, async (req: AuthRequest, res) => {
+  const exerciceId = Number(req.query.exerciceId);
+  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
+    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+  }
+  const annee = req.query.annee ? Number(req.query.annee) : undefined; // filtre « Année » de la page États
+  const format = String(req.query.format ?? "csv");
+  const theme = themeRequete(req);
+  const annees = await anneesExport(req, exerciceId);
+  const compBilan = await bilanComparatif(exerciceId, annees);
+  const cr = await compteDeResultat(exerciceId, annee);
+  const s = await sig(exerciceId, annee);
+  const suffix = `${exerciceId}${annee ? `_${annee}` : ""}`;
+  if (format === "pdf") {
+    const { bloc } = await infosSocietePdf(req.user!.societeId);
+    const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+    const compCr = await crComparatif(exerciceId, annee);
+    const classeOf = (l: (typeof compCr.lignes)[number]): LignePdfTableau["classe"] =>
+      l.niveau === 0 ? "bloc" : l.niveau === 1 ? "poste" : l.niveau === 2 ? "sous" : l.niveau === 3 ? "compte" : l.resultat ? "resultat" : "total";
+    const sectionCr = {
+      titre: "Compte de résultats",
+      periode: annee
+        ? `Écritures de ${compCr.anneeN}` + (compCr.anneeN1 ? ` — comparatif avec ${compCr.anneeN1}` : "")
+        : `Exercice du ${ex.dateOuverture} au 31/12/${compCr.anneeN}` + (compCr.anneeN1 ? ` — comparatif avec ${compCr.anneeN1}` : ""),
+      colonnes: ["%", `Balance ${compCr.anneeN} (€)`, "Balance N-1 (€)"],
+      lignes: compCr.lignes.map((l): LignePdfTableau => ({
+        classe: classeOf(l),
+        libelle: l.libelle,
+        compte: l.compte,
+        pct: fmtPctPdf(l.n, l.n1),
+        valeurs: [fmtEurPdf(l.n), fmtEurPdf(l.n1)],
+      })),
+    };
+    const pdf = genererPdfSections(bloc, theme, [sectionBilanPdf(compBilan), sectionCr]);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="bilan_complet_${suffix}.pdf"`);
+    return res.send(pdf);
+  }
+  const rows = [
+    "section;code;libelle;" + annees.map((a) => `bilan_${a}_EUR`).join(";") + ";montant_EUR",
+    ...compBilan.lignes.map((l) => ["BILAN", l.compte ?? "", `"${l.libelle.replace(/"/g, '""')}"`, ...l.valeurs.map((v) => v.toFixed(2).replace(".", ",")), ""].join(";")),
+    ...cr.lignes.map((l) => ["COMPTE_DE_RESULTAT", l.code, `"${l.libelle.replace(/"/g, '""')}"`, ...annees.map(() => ""), l.montant.toFixed(2).replace(".", ",")].join(";")),
+    ["COMPTE_DE_RESULTAT", "TOTAL_PRODUITS", "", ...annees.map(() => ""), cr.totalProduits.toFixed(2).replace(".", ",")].join(";"),
+    ["COMPTE_DE_RESULTAT", "TOTAL_CHARGES", "", ...annees.map(() => ""), cr.totalCharges.toFixed(2).replace(".", ",")].join(";"),
+    ["COMPTE_DE_RESULTAT", "RESULTAT", "", ...annees.map(() => ""), cr.resultat.toFixed(2).replace(".", ",")].join(";"),
+    ...s.map((x) => ["SIG", x.code ?? "", `"${x.libelle.replace(/"/g, '""')}"`, ...annees.map(() => ""), x.montant.toFixed(2).replace(".", ",")].join(";")),
+  ];
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="bilan_complet_${suffix}.csv"`);
+  res.send(rows.join("\r\n") + "\r\n");
+});
+
 // HIS-06 + HIS-03 + HIS-04 : clôture guidée, report à nouveau, dérogation tracée
 app.post("/api/v1/exercices/:id/cloturer", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const ex = await prisma.exercice.findUnique({ where: { id: Number(req.params.id) }, include: { societe: true } });
+    if (!ex || ex.societeId !== req.user!.societeId) {
+      return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
+    }
+    const dateCloture = String(req.body?.dateCloture ?? `31/12/${ex.annee}`);
+    // Garde-fou : la date de clôture doit être une date de l'année de l'exercice clôturé
+    // (évite de clôturer l'exercice 2026 avec une date 2022 à cause d'un filtre d'année actif côté front)
+    const mDate = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateCloture);
+    if (!mDate || Number(mDate[3]) !== ex.annee) {
+      return res.status(422).json({ code: "DATE_CLOTURE_HORS_EXERCICE", message: `dateCloture invalide : une date de l'année de l'exercice (${ex.annee}) est attendue, ex. 31/12/${ex.annee}` });
+    }
+    // JUS-33 : contrôle à la clôture — écritures 512 non justifiées de l'exercice (exonérées exclues)
+    const nbNonJustifiees = await nonJustifieesExercice(ex.id);
+    const mode = ex.societe.controleClotureJustificatifs ?? "ALERTE"; // paramètre transverse de Configuration
+    if (nbNonJustifiees > 0 && mode === "BLOQUANT") {
+      await audit(req.user!.id, "CLOTURE_BLOQUEE_NON_JUSTIFIEES", `exercice:${ex.id} nb:${nbNonJustifiees}`);
+      return res.status(422).json({
+        code: "NON_JUSTIFIEES",
+        message: `${nbNonJustifiees} écriture(s) du compte 512 non justifiée(s) dans l'exercice — contrôle bloquant (JUS-33)`,
+        nonJustifiees: nbNonJustifiees,
+      });
+    }
+    const r = await cloturerExercice(Number(req.params.id), req.user!.societeId, req.user!.id, dateCloture);
+    const avertissementJustificatifs = nbNonJustifiees > 0 ? { nonJustifiees: nbNonJustifiees, mode } : null;
+    if (avertissementJustificatifs) {
+      await audit(req.user!.id, "AVERTISSEMENT_CLOTURE_NON_JUSTIFIEES", `exercice:${ex.id} nb:${nbNonJustifiees}`);
+    }
+    res.json({ ...r, avertissementJustificatifs });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// ---------- Barème IS (paramètre légal national, tranches par année d'application) ----------
+import { tranchesISPourAnnee, definirTranchesIS, TRANCHES_IS_DEFAUT } from "./services/parametres-legaux.service";
+
+// GET : tranches effectives pour une année (table, sinon barème légal par défaut)
+app.get("/api/v1/bareme-is", authMiddleware, async (req: AuthRequest, res) => {
+  const annee = Number(req.query.annee ?? new Date().getFullYear());
+  const tranches = await tranchesISPourAnnee(annee);
+  res.json({ annee, tranches, parDefaut: tranches === TRANCHES_IS_DEFAUT });
+});
+
+// PUT : remplace les tranches d'une année d'application (réservé ADMINISTRATEUR — paramètre légal national)
+app.put("/api/v1/bareme-is", authMiddleware, requireRole("ADMINISTRATEUR"), async (req: AuthRequest, res) => {
+  try {
+    const anneeApplication = Number(req.body?.anneeApplication);
+    const tranches = Array.isArray(req.body?.tranches) ? req.body.tranches : [];
+    if (!Number.isInteger(anneeApplication)) return res.status(400).json({ code: "BAD_REQUEST", message: "anneeApplication (entier) requis" });
+    for (const t of tranches) {
+      if (!Number.isFinite(Number(t.ordre)) || !Number.isFinite(Number(t.taux))) {
+        return res.status(422).json({ code: "UNPROCESSABLE", message: "chaque tranche exige ordre et taux" });
+      }
+    }
+    const normalisees = tranches.map((t: any, i: number) => ({
+      ordre: Number(t.ordre ?? i + 1),
+      seuilCaHtMax: t.seuilCaHtMax === null || t.seuilCaHtMax === undefined ? null : Number(t.seuilCaHtMax),
+      taux: Number(t.taux),
+      plafondBenefice: t.plafondBenefice === null || t.plafondBenefice === undefined ? null : Number(t.plafondBenefice),
+    }));
+    await definirTranchesIS(anneeApplication, normalisees);
+    await audit(req.user!.id, "MODIFICATION_BAREME_IS", `annee:${anneeApplication} tranches:${normalisees.length}`);
+    res.json({ anneeApplication, tranches: await tranchesISPourAnnee(anneeApplication) });
+  } catch (err) {
+    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+  }
+});
+
+// HIS-10 : clôture manuelle (rattrapage) d'une ANNÉE passée non clôturée — avec le filtre année de la page États.
+// Aucun nouvel exercice ouvert, aucun verrouillage : IS + soldation 6/7 contre 120 (31/12/annee)
+// + report à nouveau des classes 1-5 contre 119 (01/01/annee+1), le tout dans l'exercice support.
+app.post("/api/v1/exercices/:id/cloturer-annee", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
   try {
     const ex = await prisma.exercice.findUnique({ where: { id: Number(req.params.id) } });
     if (!ex || ex.societeId !== req.user!.societeId) {
       return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
     }
-    const dateCloture = String(req.body?.dateCloture ?? `31/12/${ex.annee}`);
-    const r = await cloturerExercice(Number(req.params.id), req.user!.societeId, req.user!.id, dateCloture);
-    res.json(r);
+    const annee = Number(req.body?.annee);
+    if (!Number.isInteger(annee)) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "annee (entier) requis" });
+    }
+    const r = await cloturerAnnee(Number(req.params.id), req.user!.societeId, req.user!.id, annee, req.body?.dateCloture ? String(req.body.dateCloture) : undefined);
+    res.json({ ...r, exerciceVerrouille: false, nouvelExercice: null });
   } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: st === 409 ? "DEJA_CLOTUREE" : "UNPROCESSABLE", message: (err as Error).message });
   }
 });
 
@@ -780,6 +1392,7 @@ app.post("/api/v1/od/regularisation", authMiddleware, async (req: AuthRequest, r
 
 // OD-05 : puce IA à la demande sur le formulaire OD (jamais automatique)
 app.post("/api/v1/od/suggestion", authMiddleware, async (req: AuthRequest, res) => {
+  if (!(await gardeCleIA(req, res))) return;
   const { libelle, montant } = req.body ?? {};
   if (!libelle) return res.status(400).json({ code: "BAD_REQUEST", message: "libelle requis" });
   const m = montant ? Number(montant) : undefined;
@@ -1162,7 +1775,7 @@ app.post("/api/v1/edi/liasses/:id/envoyer", authMiddleware, requireRole("CLOTURE
 
 app.post("/api/v1/edi/liasses/:id/statut", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
   try {
-    res.json({ liasse: await suivreLiasse(req.user!.societeId, Number(req.params.id), String(req.body?.statut)) });
+    res.json({ liasse: await suivreLiasse(req.user!.societeId, Number(req.params.id), String(req.body?.statut) as "ACCEPTE" | "REJET") });
   } catch (err) {
     const st = (err as any).status ?? 422;
     res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });

@@ -5,3 +5,7 @@ prisma/dev.db-journal
 .env
 *.log
 data/
+prisma/test.db
+prisma/test.db-journal
+prisma/seed/reset-gael-asel.ts
+data/pieces-test/

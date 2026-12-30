@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { balance, creerEcriture, validerEcriture, audit, LigneInput, PREFIXE_LIBELLE_SOLDATION_CLOTURE } from "./compta.service";
+import { balance, creerEcriture, validerEcriture, audit, LigneInput, PREFIXE_LIBELLE_SOLDATION_CLOTURE, PREFIXE_LIBELLE_SOLDATION_ANNEE, MARQUEUR_RAN_CLOTURE_ANNEE } from "./compta.service";
 
 const prisma = new PrismaClient();
 
@@ -14,23 +14,27 @@ interface PosteCR { code: string; libelle: string; montant: number }
 
 /** Compte de résultat par nature (liasse 2052 simplifiée) depuis la balance validée. */
 export async function compteDeResultat(exerciceId: number, annee?: number): Promise<{ lignes: PosteCR[]; totalProduits: number; totalCharges: number; resultat: number }> {
-  const b = await balance(exerciceId, annee);
+  // HIS-12 : soldes 6/7 issus du snapshot de clôture si figé, sinon calcul direct hors soldation
+  // quand l'exercice est verrouillé (ou filtré sur une année clôturée manuellement) —
+  // le CR d'un exercice clôturé reste valorisé (la soldation 6/7→120 en est exclue).
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const soldes = await soldes67(exerciceId, annee, ex.verrouille);
   const groupes = new Map<string, PosteCR>();
   let totalProduits = 0;
   let totalCharges = 0;
-  for (const c of b) {
-    const classe = Number(c.code[0]);
+  for (const [code, c] of soldes) {
+    const classe = Number(code[0]);
     if (classe === 7) {
       const montant = c.credit - c.debit;
       totalProduits += montant;
-      const g = c.code.slice(0, 2);
+      const g = code.slice(0, 2);
       const cur = groupes.get(g) ?? { code: g, libelle: c.libelle, montant: 0 };
       cur.montant += montant;
       groupes.set(g, cur);
     } else if (classe === 6) {
       const montant = c.debit - c.credit;
       totalCharges += montant;
-      const g = c.code.slice(0, 2);
+      const g = code.slice(0, 2);
       const cur = groupes.get(g) ?? { code: g, libelle: c.libelle, montant: 0 };
       cur.montant += montant;
       groupes.set(g, cur);
@@ -70,9 +74,320 @@ export async function bilan(exerciceId: number, annee?: number) {
   return { actif: { total: actif, postes: postesActif }, passif: { total: passif, postes: postesPassif } };
 }
 
-/** Soldes intermédiaires de gestion (SIG, liasse 2052 simplifiée). */
-export async function sig(exerciceId: number, annee?: number) {
+export interface LigneBilan {
+  niveau: 0 | 2 | 3 | 4; // 0=bloc ACTIF/PASSIF, 2=sous-poste (groupe), 3=compte (n° affiché), 4=total
+  libelle: string;
+  compte?: string;
+  /** Un solde par année demandée (dans l'ordre du paramètre `annees`). */
+  valeurs: number[];
+}
+
+/** Soldes des comptes patrimoniaux (classes 1-5) CUMULÉS jusqu'au 31/12 de `anneeMax`
+ *  (toutes années confondues si `anneeMax` omis) — un actif/emprunt de 2022 reste au bilan.
+ *  v1.21 : le RAN de clôture manuelle d'année en est exclu (restitution de soldes, sinon doublon). */
+async function soldesBilanCumules(exerciceId: number, anneeMax?: number): Promise<Map<string, { libelle: string; solde: number }>> {
+  const lignes = await prisma.ligneEcriture.findMany({
+    where: {
+      ecriture: { exerciceId, statut: "VALIDEE", NOT: { libelle: { contains: MARQUEUR_RAN_CLOTURE_ANNEE } } },
+      compte: { OR: ["1", "2", "3", "4", "5"].map((c) => ({ code: { startsWith: c } })) },
+    },
+    include: { compte: true, ecriture: true },
+  });
+  const limite = anneeMax !== undefined ? anneeMax * 10000 + 1231 : Number.MAX_SAFE_INTEGER;
+  const par = new Map<string, { libelle: string; solde: number }>();
+  for (const l of lignes) {
+    const [j, m, a] = String(l.ecriture.date).split("/").map(Number);
+    if ((a || 0) * 10000 + (m || 0) * 100 + (j || 0) > limite) continue;
+    const classe = Number(l.compte.code[0]);
+    if (classe < 1 || classe > 5) continue;
+    const cur = par.get(l.compte.code) ?? { libelle: l.compte.libelle, solde: 0 };
+    cur.solde += l.debit - l.credit;
+    par.set(l.compte.code, cur);
+  }
+  return par;
+}
+
+const GROUPES_BILAN: { bloc: "ACTIF" | "PASSIF"; prefixes: string[]; libelle: string; soldePositif: boolean }[] = [
+  { bloc: "ACTIF", prefixes: ["2"], libelle: "Actif immobilisé", soldePositif: true },
+  { bloc: "ACTIF", prefixes: ["3"], libelle: "Stocks et en-cours", soldePositif: true },
+  { bloc: "ACTIF", prefixes: ["4"], libelle: "Créances et comptes rattachés", soldePositif: true },
+  { bloc: "ACTIF", prefixes: ["5"], libelle: "Trésorerie active", soldePositif: true },
+  { bloc: "PASSIF", prefixes: ["1"], libelle: "Capitaux propres", soldePositif: false },
+  { bloc: "PASSIF", prefixes: ["4"], libelle: "Dettes", soldePositif: false },
+];
+
+/**
+ * Bilan comparatif multi-années pour l'export PDF/CSV (maquette 17).
+ * `annees` : années à afficher en colonnes (défaut côté appelant : année de la page + N-1).
+ * Chaque colonne = stock cumulé des classes 1-5 au 31/12 de l'année (et non les seuls mouvements de l'année).
+ * Le résultat de l'exercice (120) est ajouté au passif pour l'année de la page si l'exercice n'est pas clôturé.
+ */
+export async function bilanComparatif(
+  exerciceId: number,
+  annees: number[]
+): Promise<{ annees: number[]; lignes: LigneBilan[] }> {
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const parAnnee = new Map<number, Map<string, { libelle: string; solde: number }>>();
+  for (const a of annees) parAnnee.set(a, await soldesBilanCumules(exerciceId, a));
+
+  const lignes: LigneBilan[] = [];
+  const tousComptes = [...new Set([...parAnnee.values()].flatMap((m) => [...m.keys()]))].sort();
+  for (const bloc of ["ACTIF", "PASSIF"] as const) {
+    const groupes = GROUPES_BILAN.filter((g) => g.bloc === bloc);
+    const totalBloc: number[] = annees.map(() => 0);
+    lignes.push({ niveau: 0, libelle: bloc, valeurs: annees.map(() => 0) });
+    for (const g of groupes) {
+      const comptesGroupe = tousComptes.filter((c) => g.prefixes.some((p) => c.startsWith(p)));
+      if (!comptesGroupe.length) continue;
+      const totalGroupe: number[] = annees.map(() => 0);
+      const lignesGroupe: LigneBilan[] = [];
+      for (const code of comptesGroupe) {
+        const valeurs = annees.map((a) => {
+          const solde = parAnnee.get(a)?.get(code)?.solde ?? 0;
+          return g.soldePositif ? solde : -solde;
+        });
+        if (valeurs.every((v) => v === 0)) continue;
+        if (code[0] === "4") {
+          // classe 4 : un seul côté — le solde à l'année de la page (annees[0]) décide actif (D) ou passif (C)
+          const soldePage = parAnnee.get(annees[0])?.get(code)?.solde ?? 0;
+          const aLaActif = soldePage > 0;
+          if (aLaActif !== g.soldePositif) continue;
+        }
+        lignesGroupe.push({
+          niveau: 3,
+          libelle: parAnnee.get(annees[0])?.get(code)?.libelle ?? [...parAnnee.values()].map((m) => m.get(code)?.libelle).find(Boolean) ?? code,
+          compte: code,
+          valeurs,
+        });
+        valeurs.forEach((v, k) => (totalGroupe[k] += v));
+      }
+      if (!lignesGroupe.length) continue;
+      lignes.push({ niveau: 2, libelle: g.libelle, valeurs: totalGroupe });
+      lignes.push(...lignesGroupe);
+      totalGroupe.forEach((v, k) => (totalBloc[k] += v));
+    }
+    // résultat de l'exercice en capitaux propres (exercice non clôturé, année de la page)
+    if (bloc === "PASSIF" && !ex.verrouille) {
+      const cr = await compteDeResultat(exerciceId, undefined);
+      if (cr.resultat !== 0) {
+        const valeurs = annees.map((a) => (a === ex.annee ? cr.resultat : 0));
+        lignes.push({ niveau: 3, libelle: "Résultat de l'exercice", compte: "120", valeurs });
+        valeurs.forEach((v, k) => (totalBloc[k] += v));
+      }
+    }
+    lignes.push({ niveau: 4, libelle: `Total ${bloc}`, valeurs: totalBloc });
+  }
+  return { annees, lignes };
+}
+
+export { PREFIXE_LIBELLE_SOLDATION_ANNEE };
+
+// ---------- HIS-12 : snapshot de clôture (Exercice.etatCloture) ----------
+// JSON { [annee]: { dateCloture, soldes67: { compte: { libelle, debit, credit } } } }.
+// Soldes 6/7 HORS soldation (CR/SIG d'un exercice/année clôturé(e) restent valorisés) ;
+// le bilan conserve l'écriture de soldation (120 au passif) et reste calculé en direct.
+
+export interface EtatClotureAnnee {
+  dateCloture: string;
+  soldes67: Record<string, { libelle: string; debit: number; credit: number }>;
+}
+
+/** Snapshot de l'année demandée s'il a été figé à la clôture, sinon null. */
+export function snapshotLire(etatCloture: string | null, annee: number): EtatClotureAnnee | null {
+  if (!etatCloture) return null;
+  try {
+    const tout = JSON.parse(etatCloture) as Record<string, EtatClotureAnnee>;
+    return tout[String(annee)] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fige (ou remplace) le snapshot de l'année `annee` : soldes 6/7 hors soldation, post-clôture. */
+async function snapshotEcrire(exerciceId: number, annee: number, dateCloture: string, anneeFiltre?: number): Promise<void> {
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const b = await balance(exerciceId, anneeFiltre, true); // horsCloture : soldation exclue
+  const soldes67: EtatClotureAnnee["soldes67"] = {};
+  for (const c of b) {
+    const classe = Number(c.code[0]);
+    if (classe !== 6 && classe !== 7) continue;
+    soldes67[c.code] = { libelle: c.libelle, debit: c.debit, credit: c.credit };
+  }
+  let tout: Record<string, EtatClotureAnnee> = {};
+  try {
+    tout = ex.etatCloture ? JSON.parse(ex.etatCloture) : {};
+  } catch {
+    tout = {};
+  }
+  tout[String(annee)] = { dateCloture, soldes67 };
+  await prisma.exercice.update({ where: { id: exerciceId }, data: { etatCloture: JSON.stringify(tout) } });
+}
+
+/** Soldes 6/7 d'une année : snapshot figé si présent, sinon calcul direct (horsCloture si exercice verrouillé). */
+async function soldes67(exerciceId: number, anneeFiltre: number | undefined, exVerrouille: boolean): Promise<Map<string, { libelle: string; debit: number; credit: number }>> {
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const anneeSnap = anneeFiltre ?? ex.annee;
+  const snap = snapshotLire(ex.etatCloture, anneeSnap);
+  if (snap) return new Map(Object.entries(snap.soldes67));
+  const b = await balance(exerciceId, anneeFiltre, anneeFiltre !== undefined || exVerrouille);
+  const m = new Map<string, { libelle: string; debit: number; credit: number }>();
+  for (const c of b) {
+    const classe = Number(c.code[0]);
+    if (classe !== 6 && classe !== 7) continue;
+    m.set(c.code, { libelle: c.libelle, debit: c.debit, credit: c.credit });
+  }
+  return m;
+}
+
+// Barème IS : tranches paramétrables par année d'application (table TrancheIS, paramètre légal
+// national) — calculIS / tranchesISPourAnnee dans services/parametres-legaux.service.ts.
+export { calculIS, tranchesISPourAnnee, TRANCHES_IS_DEFAUT } from "./parametres-legaux.service";
+import { calculIS, tranchesISPourAnnee } from "./parametres-legaux.service";
+
+/** CA HT (comptes 70x) d'une année donnée d'un exercice. */
+async function caHTDeAnnee(exerciceId: number, annee?: number): Promise<number> {
   const b = await balance(exerciceId, annee);
+  let ca = 0;
+  for (const c of b) {
+    if (c.code.startsWith("70")) ca += c.credit - c.debit;
+  }
+  return ca;
+}
+
+/**
+ * HIS-10 — Clôture manuelle (rattrapage) d'une ANNÉE passée non clôturée, sans toucher aux exercices formels :
+ * - IS 25 % sur le résultat de l'année (si société IS et bénéfice), daté 31/12/<annee> ;
+ * - soldation des comptes de gestion 6/7 de l'année contre 120, datée 31/12/<annee> ;
+ * - report à nouveau des comptes de bilan (classes 1-5, cumul au 31/12/<annee>) contre 119, daté 01/01/<annee+1> ;
+ * - AUCUN nouvel exercice créé, AUCUN verrouillage d'exercice.
+ * Idempotent : une seconde clôture de la même année → erreur 409 (soldation déjà existante).
+ */
+export async function cloturerAnnee(
+  exerciceId: number,
+  societeId: number,
+  utilisateurId: number,
+  annee: number,
+  dateCloture?: string
+): Promise<{ annee: number; resultat: number; impot: number; ecritureSoldation: string | null; ecritureRAN: string | null }> {
+  const ex = await prisma.exercice.findUnique({ where: { id: exerciceId }, include: { societe: true } });
+  if (!ex || ex.societeId !== societeId) throw new Error("Exercice introuvable");
+  if (!Number.isInteger(annee) || annee < 2000 || annee > 2100) throw Object.assign(new Error("Année invalide"), { status: 422 });
+
+  // idempotence : soldation de l'année déjà présente ?
+  const deja = await prisma.ecriture.findFirst({
+    where: { exerciceId, libelle: { startsWith: `${PREFIXE_LIBELLE_SOLDATION_ANNEE} ${annee} ` } },
+  });
+  if (deja) {
+    throw Object.assign(new Error(`L'année ${annee} est déjà clôturée (soldation ${deja.numero}) — aucun nouvel exercice n'est ouvert`), { status: 409 });
+  }
+  const nbEcrituresAnnee = await prisma.ecriture.count({ where: { exerciceId, date: { endsWith: `/${annee}` } } });
+  if (nbEcrituresAnnee === 0) {
+    throw Object.assign(new Error(`Aucune écriture datée de ${annee} dans cet exercice — rien à clôturer`), { status: 422 });
+  }
+  const dateClo = dateCloture ?? `31/12/${annee}`;
+
+  const cr = await compteDeResultat(exerciceId, annee);
+
+  // 1. IS sur le bénéfice de l'année, selon le barème (tranches) en vigueur pour l'année
+  let impot = 0;
+  if (ex.societe.regimeFiscal === "IS" && cr.resultat > 0) {
+    const caHT = await caHTDeAnnee(exerciceId, annee);
+    const tranches = await tranchesISPourAnnee(annee);
+    impot = calculIS(cr.resultat, caHT, tranches);
+    const eIs = await creerEcriture(exerciceId, {
+      journalCode: "OD",
+      date: dateClo,
+      libelle: `Constatation de l'impôt sur les sociétés (barème ${annee} : ${tranches.map((t) => `${t.taux} %` + (t.plafondBenefice ? ` jusqu'à ${t.plafondBenefice} €` : "") + (t.seuilCaHtMax ? ` si CA < ${t.seuilCaHtMax} €` : "")).join(" puis ")} — CA HT ${caHT} €) — clôture de l'année ${annee}`,
+      origine: "OD",
+      lignes: [
+        { compteCode: "695", libelle: "Impôt sur les bénéfices", debit: impot, credit: 0 },
+        { compteCode: "444", libelle: "État — impôt sur les sociétés", debit: 0, credit: impot },
+      ],
+    });
+    await validerEcriture(eIs.id, utilisateurId);
+  }
+
+  // 2. Soldation des comptes de gestion 6/7 de l'année contre 120
+  const b = await balance(exerciceId, annee);
+  const lignesCloture: LigneInput[] = [];
+  for (const c of b) {
+    const classe = Number(c.code[0]);
+    if (classe !== 6 && classe !== 7) continue;
+    const solde = c.debit - c.credit;
+    if (Math.abs(solde) < 0.005) continue;
+    lignesCloture.push(
+      solde > 0
+        ? { compteCode: c.code, libelle: `Soldation ${c.libelle}`, debit: 0, credit: solde }
+        : { compteCode: c.code, libelle: `Soldation ${c.libelle}`, debit: -solde, credit: 0 }
+    );
+  }
+  const resultatApresIS = (await compteDeResultat(exerciceId, annee)).resultat;
+  if (Math.abs(resultatApresIS) >= 0.005) {
+    lignesCloture.push(
+      resultatApresIS > 0
+        ? { compteCode: "120", libelle: "Résultat de l'année (bénéfice)", debit: 0, credit: resultatApresIS }
+        : { compteCode: "120", libelle: "Résultat de l'année (perte)", debit: -resultatApresIS, credit: 0 }
+    );
+  }
+  let ecritureSoldation: string | null = null;
+  if (lignesCloture.length > 0) {
+    const eClo = await creerEcriture(exerciceId, {
+      journalCode: "OD",
+      date: dateClo,
+      libelle: `${PREFIXE_LIBELLE_SOLDATION_ANNEE} ${annee} — soldation des comptes de gestion`,
+      origine: "OD",
+      lignes: lignesCloture,
+    });
+    await validerEcriture(eClo.id, utilisateurId);
+    ecritureSoldation = eClo.numero;
+  }
+
+  // 3. Report à nouveau au 01/01/N+1 (même exercice support) : classes 1-5 cumulées au 31/12/N contre 119.
+  //    Utile en vue filtrée « année N+1 » (solde d'ouverture, graphe de trésorerie). Le cumulé de
+  //    l'exercice support l'exclut (balance sans filtre) pour ne pas doubler actif/passif (v1.21).
+  const soldes = await soldesBilanCumules(exerciceId, annee);
+  const lignesRAN: LigneInput[] = [];
+  for (const [code, v] of soldes) {
+    if (Math.abs(v.solde) < 0.005) continue;
+    lignesRAN.push(
+      v.solde > 0
+        ? { compteCode: code, libelle: `Report à nouveau ${v.libelle}`, debit: v.solde, credit: 0 }
+        : { compteCode: code, libelle: `Report à nouveau ${v.libelle}`, debit: 0, credit: -v.solde }
+    );
+  }
+  let ecritureRAN: string | null = null;
+  if (lignesRAN.length > 0) {
+    // ligne d'équilibrage 119 = net des reports (et non le brut des débits)
+    const net = lignesRAN.reduce((s, l) => s + l.debit, 0) - lignesRAN.reduce((s, l) => s + l.credit, 0);
+    if (Math.abs(net) >= 0.005) {
+      lignesRAN.push(
+        net > 0
+          ? { compteCode: "119", libelle: `Report à nouveau ${annee} → ${annee + 1} (résultat en attente d'affectation)`, debit: 0, credit: net }
+          : { compteCode: "119", libelle: `Report à nouveau ${annee} → ${annee + 1} (résultat en attente d'affectation)`, debit: -net, credit: 0 }
+      );
+    }
+    const eRan = await creerEcriture(exerciceId, {
+      journalCode: "OD",
+      date: `01/01/${annee + 1}`,
+      libelle: `Report à nouveau ${annee} → ${annee + 1} (clôture manuelle de l'année ${annee})`,
+      origine: "OD",
+      lignes: lignesRAN,
+    });
+    await validerEcriture(eRan.id, utilisateurId);
+    ecritureRAN = eRan.numero;
+  }
+
+  // HIS-12 : snapshot figé de l'année clôturée manuellement (soldes 6/7 de l'année, hors soldation)
+  await snapshotEcrire(exerciceId, annee, dateClo, annee);
+  await audit(utilisateurId, "CLOTURE_ANNEE", `exercice:${exerciceId} annee:${annee} resultat:${resultatApresIS} impot:${impot}`);
+  return { annee, resultat: resultatApresIS, impot, ecritureSoldation, ecritureRAN };
+}
+
+/** Soldes intermédiaires de gestion (SIG, liasse 2052 simplifiée). HIS-12 : snapshot/hors soldation comme le CR. */
+export async function sig(exerciceId: number, annee?: number) {
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const soldes = await soldes67(exerciceId, annee, ex.verrouille);
+  const b = [...soldes.entries()].map(([code, c]) => ({ code, libelle: c.libelle, debit: c.debit, credit: c.credit }));
   const solde = (prefix: string) =>
     b.filter((c) => c.code.startsWith(prefix)).reduce((s, c) => s + (c.debit - c.credit), 0);
   const credit = (prefix: string) =>
@@ -188,13 +503,15 @@ export async function cloturerExercice(exerciceId: number, societeId: number, ut
   const brouillards = await prisma.ecriture.count({ where: { exerciceId, statut: "BROUILLARD" } });
   const cr = await compteDeResultat(exerciceId);
 
-  // 1. IS (société à l'IS, bénéfice) — écriture système (createdBy null) pour respecter SOC-06
+  // 1. IS (société à l'IS, bénéfice) — barème en tranches en vigueur pour l'année de l'exercice
   if (ex.societe.regimeFiscal === "IS" && cr.resultat > 0) {
-    const impot = Math.round(cr.resultat * 0.25 * 100) / 100;
+    const caHT = await caHTDeAnnee(exerciceId);
+    const tranches = await tranchesISPourAnnee(ex.annee);
+    const impot = calculIS(cr.resultat, caHT, tranches);
     const eIs = await creerEcriture(exerciceId, {
       journalCode: "OD",
       date: dateCloture,
-      libelle: `Constatation de l'impôt sur les sociétés (taux normal 25 %) — clôture ${ex.annee}`,
+      libelle: `Constatation de l'impôt sur les sociétés (barème ${ex.annee} : ${tranches.map((t) => `${t.taux} %` + (t.plafondBenefice ? ` jusqu'à ${t.plafondBenefice} €` : "") + (t.seuilCaHtMax ? ` si CA < ${t.seuilCaHtMax} €` : "")).join(" puis ")} — CA HT ${caHT} €) — clôture ${ex.annee}`,
       origine: "OD",
       lignes: [
         { compteCode: "695", libelle: "Impôt sur les bénéfices", debit: impot, credit: 0 },
@@ -240,6 +557,9 @@ export async function cloturerExercice(exerciceId: number, societeId: number, ut
   // 3. Verrouillage
   await prisma.exercice.update({ where: { id: exerciceId }, data: { verrouille: true, dateCloture } });
   await audit(utilisateurId, "CLOTURE_EXERCICE", `exercice:${exerciceId} annee:${ex.annee}`);
+
+  // HIS-12 : snapshot figé de l'exercice (soldes 6/7 hors soldation) pour les états post-clôture
+  await snapshotEcrire(exerciceId, ex.annee, dateCloture);
 
   // 4. Exercice N+1 + report à nouveau (HIS-03)
   let exerciceSuivant = null;
@@ -386,6 +706,25 @@ async function soldesParCompte(exerciceId: number, annee?: number): Promise<Map<
   return m;
 }
 
+/** HIS-12 : soldes 6/7 normalisés — snapshot de clôture prioritaire, sinon calcul direct hors soldation. */
+async function soldesParCompteSmart(
+  exerciceId: number,
+  anneeFiltre: number | undefined,
+  anneeSnap: number
+): Promise<Map<string, { libelle: string; montant: number }>> {
+  const ex = await prisma.exercice.findUniqueOrThrow({ where: { id: exerciceId } });
+  const snap = snapshotLire(ex.etatCloture, anneeSnap);
+  if (snap) {
+    const m = new Map<string, { libelle: string; montant: number }>();
+    for (const [code, c] of Object.entries(snap.soldes67)) {
+      const classe = Number(code[0]);
+      m.set(code, { libelle: c.libelle, montant: classe === 7 ? c.credit - c.debit : c.debit - c.credit });
+    }
+    return m;
+  }
+  return soldesParCompte(exerciceId, anneeFiltre);
+}
+
 /**
  * Lignes du compte de résultat comparatif N / N-1, structurées selon la maquette 16 :
  * 0 = bloc (I, II, V…), 1 = grand poste liasse (blocs I et II uniquement), 2 = sous-poste
@@ -399,12 +738,20 @@ export async function crComparatif(exerciceId: number, anneeFiltre?: number): Pr
   // N-1 = écritures de `anneeFiltre - 1` sur le même support.
   const anneeN = anneeFiltre ?? ex.annee;
   const exN1 = anneeFiltre ? null : await prisma.exercice.findFirst({ where: { societeId: ex.societeId, annee: ex.annee - 1 } });
-  const soldesN = await soldesParCompte(exerciceId, anneeFiltre);
-  const soldesN1 = exN1
-    ? await soldesParCompte(exN1.id)
-    : anneeFiltre
-      ? await soldesParCompte(exerciceId, anneeFiltre - 1)
-      : new Map<string, { libelle: string; montant: number }>();
+  // HIS-12 : soldes issus du snapshot de clôture quand il est figé (prioritaire), sinon calcul direct
+  const soldesN = await soldesParCompteSmart(exerciceId, anneeFiltre, anneeN);
+  // N-1 = écritures de l'année N-1 : sur l'exercice formel N-1 s'il existe, ET sur
+  // l'exercice support (vue « écritures de l'année N-1 ») — les deux sources peuvent coexister
+  // (ex. toutes les écritures 2022…2026 rattachées à un unique exercice 2026).
+  const soldesN1 = new Map<string, { libelle: string; montant: number }>();
+  const fusionSoldes = (m: Map<string, { libelle: string; montant: number }>) => {
+    for (const [code, v] of m) {
+      const cur = soldesN1.get(code);
+      soldesN1.set(code, cur ? { libelle: cur.libelle || v.libelle, montant: cur.montant + v.montant } : v);
+    }
+  };
+  if (exN1) fusionSoldes(await soldesParCompteSmart(exN1.id, undefined, exN1.annee));
+  fusionSoldes(await soldesParCompteSmart(exerciceId, anneeN - 1, anneeN - 1));
 
   const montant = (code: string, sens: "PRODUIT" | "CHARGE") => {
     const a = soldesN.get(code)?.montant ?? 0;
@@ -483,5 +830,5 @@ export async function crComparatif(exerciceId: number, anneeFiltre?: number): Pr
   lignes.push({ niveau: 4, libelle: "Total des produits (I+V+VII)", n: totaux.I.n + totaux.V.n + totaux.VII.n, n1: totaux.I.n1 + totaux.V.n1 + totaux.VII.n1 });
   lignes.push({ niveau: 4, libelle: "Total des charges (II+VI+VIII+IX+X)", n: totaux.II.n + totaux.VI.n + totaux.VIII.n + totaux.IX.n + totaux.X.n, n1: totaux.II.n1 + totaux.VI.n1 + totaux.VIII.n1 + totaux.IX.n1 + totaux.X.n1 });
   lignes.push({ niveau: 4, resultat: true, libelle: "Bénéfice ou perte", ...benef });
-  return { anneeN, anneeN1: exN1?.annee ?? (anneeFiltre ? anneeFiltre - 1 : null), lignes };
+  return { anneeN, anneeN1: anneeN - 1, lignes };
 }

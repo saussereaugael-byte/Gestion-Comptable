@@ -22,7 +22,7 @@
 
     <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Organisation</li></ol></nav>
     <div class="topbar">
-      <div><h1>Organisation</h1><div class="subtitle">Société, guide de comptabilité interne, normes applicables et droits &amp; rôles des utilisateurs de la société (ORG-01)</div></div>
+      <div><h1>Organisation</h1><div class="subtitle">Seule page portant les informations société/organisation, le guide de comptabilité interne, les normes applicables et les droits &amp; rôles (ORG-01 — la page Configuration n'en contient plus, SFD v1.11)</div></div>
       <a class="btn btn-primary small" href="#">Enregistrer</a>
     </div>
 
@@ -71,8 +71,10 @@
           <li>Constatation de l'IS (D 695 / C 444) puis affectation du résultat (120/129).</li>
         </ul>
       </div>
-      <p class="small muted">Le guide est consultable ici en lecture seule ; aucun champ d'édition sur cette page. Le document source (Markdown) reste modifiable hors application.</p>
-      <a class="btn btn-secondary small" href="#">Télécharger le guide (Markdown)</a>
+      <p class="small muted">Le guide est consultable ici en lecture seule. Il se charge manuellement par fichier (HTML, PDF textuel ou TXT — le texte est extrait automatiquement), réservé au rôle CLÔTURE et tracé dans la piste d'audit ; aucun champ d'édition de texte sur cette page.</p>
+      <label for="fichier-guide" class="small">Charger le guide (HTML / PDF textuel / TXT) :</label>
+      <input id="fichier-guide" type="file" accept=".html,.pdf,.txt,.md,.csv,.xml">
+      <span class="small muted">Aucun guide chargé pour cette société. — ou, une fois chargé : « Guide chargé (7 409 caractères extraits de Guide….html). »</span>
     </div>
 
     <div class="card">

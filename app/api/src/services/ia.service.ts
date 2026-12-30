@@ -175,7 +175,7 @@ export async function suggestionAffectationIA(
  * et au CRÉDIT pour un flux sortant (montant < 0). Si le modèle a inversé, on inverse
  * toutes les lignes. Sans ligne 512, on se base sur l'équilibre global.
  */
-function normaliserSensBanque(lignes: { debit: number; credit: number }[], montantFlux: number): typeof lignes {
+function normaliserSensBanque<T extends { debit: number; credit: number }>(lignes: T[], montantFlux: number): T[] {
   const banque = lignes.find((l, i) => lignes[i] && String((l as any).compteCode) === "512") as any;
   const totalDebit = lignes.reduce((s, l) => s + l.debit, 0);
   const totalCredit = lignes.reduce((s, l) => s + l.credit, 0);
