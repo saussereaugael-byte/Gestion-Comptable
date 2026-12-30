@@ -9,3 +9,4 @@ app/api/prisma/test.db
 app/api/prisma/test.db-journal
 app/api/prisma/seed/reset-gael-asel.ts
 app/api/dev.db
+app/api/.cle-chiffrement-dev.key

@@ -4,7 +4,7 @@ import helmet from "helmet";
 import argon2 from "argon2";
 import crypto from "crypto";
 import { PrismaClient } from "@prisma/client";
-import { AuthRequest, authMiddleware, requireRole, signToken } from "./auth";
+import { AuthRequest, authMiddleware, requireRole, signToken, COOKIE_SESSION } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import { exportFEC } from "./services/fec.service";
 import { chiffrer } from "./chiffrement";
@@ -45,7 +45,39 @@ import banqueOauthRouter from "./routes/banque-oauth";
 const prisma = new PrismaClient();
 const app = express();
 app.use(helmet());
-app.use(cors());
+
+// Revue sécurité point 2 : CORS avec credentials pour autoriser le cookie de session HttpOnly.
+// Origines explicites (jamais « * » avec credentials). En dev local sans ORIGINES_AUTORISEES,
+// on reflète l'origine de la requête (MVP 127.0.0.1 / portail) — à restreindre en production.
+const ORIGINES_AUTORISEES = (process.env.ORIGINES_AUTORISEES ?? "")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+app.use(
+  cors({
+    credentials: true,
+    origin: (origin, cb) => {
+      if (!origin) return cb(null, true); // requêtes serveur-à-serveur / supertest sans Origin
+      if (!ORIGINES_AUTORISEES.length) return cb(null, origin); // dev : рефлète l'origine
+      return cb(ORIGINES_AUTORISEES.includes(origin) ? null : new Error("Origine CORS refusée"), ORIGINES_AUTORISEES.includes(origin));
+    },
+  }),
+);
+
+// Revue sécurité point 2 : protection CSRF — sur les mutations (POST/PUT/PATCH/DELETE),
+// vérifier que l'en-tête Origin correspond à une origine autorisée (SameSite=Strict du
+// cookie limite déjà le risque ; ce contrôle le complète pour les navigateurs anciens).
+// Sans ORIGINES_AUTORISEES configurée (dev local), le contrôle est désactivé.
+app.use((req, res, next) => {
+  const methode = req.method.toUpperCase();
+  if (!["POST", "PUT", "PATCH", "DELETE"].includes(methode)) return next();
+  if (!ORIGINES_AUTORISEES.length) return next(); // dev local : non configuré → on laisse passer
+  const origin = req.headers.origin ?? "";
+  if (!ORIGINES_AUTORISEES.includes(origin)) {
+    return res.status(403).json({ code: "CSRF_ORIGIN_REFUSED", message: "Origine de la requête refusée (protection CSRF)" });
+  }
+  next();
+});
 // Routes d'upload binaire (pièces, exports bancaires) : gérées par express.raw,
 // jamais par express.json (limite 100 Ko par défaut qui bloquerait les gros dépôts).
 const EST_UPLOAD_BINAIRE = (req: any) =>
@@ -77,7 +109,22 @@ app.post("/api/v1/auth/login", async (req, res) => {
     if (!verifierTotp(user.totpSecret, code)) return res.status(401).json({ code: "TOTP_INVALID", message: "Code TOTP invalide" });
   }
   const token = signToken({ id: user.id, email: user.email, role: user.role, societeId: user.societeId! });
+  // Revue sécurité point 2 : poser le JWT dans un cookie HttpOnly; SameSite=Strict
+  // (Secure en production) — invisible pour le JS, contrairement à localStorage.
+  // Le token reste renvoyé dans le corps (rétrocompatibilité transitoire des appels directs).
+  res.cookie(COOKIE_SESSION, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    maxAge: 8 * 60 * 60 * 1000, // 8 h, aligné sur la durée de vie du JWT (signToken)
+  });
   res.json({ token, user: { id: user.id, email: user.email, role: user.role, societeId: user.societeId } });
+});
+
+// Revue sécurité point 2 : déconnexion — efface le cookie de session HttpOnly.
+app.post("/api/v1/auth/logout", (_req, res) => {
+  res.clearCookie(COOKIE_SESSION, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" });
+  res.json({ ok: true });
 });
 
 app.get("/api/v1/moi", authMiddleware, async (req: AuthRequest, res) => {
@@ -385,8 +432,17 @@ app.get("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
 app.post("/api/v1/ecritures", authMiddleware, async (req: AuthRequest, res) => {
   try {
     const exerciceId = Number(req.body.exerciceId);
+    // Revue sécurité point 1 : valider exerciceId en entrée avant toute requête Prisma (400 si non numérique).
+    if (!Number.isFinite(exerciceId)) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "exerciceId numérique requis" });
+    }
     const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
-    if (ex && ex.societeId !== req.user!.societeId) {
+    // Revue sécurité point 1 : distinguer 404 (exercice inexistant) / 403 (autre société),
+    // au lieu de laisser le service métier lever une 422 générique.
+    if (!ex) {
+      return res.status(404).json({ code: "NOT_FOUND", message: "Exercice introuvable" });
+    }
+    if (ex.societeId !== req.user!.societeId) {
       return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
     }
     const e = await creerEcriture(exerciceId, req.body as EcritureInput, req.user!.id);

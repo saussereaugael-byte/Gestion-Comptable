@@ -7,12 +7,17 @@ export class ApiService {
   // URL relative : résolue via <base href> (fonctionne en direct sur :4200
   // comme derrière le portail sous /app/compta/)
   private base = "api/v1";
-  private token: string | null = localStorage.getItem("compta_token");
+  // Revue sécurité point 2 : le JWT n'est PLUS persisté dans localStorage (vol possible par XSS).
+  // L'API pose un cookie HttpOnly à la connexion (joint via withCredentials, SessionInterceptor).
+  // Le token n'est conservé qu'en mémoire (header Authorization de transition) ; au rechargement,
+  // la session est restaurée depuis le cookie via restaurerSession() (appel à /moi).
+  private token: string | null = null;
+  private sessionActive = false;
 
   constructor(private http: HttpClient) {}
 
   get isLoggedIn(): boolean {
-    return !!this.token;
+    return this.sessionActive;
   }
 
   /** Email du dernier compte connecté (conservé après déconnexion pour pré-remplir le formulaire). */
@@ -21,22 +26,41 @@ export class ApiService {
   }
 
   private headers(): HttpHeaders {
-    return new HttpHeaders({ Authorization: `Bearer ${this.token}` });
+    // Revue sécurité point 2 : header Authorization de transition (token en mémoire).
+    // Après rechargement le token mémoire est vide : c'est le cookie HttpOnly (withCredentials)
+    // qui authentifie. Le backend accepte les deux (authMiddleware).
+    return this.token ? new HttpHeaders({ Authorization: `Bearer ${this.token}` }) : new HttpHeaders();
   }
 
   login(email: string, password: string): Observable<any> {
     return this.http
       .post(`${this.base}/auth/login`, { email, password })
       .pipe(tap((r: any) => {
-        this.token = r.token;
-        localStorage.setItem("compta_token", r.token);
+        this.token = r.token ?? null;
+        this.sessionActive = true;
+        // Seul l'email (non sensible) est persisté, pour pré-remplir le formulaire.
         localStorage.setItem("compta_email", r.user?.email ?? email);
       }));
   }
 
+  /**
+   * Revue sécurité point 2 : restaure la session après rechargement en interrogeant /moi —
+   * le cookie HttpOnly (withCredentials) authentifie la requête. À appeler au démarrage.
+   */
+  restaurerSession(): Observable<any> {
+    return this.http.get(`${this.base}/moi`).pipe(
+      tap({
+        next: () => { this.sessionActive = true; },
+        error: () => { this.sessionActive = false; this.token = null; },
+      }),
+    );
+  }
+
   logout(): void {
+    // Efface le cookie de session côté API puis l'état local.
+    this.http.post(`${this.base}/auth/logout`, {}).subscribe({ next: () => {}, error: () => {} });
     this.token = null;
-    localStorage.removeItem("compta_token");
+    this.sessionActive = false;
   }
 
   moi() { return this.http.get(`${this.base}/moi`, { headers: this.headers() }); }
