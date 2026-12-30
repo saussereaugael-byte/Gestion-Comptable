@@ -35,7 +35,6 @@ import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
-import { genererLiasse, validerLiasse, envoyerLiasse, suivreLiasse, listerLiasses, exportEdiTexte, exportEdiPdf, calendrierFiscal } from "./services/edi.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "./services/totp.service";
 import { ocrImage } from "./services/ocr.service";
 import { aCleIA } from "./services/ia.service";
@@ -45,6 +44,7 @@ import {
 } from "./services/justification.service";
 import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
+import ediRouter from "./routes/edi";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -1690,72 +1690,8 @@ app.get("/api/v1/fe/conformite", authMiddleware, async (req: AuthRequest, res) =
   res.json(await conformite(req.user!.societeId));
 });
 
-// ---------- EDI fiscal annuel (EDI-01…09) ----------
-app.post("/api/v1/edi/liasses/generer", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const { exerciceId, type } = req.body ?? {};
-    res.status(201).json(await genererLiasse(req.user!.societeId, Number(exerciceId), String(type), req.user!.id));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.get("/api/v1/edi/liasses", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ liasses: await listerLiasses(req.user!.societeId, req.query.exerciceId ? Number(req.query.exerciceId) : undefined) });
-});
-
-app.post("/api/v1/edi/liasses/:id/valider", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json({ liasse: await validerLiasse(req.user!.societeId, Number(req.params.id), req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/edi/liasses/:id/envoyer", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json(await envoyerLiasse(req.user!.societeId, Number(req.params.id), req.user!.id));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/edi/liasses/:id/statut", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json({ liasse: await suivreLiasse(req.user!.societeId, Number(req.params.id), String(req.body?.statut) as "ACCEPTE" | "REJET") });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// EDI-06 : mode dégradé — export EDI texte ou PDF téléversable
-app.get("/api/v1/edi/liasses/:id/export", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const id = Number(req.params.id);
-    if (String(req.query.format) === "pdf") {
-      const pdf = await exportEdiPdf(id, req.user!.societeId);
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", "attachment; filename=liasse-edi.pdf");
-      return res.send(pdf);
-    }
-    const texte = await exportEdiTexte(id, req.user!.societeId);
-    res.setHeader("Content-Type", "text/plain; charset=utf-8");
-    res.setHeader("Content-Disposition", "attachment; filename=liasse-edi.txt");
-    res.send(texte);
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// EDI-07 : calendrier fiscal + rappels
-app.get("/api/v1/edi/calendrier", authMiddleware, async (req: AuthRequest, res) => {
-  res.json(await calendrierFiscal(req.user!.societeId));
-});
+// ---------- EDI (EDI-01…09) : routes extraites dans routes/edi.ts (chantier 4, étape 1) ----------
+app.use("/api/v1/edi", ediRouter);
 
 // ---------- 2FA TOTP ----------
 app.post("/api/v1/auth/totp/init", authMiddleware, async (req: AuthRequest, res) => {
