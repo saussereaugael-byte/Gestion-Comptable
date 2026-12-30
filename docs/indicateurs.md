@@ -29,8 +29,17 @@
 | `README.md` | § front, § arborescence | écrans, maquettes | aligné sur 21 / 18 |
 | `app/README.md` | § tests | tests API | aligné sur 367 |
 
-## Point d'hygiène connexe (hors chantier 3)
+## Point d'hygiène migrations — RÉSOLU (30/12/2026)
 
-L'historique `app/api/prisma/migrations/` est en retard sur `schema.prisma` (évolutions
-appliquées par `db push`). À resynchroniser dans un chantier dédié ; en attendant, la
-commande de référence pour l'état du schéma reste `npx prisma db push`.
+L'historique `app/api/prisma/migrations/` était en retard sur `schema.prisma` (évolutions
+appliquées par `db push`). **Resynchronisé** par l'ajout de la migration de rattrapage
+`20261230160000_resync_schema` (générée par `prisma migrate diff` de l'état des migrations
+vers le schéma courant, avec reconstructions de tables SQLite préservant les données).
+
+Validation effectuée : `prisma migrate deploy` sur base vierge applique les 3 migrations
+(`init` → `add_adresse_societe` → `resync_schema`) et le diff du résultat avec
+`schema.prisma` est **vide** (correspondance exacte).
+
+Pour les bases existantes déjà alignées par `db push` (ex. `dev.db` local) : ne pas rejouer
+les migrations ; les marquer comme appliquées via `prisma migrate resolve --applied
+<nom_migration>` si l'on bascule ces bases sous `migrate`. Le workflow de dev reste `db push`.
