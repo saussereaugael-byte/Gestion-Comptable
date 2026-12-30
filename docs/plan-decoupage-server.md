@@ -167,3 +167,15 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   1 806 lignes (121 routes restantes + 5 dans le routeur = 126). STD passée en **v2.10**
   (organisation du code §1/§3, middlewares globaux §4). Reste étape 1 : edi, configuration,
   bareme-is (→ `cloture.ts`).
+- **30/12/2026 — Étape 1, domaine EDI (PR à venir)** : second routeur extrait —
+  `src/routes/edi.ts` (7 routes EDI-01…09), monté sur `/api/v1/edi` à la place exacte du
+  bloc d'origine. Préalable respecté : `tests/caracterisation-edi.test.ts` (6 tests : 401
+  sur les 7 routes, 403 mutations CLOTURE / 200 lectures en SAISIE, 404 NOT_FOUND
+  liasse/exercice inexistants, 422 exercice non clôturé EDI-02, contrats `liasses[]` /
+  calendrier) écrit **avant** le déplacement et vert sur le code en place — exercice 2098
+  dédié non clôturé pour un 422 déterministe, nettoyé en afterAll. Déplacement à
+  l'identique : corps des handlers préservés octet par octet, mapping des 7 chemins
+  vérifié par script (ancres avec guillemet+virgule pour lever l'ambiguïté
+  `/liasses` vs `/liasses/:id/export`). **380/380 verts avant et après** sur base vierge ;
+  `tsc --noEmit` OK. `server.ts` : 1 806 → 1 742 lignes. STD passée en **v2.11**. Reste
+  étape 1 : configuration, bareme-is (→ `cloture.ts`).
