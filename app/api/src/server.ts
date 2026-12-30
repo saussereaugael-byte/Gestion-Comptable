@@ -2,33 +2,28 @@ import express from "express";
 import helmet from "helmet";
 import { prisma } from "./http/prisma";
 import {
-  exerciceDeLaSociete, gardeCleIA,
+  exerciceDeLaSociete,
 } from "./http/helpers";
 import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
 import { AuthRequest, authMiddleware, requireRole } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
 import {
-  suggestionPourFlux, affecterFlux, validerSelection, enregistrerSuggestion,
-  normaliserTiers, fluxMemeTiers, suggestionDepuisDocuments, corrigerAffectation,
-} from "./services/affectation.service";
-import {
   deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
   metaPiece, cheminAbsolu, ErreurDoublon, ErreurTaille, TAILLE_MAX_PIECE,
 } from "./services/pieces.service";
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, cloturerAnnee, deverrouillerExercice } from "./services/cloture.service";
-import { anneesFlux, cleDate, importerCsvBancaire, listerFlux } from "./services/csv-bancaire.service";
+import { cleDate } from "./services/csv-bancaire.service";
 import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
 import {
-  connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, rapprochement, recupererPiecesBanque,
+  connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, recupererPiecesBanque,
 } from "./services/banque.service";
 import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { ocrImage } from "./services/ocr.service";
-import { aCleIA } from "./services/ia.service";
 import {
-  recalculerStatutJustification, recalculerJustificationsPiece, recalculerJustificationFlux,
+  recalculerStatutJustification, recalculerJustificationsPiece,
   compteursJustification, nonJustifieesExercice,
 } from "./services/justification.service";
 import banqueOauthRouter from "./routes/banque-oauth";
@@ -42,6 +37,7 @@ import referentielsRouter from "./routes/referentiels";
 import organisationRouter from "./routes/organisation";
 import odRouter from "./routes/od";
 import tableauxDeBordRouter from "./routes/tableaux-de-bord";
+import fluxRouter from "./routes/flux";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -230,133 +226,8 @@ app.use("/api/v1/exports", exportsRouter);
 // ---------- Configuration (CFG-06/DOC-07/BAN-09) : routes extraites dans routes/configuration.ts (chantier 4, étape 1) ----------
 app.use("/api/v1/configuration", configurationRouter);
 
-// ---------- Affectation bancaire (AFF) ----------
-app.get("/api/v1/flux", authMiddleware, async (req: AuthRequest, res) => {
-  const annee = req.query.annee ? Number(req.query.annee) : undefined; // BAN-18 : filtre par année sélectionnée
-  const flux = await listerFlux(
-    req.user!.societeId,
-    req.query.statut ? String(req.query.statut) : undefined,
-    annee && Number.isFinite(annee) ? annee : undefined
-  );
-  // Années des flux eux-mêmes (pas des seules écritures comptables) : un flux non affecté
-  // n'a pas encore d'écriture, son année doit pourtant rester sélectionnable dans le filtre.
-  const annees = await anneesFlux(req.user!.societeId);
-  res.json({ flux, annee: annee ?? null, anneesFlux: annees });
-});
-
-app.post("/api/v1/flux/import", authMiddleware, async (req: AuthRequest, res) => {
-  // MVP : import manuel (simule le flux PSD2)
-  const lignes = Array.isArray(req.body) ? req.body : req.body?.flux ?? [];
-  const crees = [];
-  for (const f of lignes) {
-    const c = await prisma.fluxBancaire.create({
-      data: {
-        societeId: req.user!.societeId,
-        date: f.date,
-        libelle: f.libelle,
-        montant: Number(f.montant),
-        reference: f.reference ?? null,
-        pieceNom: f.pieceNom ?? null,
-        tiers: f.tiers ?? normaliserTiers(String(f.libelle)),
-      },
-    });
-    crees.push(c);
-  }
-  res.status(201).json({ importes: crees.length });
-});
-
-// Mode dégradé (CDC §2.5 / SFD BAN) : import d'un export bancaire annuel CSV
-app.post(
-  "/api/v1/flux/import-csv",
-  authMiddleware,
-  express.text({ type: ["text/csv", "text/plain", "application/octet-stream"], limit: "10mb" }),
-  async (req: AuthRequest, res) => {
-    const contenu = typeof req.body === "string" ? req.body : req.body?.contenu;
-    if (!contenu || typeof contenu !== "string") {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "contenu CSV requis (texte brut ou JSON { contenu })" });
-    }
-    try {
-      const resultat = await importerCsvBancaire(req.user!.societeId, contenu);
-      res.status(resultat.importes > 0 ? 201 : 200).json(resultat);
-    } catch (err) {
-      res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-    }
-  }
-);
-
-// DOC-07 (CFG-02) : si le paramètre transverse cleIaBloquante est actif et qu'aucune clé
-// API IA n'est configurée, les appels à la puce IA sont refusés (422) au lieu du repli mock.
-// gardeCleIA déplacé dans http/helpers.ts (chantier 4, incrément 2).
-
-app.post("/api/v1/flux/:id/suggestion", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    if (!(await gardeCleIA(req, res))) return;
-    const sug = await enregistrerSuggestion(Number(req.params.id), req.user!.societeId);
-    res.json({ suggestion: sug, ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/flux/:id/affecter", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const { exerciceId, lignes } = req.body ?? {};
-    const r = await affecterFlux(Number(req.params.id), req.user!.societeId, Number(exerciceId), lignes, req.user!.id);
-    await recalculerJustificationFlux(Number(req.params.id)); // RG9 (JUS-11/15)
-    res.json(r);
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// Correction d'une affectation : brouillard → supprimé sans OD ; validée → OD inverse d'annulation ; flux remis en A_AFFECTER
-app.post("/api/v1/flux/:id/corriger", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const r = await corrigerAffectation(Number(req.params.id), req.user!.societeId, req.user!.id);
-    res.json(r);
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/flux/valider-selection", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const { exerciceId, ids, lignesParFlux } = req.body ?? {};
-    const r = await validerSelection(req.user!.societeId, Number(exerciceId), ids ?? [], req.user!.id, lignesParFlux);
-    for (const id of (ids ?? []).map(Number)) await recalculerJustificationFlux(id); // RG9
-    res.json({ ...r, ia: (await aCleIA(req.user!.societeId)) ? "api" : "mock" });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// AFF-09 : toutes les lignes du même fournisseur / créancier / client
-app.get("/api/v1/flux/memes-tiers", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const fluxId = Number(req.query.fluxId);
-    const flux = await fluxMemeTiers(req.user!.societeId, fluxId);
-    res.json({ flux });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// AFF-10/12 + UC-RAP-01/02 : « Suggérer l'affectation » depuis un ou N documents déposés
-app.post("/api/v1/flux/suggestion-document", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    if (!(await gardeCleIA(req, res))) return;
-    const { fluxIds, pieceIds, comptePrincipal, compteInterets, compteCharge } = req.body ?? {};
-    if (!Array.isArray(fluxIds) || fluxIds.length === 0) {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "fluxIds (tableau non vide) requis" });
-    }
-    const r = await suggestionDepuisDocuments(req.user!.societeId, fluxIds.map(Number), pieceIds?.map(Number), {
-      comptePrincipal, compteInterets, compteCharge,
-    });
-    res.json(r);
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
+// ---------- Affectation bancaire (AFF) : routes extraites dans routes/flux.ts (chantier 4, étape 4) ----------
+app.use("/api/v1", fluxRouter);
 
 // Règles d'affectation : routes extraites dans routes/referentiels.ts (chantier 4, étape 2)
 
@@ -781,10 +652,7 @@ app.post("/api/v1/banque/import-export", authMiddleware, express.raw({ type: "*/
   }
 });
 
-// BAN-06 : rapprochement à trois temps (flux + pièce + écriture) avec alertes
-app.get("/api/v1/flux/rapprochement", authMiddleware, async (req: AuthRequest, res) => {
-  res.json(await rapprochement(req.user!.societeId));
-});
+// BAN-06 rapprochement : route extraite dans routes/flux.ts (chantier 4, étape 4)
 
 // ---------- Lettrage bancaire (AFF-04) ----------
 app.post("/api/v1/ecritures/lettrer", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
