@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 terminée — od PR #57, tableaux-de-bord PR #58, étape 4 en cours — flux PR #59, banque PR #60).
+> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 terminée — od PR #57, tableaux-de-bord PR #58, étape 4 terminée — flux PR #59, banque PR #60, connexions-bancaires PR #61).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -48,6 +48,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #58 | Chantier 4 étape 3 (fin) : routeur `routes/tableaux-de-bord.ts` (1 route TRV-05 aging) + STD v2.19 + `tests/caracterisation-tableaux-de-bord.test.ts` |
 | #59 | Chantier 4 étape 4 : routeur `routes/flux.ts` (10 routes affectation bancaire, 2 régions) + STD v2.20 + `tests/caracterisation-flux.test.ts` |
 | #60 | Chantier 4 étape 4 (suite) : routeur `routes/banque.ts` (9 routes PSD2/SCA/imports, 2 régions) + STD v2.21 + `tests/caracterisation-banque.test.ts` |
+| #61 | Chantier 4 étape 4 (fin) : routeur `routes/connexions-bancaires.ts` (7 routes Qonto/Shine, montage après l'oauth existant) + STD v2.22 + `tests/caracterisation-connexions-bancaires.test.ts` |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 
