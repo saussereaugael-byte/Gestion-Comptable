@@ -208,3 +208,20 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Bilan étape 1** : 4 domaines extraits (tva, edi, configuration, bareme-is) en 4 PR,
   18 routes déplacées, +26 tests de caractérisation (367 → 393), comportement inchangé
   partout. Reste : cluster PDF (avec le routeur exports) puis étapes 2–7.
+- **30/12/2026 — Domaine Exports + cluster PDF (PR à venir)** : `src/routes/exports.ts`
+  créé — 4 routes HIS-05 (FEC, compte-de-résultat CSV/PDF, bilan, bilan-complet) issues de
+  **3 régions dispersées** de `server.ts`, + le **cluster PDF** (`fmtEurPdf`, `fmtPctPdf`,
+  `sectionBilanPdf`) placé en tête de module. Mount unique `app.use("/api/v1/exports",
+  exportsRouter)` à la position de la route FEC ; ordre relatif des 4 routes préservé
+  (chemins statiques distincts, aucune capture). **Gotcha insécables traité** : les 2 lignes
+  contenant U+00A0/U+202F (fmtEurPdf + fmtEur inline de la route CR) sont préservées
+  **octet par octet** (vérification dans le script + grep indépendant : 0 dans server.ts,
+  2 dans exports.ts lignes 35 et 87). Préalable respecté :
+  `tests/caracterisation-exports.test.ts` (11 tests : 401 sur les 4 routes, 403
+  multi-sociétés, contrats FEC/CR/bilan/bilan-complet CSV+PDF avec en-têtes
+  Content-Type/Disposition, filtres annee/annees/theme/format, rôle SAISIE 200) écrit
+  **avant** et vert sur le code en place — 2 écritures validées dédiées (N et N-1) pour un
+  comparatif déterministe. Imports nettoyés dans server.ts (exportFEC, crComparatif,
+  bilanComparatif, pdf.service dont `genererPdf` déjà inutilisé, themeRequete/infosSocietePdf/
+  anneesExport). **404/404 verts avant et après** sur base vierge ; `tsc --noEmit` OK.
+  `server.ts` : 1 687 → 1 507 lignes. STD passée en **v2.14**. Reste : étapes 2–7.
