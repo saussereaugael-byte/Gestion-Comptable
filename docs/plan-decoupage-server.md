@@ -360,3 +360,28 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   export-bancaire.service migrent dans le routeur). **494/494 verts avant et après**
   sur base vierge ; `tsc --noEmit` OK. `server.ts` : 846 → 768 lignes. STD passée en
   **v2.21**. Reste étape 4 : connexions-bancaires.
+- **30/12/2026 — Étape 4 (fin), domaine Connexions bancaires (PR à venir)** :
+  `src/routes/connexions-bancaires.ts` créé — 7 routes (GET /connexions-bancaires,
+  PUT/DELETE /connexions-bancaires/:fournisseur, POST /connexions-bancaires/:fournisseur/tester,
+  POST /connexions-bancaires/:fournisseur/synchroniser, GET
+  /connexions-bancaires/:fournisseur/annees-disponibles BAN-18, POST
+  /connexions-bancaires/:fournisseur/charger-ia BAN-17), issues de la section « Connexions
+  bancaires réelles Qonto / Shine » de server.ts. Mount `app.use("/api/v1",
+  connexionsBancairesRouter)` placé juste après le montage du routeur OAuth2 existant
+  (`app.use("/api/v1/connexions-bancaires", banqueOauthRouter)`) qui RESTE dans server.ts :
+  ordre relatif préservé, aucun chevauchement de chemins (OAuth = /SHINE/oauth/*,
+  présentes = /:fournisseur/*). Préalable respecté :
+  `tests/caracterisation-connexions-bancaires.test.ts` (14 tests : 401 sur les 7 routes,
+  403 PUT/DELETE en SAISIE (CLOTURE requis), GET ouvert à tout rôle, contrat
+  GET /connexions-bancaires { fournisseurs[] avec id/nom/champsRequis/connecte },
+  retours précoces sans mutation ni réseau — fournisseur inconnu 404 INCONNU sur
+  PUT/DELETE/tester/synchroniser/annees-disponibles/charger-ia, PUT QONTO identifiants
+  vides 400 BAD_REQUEST (avant upsert), annees-disponibles/charger-ia non-SHINE 422
+  UNPROCESSABLE) écrit **avant** et vert sur le code en place. Chemins SHINE avec
+  connecteur configuré et PUT/DELETE/tester/synchroniser sur fournisseur valide non
+  exercés (appels réseau réels / mutations d'état partagé) — couverts par
+  tests/connecteur-studio.test.ts et tests/connexions-banques.test.ts. Imports nettoyés
+  (bloc banque-connecteurs.service migre dans le routeur). **508/508 verts avant et
+  après** sur base vierge ; `tsc --noEmit` OK. `server.ts` : 768 → 694 lignes.
+  STD passée en **v2.22**. **Étape 4 terminée** (flux, banque, connexions-bancaires).
+  Reste : étapes 5–7 (pieces, ecritures, etats, cloture-reste, factures) puis finition.

@@ -13,9 +13,6 @@ import {
 } from "./services/pieces.service";
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, cloturerAnnee, deverrouillerExercice } from "./services/cloture.service";
 import { cleDate } from "./services/csv-bancaire.service";
-import {
-  listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide, FOURNISSEURS,
-} from "./services/banque-connecteurs.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { ocrImage } from "./services/ocr.service";
 import {
@@ -35,6 +32,7 @@ import odRouter from "./routes/od";
 import tableauxDeBordRouter from "./routes/tableaux-de-bord";
 import fluxRouter from "./routes/flux";
 import banqueRouter from "./routes/banque";
+import connexionsBancairesRouter from "./routes/connexions-bancaires";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -605,80 +603,8 @@ app.get("/api/v1/lettrage", authMiddleware, async (req: AuthRequest, res) => {
 // Identifiants chiffrés au repos (cleApi BANQUE_<FOURNISSEUR>, AES-256-GCM), jamais renvoyés.
 // OAuth2 Shine par redirection (authorization_code) : /SHINE/oauth/autoriser + /SHINE/oauth/callback.
 app.use("/api/v1/connexions-bancaires", banqueOauthRouter);
-app.get("/api/v1/connexions-bancaires", authMiddleware, async (req: AuthRequest, res) => {
-  res.json(await listerFournisseurs(req.user!.societeId));
-});
-
-app.put("/api/v1/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const r = await enregistrerIdentifiants(req.user!.societeId, req.params.fournisseur, req.body?.identifiants ?? {}, req.user!.id);
-    res.status(200).json(r);
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "INCONNU" : st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.delete("/api/v1/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json(await supprimerIdentifiants(req.user!.societeId, req.params.fournisseur, req.user!.id));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "INCONNU" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/connexions-bancaires/:fournisseur/tester", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    res.json(await testerConnexion(req.user!.societeId, req.params.fournisseur, req.user!.id));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: "ECHEC_CONNEXION", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/connexions-bancaires/:fournisseur/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
-    res.json(await synchroniserFournisseur(req.user!.societeId, req.params.fournisseur, req.user!.id, annee));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: "ECHEC_SYNCHRO", message: (err as Error).message });
-  }
-});
-
-// BAN-18 : années réellement disponibles chez le connecteur Studio Shine (peuple le filtre « Année à charger »)
-app.get("/api/v1/connexions-bancaires/:fournisseur/annees-disponibles", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    if (!fournisseurValide(req.params.fournisseur)) {
-      return res.status(404).json({ code: "INCONNU", message: "Fournisseur inconnu" });
-    }
-    if (req.params.fournisseur.toUpperCase() !== "SHINE") {
-      return res.status(422).json({ code: "UNPROCESSABLE", message: "Les années disponibles via connecteur Studio ne sont prévues que pour SHINE" });
-    }
-    res.json(await anneesDisponiblesStudio(req.user!.societeId));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: "ECHEC_ANNEE_DISPONIBLES", message: (err as Error).message });
-  }
-});
-
-// BAN-17 : chargement IA direct via le connecteur Studio Shine (sans tenter la connexion directe Shine)
-app.post("/api/v1/connexions-bancaires/:fournisseur/charger-ia", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    if (!fournisseurValide(req.params.fournisseur)) {
-      return res.status(404).json({ code: "INCONNU", message: "Fournisseur inconnu" });
-    }
-    if (req.params.fournisseur.toUpperCase() !== "SHINE") {
-      return res.status(422).json({ code: "UNPROCESSABLE", message: "Le chargement IA par connecteur Studio n'est prévu que pour SHINE" });
-    }
-    const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
-    res.json(await rapatrierViaConnecteurStudio(req.user!.societeId, annee, req.user!.id));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "INCONNU" : "ECHEC_CHARGEMENT_IA", message: (err as Error).message });
-  }
-});
+// ---------- Connexions bancaires réelles : routes extraites dans routes/connexions-bancaires.ts (chantier 4, étape 4) ----------
+app.use("/api/v1", connexionsBancairesRouter);
 
 // ---------- TVA (TVA-01…06) : routes extraites dans routes/tva.ts (chantier 4, étape 1) ----------
 app.use("/api/v1/tva", tvaRouter);
