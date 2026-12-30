@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : incrément 3 livré en PR #48).
+> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 « modules simples » terminée PR #49–#52).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -36,11 +36,15 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #46 | Chantier 4 étape 0 incr. 2 : 5 helpers prisma dans `http/helpers.ts` |
 | #47 | Docs : handout de reprise de session (`docs/handout-reprise.md`) |
 | #48 | Chantier 4 étape 0 incr. 3 : middlewares globaux dans `http/middlewares.ts` (CORS, anti-CSRF, express.json) |
+| #49 | Chantier 4 étape 1 : routeur `routes/tva.ts` (TVA-01…06) + STD v2.10 + `tests/caracterisation-tva.test.ts` |
+| #50 | Chantier 4 étape 1 : routeur `routes/edi.ts` (EDI-01…09) + STD v2.11 + `tests/caracterisation-edi.test.ts` |
+| #51 | Chantier 4 étape 1 : routeur `routes/configuration.ts` (CFG-06/DOC-07/BAN-09) + STD v2.12 + `tests/caracterisation-configuration.test.ts` |
+| #52 | Chantier 4 étape 1 : routeur `routes/cloture.ts` (barème IS HIS-11) + STD v2.13 + `tests/caracterisation-bareme-is.test.ts` — **étape 1 terminée** |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 
 1. **Cluster PDF** : `fmtEurPdf`, `fmtPctPdf`, `sectionBilanPdf` — **contient des espaces insécables U+202F** (voir §5). À déplacer avec le futur **routeur exports**, en préservant les octets.
-2. **Étapes 1–8** : migration des **routes par domaine** vers `src/routes/` (auth, referentiels, organisation, ecritures, etats, exports, cloture, configuration, flux, pieces, tableaux-de-bord, od, banque, connexions-bancaires, tva, factures, edi). **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement, suite complète après. Ordre de risque croissant (commencer par les modules simples : tva, edi, configuration, bareme-is).
+2. **Étapes 2–7** : migration des **routes par domaine** vers `src/routes/` — étape 1 « modules simples » **terminée** (tva, edi, configuration, bareme-is, PR #49–#52) ; reste : auth, referentiels, organisation, od, tableaux-de-bord, flux, banque, connexions-bancaires, pieces, ecritures, etats, exports, cloture (reste), factures. **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement (pattern : `tests/caracterisation-<domaine>.test.ts`), suite complète avant/après. Ordre de risque croissant (étape 2 : auth & référentiels).
 3. **Finition** : nettoyer les commentaires-marqueurs « déplacé dans… », `server.ts` réduit au bootstrap (~80–100 lignes).
 
 ## 5. GOTCHAS TECHNIQUES CRITIQUES (à connaître impérativement)
