@@ -277,3 +277,22 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Étape 2 terminée** (auth, referentiels, organisation). Reste : étapes 3–7 (od,
   tableaux-de-bord, flux, banque, connexions-bancaires, pieces, ecritures, etats,
   cloture-reste, factures).
+- **30/12/2026 — Étape 3, domaine OD (PR à venir)** : `src/routes/od.ts`
+  créé — 11 routes (GET/POST /od-modeles, DELETE /od-modeles/:id,
+  POST /od-modeles/:id/generer, POST /od-modeles/executer, GET /od/regularisations,
+  POST /od/regularisation, POST /od/suggestion OD-05, GET/POST /profils-regularisation,
+  DELETE /profils-regularisation/:id) issues des sections « OD récurrentes et
+  régularisation » et « Profils de régularisation prédéfinis » de server.ts. Mount unique
+  `app.use("/api/v1", odRouter)` à la position de la section OD ; ordre relatif préservé
+  (notamment /od-modeles/:id/generer avant /od-modeles/executer). Préalable respecté :
+  `tests/caracterisation-od.test.ts` (19 tests : 401 sur les 11 routes, 403 DELETE en
+  SAISIE, lectures 200 en SAISIE, créations sans requireRole accessibles en SAISIE,
+  contrats de lecture — modeles[], regularisations CCA/PCA/FNP/FAE/TVA avec libelle et
+  comptes, profils[] avec lignes désérialisées — validations sans mutation : 422 modèle
+  (champs manquants, fréquence inconnue, introuvable), 403 exercice inexistant sur
+  generer/executer/regularisation, 422 type de régularisation inconnu, 400 suggestion
+  sans libellé, 400/404 profils) écrit **avant** et vert sur le code en place — aucune
+  mutation d'état partagé. Imports nettoyés (bloc od.service et
+  exigeExerciceDeLaSociete migrent dans le routeur). **459/459 verts avant et après**
+  sur base vierge ; `tsc --noEmit` OK. `server.ts` : 1 165 → 1 034 lignes. STD passée
+  en **v2.18**. Reste étape 3 : tableaux-de-bord.
