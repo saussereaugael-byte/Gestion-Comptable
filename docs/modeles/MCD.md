@@ -48,7 +48,7 @@ erDiagram
 | `JOURNAL` | Journal comptable | id, code (BQ, CA, AC, VE, OD), libelle |
 | `ECRITURE` | Écriture comptable | id, numero, date (JJ/MM/AAAA), libelle, origine (MANUELLE/REGLE/BANQUE/OD/EDI), statut (BROUILLARD/VALIDEE/ANNULEE), empreinte (hash chaîné), **statutJustification (JUSTIFIEE/NON_JUSTIFIEE/EXONEREE — JUS-10, SFD §6.14)**, **exonerationJustificatif (booléen — dérogation manuelle « versement d'associé → compte courant 455 », JUS-27, SFD §6.14 v1.11)** |
 | `LIGNE_ECRITURE` | Ligne d'écriture (imputation) | id, auxiliaire, libelle, debit, credit, analytique, lettrage, dateLettrage (AFF-04) |
-| `PIECE` | Justificatif (facture, relevé…) | id, nom, type, empreinte (SHA-256 anti-doublon), stockage (LOCAL/S3), chemin, texteExtrait, categorie (FACTURE/RELEVE, BAN-13/14) |
+| `PIECE` | Justificatif (facture, relevé…) | id, nom, type, empreinte (SHA-256 anti-doublon), stockage (LOCAL/S3), chemin, texteExtrait, categorie (FACTURE/RELEVE, BAN-13/14), datePiece (JJ/MM/AAAA, date métier du document — FEC PieceDate, chantier 1) |
 | `REGLE_AFFECTATION` | Règle d'affectation bancaire automatique | id, nom, critere (libelle_contient/montant/tiers/frequence), valeur, compteCode, actif |
 | `CLE_API` | Clé API chiffrée (IA, banque, facturation, EDI) | id, service, valeurChiffree (AES-256-GCM), dateExpiration — unique par (société, service) |
 | `AUDIT_LOG` | Piste d'audit (hash chaîné) | id, date, action, entite, empreintePrecedente |

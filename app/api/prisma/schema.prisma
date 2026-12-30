@@ -181,6 +181,10 @@ model Piece {
   chemin       String? // chemin relatif de stockage (MVP local)
   texteExtrait String? // indexation : texte extrait du document (BAN-05)
   categorie    String? // dépôt sur l'écran bancaire : FACTURE | RELEVE (BAN-13/14)
+  // Chantier 1 FEC (revue-chantiers.md) : date métier du document justificatif (JJ/MM/AAAA),
+  // distincte de createdAt (timestamp technique). Alimenter la colonne FEC « PieceDate ».
+  // Null = date non renseignée (pièces historiques) → PieceDate vide dans le FEC.
+  datePiece    String?
   createdAt    DateTime      @default(now())
 
   @@index([societeId])

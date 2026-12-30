@@ -763,6 +763,11 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: `${
     const fluxId = req.query.fluxId ? Number(req.query.fluxId) : undefined;
     const ecritureId = req.query.ecritureId ? Number(req.query.ecritureId) : undefined;
     const categorie = req.query.categorie ? String(req.query.categorie) : undefined; // BAN-13/14 : FACTURE | RELEVE
+    // Chantier 1 FEC : date métier du document (JJ/MM/AAAA), optionnelle — alimente PieceDate.
+    const datePiece = req.query.datePiece ? String(req.query.datePiece) : undefined;
+    if (datePiece && !/^\d{2}\/\d{2}\/\d{4}$/.test(datePiece)) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "datePiece au format JJ/MM/AAAA requis" });
+    }
     if (!fluxId && !ecritureId && !categorie) {
       return res.status(400).json({ code: "BAD_REQUEST", message: "fluxId, ecritureId ou categorie requis" });
     }
@@ -779,6 +784,7 @@ app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: `${
       fluxId,
       ecritureId,
       categorie,
+      datePiece,
     });
     await recalculerJustificationsPiece(piece.id); // RG9 (JUS-11)
     res.status(201).json({ piece: metaPiece(piece) });
