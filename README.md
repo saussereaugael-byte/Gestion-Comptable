@@ -74,7 +74,7 @@ Deux **types de société** sont pris en charge et pilotent les formulaires, ét
 ## Architecture
 
 - **API** — Node.js + TypeScript + Express + Prisma (`app/api/`) : auth JWT (Argon2id) avec 2FA TOTP optionnelle, rôles SAISIE/VALIDATION/CLOTURE, écritures multi-lignes à empreinte SHA-256 chaînée, exports FEC/CSV/PDF, connecteurs bancaires, TVA, facturation électronique, EDI ; tests Vitest + Supertest
-- **Front** — Angular 18 standalone (`app/web/`) : 13 écrans, thème clair/sombre et visuels saisonniers, conforme RGAA
+- **Front** — Angular 18 standalone (`app/web/`) : 21 écrans (routes), thème clair/sombre et visuels saisonniers, conforme RGAA (cf. `docs/indicateurs.md`)
 - **Base de données** — SQLite en local (démo), schéma compatible PostgreSQL pour la production
 - **Déploiement** — `docker-compose.yml` (API sur `127.0.0.1:5060` derrière le portail « accueil », voir `docs/hebergement-serveur-accueil.md`) et CI GitHub Actions (`.github/workflows/ci.yml`)
 
@@ -88,7 +88,7 @@ Deux **types de société** sont pris en charge et pilotent les formulaires, ét
 │   ├── web/                                      # front Angular 18
 │   └── docker-compose.yml                        # déploiement local
 ├── docs/                                         # STD, plan de tests, hébergement
-├── maquettes/                                    # 14 maquettes HTML des écrans
+├── maquettes/                                    # 18 maquettes HTML (17 numérotées + index)
 └── .github/workflows/ci.yml                      # CI
 ```
 
