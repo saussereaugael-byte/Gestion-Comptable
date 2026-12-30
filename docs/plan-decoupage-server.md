@@ -258,3 +258,22 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   nettoyés (constantes TYPES_SOCIETE/REGIMES_FISCAUX/REGIMES_TVA migrent dans le routeur).
   **429/429 verts avant et après** sur base vierge ; `tsc --noEmit` OK. `server.ts` :
   1 361 → 1 240 lignes. STD passée en **v2.16**. Reste étape 2 : organisation.
+- **30/12/2026 — Étape 2, domaine Organisation (PR à venir)** : `src/routes/organisation.ts`
+  créé — 4 routes (GET /organisation ORG-01/02/04, POST /organisation/guide ORG-03,
+  GET /utilisateurs ORG-05, PUT /utilisateurs/:id/role ORG-05) issues de la section
+  Organisation de server.ts. Mount unique `app.use("/api/v1", organisationRouter)` à la
+  position de la section ; ordre relatif préservé. Contrat d'upload binaire inchangé :
+  `POST /organisation/guide` garde son `express.raw` 10 Mo et le parseur JSON global
+  (monté avant les routeurs) continue de l'exonérer via `EST_UPLOAD_BINAIRE` (chemin
+  complet visible). Préalable respecté : `tests/caracterisation-organisation.test.ts`
+  (11 tests : 401 sur les 4 routes, 403 guide et PUT role en SAISIE, lectures 200 en
+  SAISIE, contrats GET /organisation { societe, moi, utilisateurs, normes } et
+  GET /utilisateurs filtrés par societeId triés par email, PUT role 422 role invalide /
+  403 cible introuvable / 403 propre compte, guide 400 contenu vide / 422
+  TEXTE_NON_EXTRACTIBLE) écrit **avant** et vert sur le code en place — aucune mutation
+  d'état partagé (GET + requêtes en échec uniquement). Imports nettoyés (`extraireTexte`
+  migre dans le routeur). **440/440 verts avant et après** sur base vierge ;
+  `tsc --noEmit` OK. `server.ts` : 1 240 → 1 165 lignes. STD passée en **v2.17**.
+  **Étape 2 terminée** (auth, referentiels, organisation). Reste : étapes 3–7 (od,
+  tableaux-de-bord, flux, banque, connexions-bancaires, pieces, ecritures, etats,
+  cloture-reste, factures).
