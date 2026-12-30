@@ -85,7 +85,14 @@ export async function creerEcriture(exerciceId: number, input: EcritureInput, ut
 
   const lignesData = await validerEtResoudreLignes(exerciceId, input.lignes);
 
-  const journal = await prisma.journal.findFirst({ where: { code: input.journalCode } });
+  // Chantier 2 (docs/revue-chantiers.md) : résoudre le journal DANS la société de l'exercice
+  // via la clé composite societeId_code — jamais le journal d'une autre société, même à code
+  // identique. findUnique sur la clé composite renvoie null si le journal est absent de CETTE
+  // société, sans révéler l'existence d'un journal homonyme ailleurs (erreur explicite neutre).
+  // Pattern aligné sur la résolution des comptes (validerEtResoudreLignes, clé exerciceId_code).
+  const journal = await prisma.journal.findUnique({
+    where: { societeId_code: { societeId: exercice.societeId, code: input.journalCode } },
+  });
   if (!journal) throw new Error("Journal introuvable");
 
   const numero = await numeroEcriture(exerciceId, input.journalCode);
