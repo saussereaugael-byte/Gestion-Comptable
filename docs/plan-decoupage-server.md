@@ -155,3 +155,15 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   `tsc --noEmit` OK. `server.ts` : 1 877 → 1 840 lignes (126 routes inchangées). Reste :
   cluster PDF (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`, à déplacer avec le routeur
   exports) puis migration des routes par domaine (étapes 1–8).
+- **30/12/2026 — Étape 1, domaine TVA (PR à venir)** : premier routeur métier extrait —
+  `src/routes/tva.ts` (5 routes TVA-01…06), monté dans `server.ts` sur `/api/v1/tva` à la
+  place exacte du bloc d'origine (ordre de matching préservé). Préalable respecté :
+  `tests/caracterisation-tva.test.ts` (7 tests : 401 sur les 5 routes, rôles 403 mutations /
+  200 lectures, codes métier 404 NOT_FOUND / 400 / 422) écrit **avant** le déplacement et
+  vert sur le code en place, en complément de `tests/tva.test.ts` existant. Déplacement à
+  l'identique : corps des handlers préservés octet par octet, mapping des 5 chemins
+  (`/api/v1/tva` + chemin relatif) vérifié par script. **374/374 verts avant et après**
+  (367 + 7 caractérisation) sur base vierge ; `tsc --noEmit` OK. `server.ts` : 1 840 →
+  1 806 lignes (121 routes restantes + 5 dans le routeur = 126). STD passée en **v2.10**
+  (organisation du code §1/§3, middlewares globaux §4). Reste étape 1 : edi, configuration,
+  bareme-is (→ `cloture.ts`).

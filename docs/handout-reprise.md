@@ -10,14 +10,15 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 
 ## 2. État actuel du chantier en cours (découpage server.ts — « chantier 4 »)
 
-- `app/api/src/server.ts` = **1 840 lignes** (était 1 912 au départ ; 126 routes).
+- `app/api/src/server.ts` = **1 806 lignes** (était 1 912 au départ ; 126 routes, dont 5 extraites dans `routes/tva.ts`).
 - **`app/api/src/http/` créé** :
   - `prisma.ts` → client Prisma **singleton** (`export const prisma`).
   - `helpers.ts` → **10 exports** : constantes `TYPES_SOCIETE`/`REGIMES_FISCAUX`/`REGIMES_TVA` + helpers `trancheAnciennete`, `themeRequete`, `exerciceDeLaSociete`, `exigeExerciceDeLaSociete`, `gardeCleIA`, `infosSocietePdf`, `anneesExport`.
   - `middlewares.ts` → **5 exports** : `ORIGINES_AUTORISEES`, `middlewareCors` (CORS credentials), `antiCsrf`, `EST_UPLOAD_BINAIRE`, `parseurJson` (config `express.json`).
+- **`app/api/src/routes/`** : routeurs métier extraits (pattern `banque-oauth.ts`, montés dans `server.ts` à la place exacte du bloc d'origine) — déjà livrés : `banque-oauth.ts` (`/api/v1/connexions-bancaires`), `tva.ts` (5 routes TVA-01…06, `/api/v1/tva`). Extraction en cours : **un domaine par PR, tests de caractérisation AVANT chaque déplacement** (étape 1 : tva fait, reste edi / configuration / bareme-is).
 - `server.ts` **importe** `prisma` depuis `./http/prisma`, les helpers depuis `./http/helpers` et les middlewares depuis `./http/middlewares`, qu'il monte dans l'**ordre contractuel** (helmet → cors → anti-CSRF → express.json → routeurs). Les définitions locales correspondantes ont été supprimées (remplacées par des commentaires-marqueurs « déplacé dans http/… »).
 - **Contrat critique préservé** : `export default app` dans `server.ts` (tous les tests font `import app from "../src/server"`).
-- Suite de tests : **367 tests / 40 fichiers, tous verts** après chaque incrément.
+- Suite de tests : **374 tests / 41 fichiers, tous verts** après chaque incrément (367 + 7 de caractérisation TVA).
 - Plan détaillé + **Journal d'avancement** : `docs/plan-decoupage-server.md`.
 
 ## 3. Ce qui est DÉJÀ LIVRÉ (mergé sur main) — ne pas refaire
@@ -91,4 +92,4 @@ gh pr merge <n> --merge --delete-branch=false # merger
 
 ## 8. Prochaine action recommandée
 
-Le socle `http/` est **terminé** (prisma + helpers + middlewares, incrément 3 livré en PR #48). Prochaine étape : traiter le **cluster PDF** (`sectionBilanPdf` / `fmtEurPdf` / `fmtPctPdf`) avec le futur **routeur exports** — préserver les octets U+202F (voir §5) — puis attaquer la migration des **routes par domaine** (étapes 1–8 du plan) en commençant par les modules simples (tva, edi, configuration, bareme-is), avec **tests de caractérisation AVANT** chaque déplacement et suite complète après.
+Le socle `http/` est **terminé** (PR #45/#46/#48) et l'**étape 1 (modules simples) est en cours** : `routes/tva.ts` livré, reste **edi → configuration → bareme-is** (→ `cloture.ts`), un domaine par PR. Pattern établi (à reproduire) : `tests/caracterisation-<domaine>.test.ts` écrit **AVANT** le déplacement et vert sur le code en place, déplacement par script à octets préservés (mapping des chemins vérifié), montage dans `server.ts` à la place exacte du bloc, suite complète sur base vierge après. Ensuite : **cluster PDF** (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`) avec le routeur exports (préserver les octets U+202F, voir §5), puis étapes 2–8 du plan. **STD** (`docs/specifications-techniques-detaillees.md`) à maintenir en conformité à chaque PR (version + §1/§3/§4) — v2.10 livrée avec le routeur tva.
