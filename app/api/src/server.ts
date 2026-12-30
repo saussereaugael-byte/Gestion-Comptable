@@ -13,10 +13,6 @@ import {
 } from "./services/pieces.service";
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, cloturerAnnee, deverrouillerExercice } from "./services/cloture.service";
 import { cleDate } from "./services/csv-bancaire.service";
-import { importerExportBancaire, decoderContenuExport } from "./services/export-bancaire.service";
-import {
-  connecterCompte, listerConnexions, supprimerConnexion, synchroniser, renouvelerSCA, rappelsSCA, importerCsv, recupererPiecesBanque,
-} from "./services/banque.service";
 import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide, FOURNISSEURS,
 } from "./services/banque-connecteurs.service";
@@ -38,6 +34,7 @@ import organisationRouter from "./routes/organisation";
 import odRouter from "./routes/od";
 import tableauxDeBordRouter from "./routes/tableaux-de-bord";
 import fluxRouter from "./routes/flux";
+import banqueRouter from "./routes/banque";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -582,75 +579,8 @@ app.post("/api/v1/exercices/:id/deverrouiller", authMiddleware, requireRole("CLO
 // ---------- OD : routes extraites dans routes/od.ts (chantier 4, étape 3) ----------
 app.use("/api/v1", odRouter);
 
-// ---------- Banque : connexions PSD2, SCA, synchro, CSV, rapprochement (BAN-01…12) ----------
-app.get("/api/v1/banque/connexions", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ connexions: await listerConnexions(req.user!.societeId) });
-});
-
-app.post("/api/v1/banque/connexions", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const { banque, compteIban } = req.body ?? {};
-    const c = await connecterCompte(req.user!.societeId, String(banque), String(compteIban), req.user!.id);
-    res.status(201).json({ connexion: c });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.delete("/api/v1/banque/connexions/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    await supprimerConnexion(Number(req.params.id), req.user!.societeId, req.user!.id);
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// BAN-10 : synchro manuelle du compte sélectionné
-app.post("/api/v1/banque/connexions/:id/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
-  const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
-  try {
-    res.json(await synchroniser(req.user!.societeId, Number(req.params.id), req.user!.id, annee));
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// BAN-02 : renouvellement SCA (+90 jours) et rappels avant expiration
-app.post("/api/v1/banque/connexions/:id/renouveler-sca", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    res.json({ connexion: await renouvelerSCA(Number(req.params.id), req.user!.societeId, req.user!.id) });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.get("/api/v1/banque/rappels-sca", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ rappels: await rappelsSCA(req.user!.societeId) });
-});
-
-// BAN-11 : import CSV annualisé (mode dégradé) avec contrôle de doublons
-app.post("/api/v1/banque/import-csv", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const { csv, compteIban } = req.body ?? {};
-    if (!csv || typeof csv !== "string") return res.status(400).json({ code: "BAD_REQUEST", message: "csv requis" });
-    res.status(201).json(await importerCsv(req.user!.societeId, csv, compteIban, req.user!.id));
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// BAN-11 : import manuel d'un export comptable bancaire annualisé déposé en fichier (CSV, OFX ou QIF)
-app.post("/api/v1/banque/import-export", authMiddleware, express.raw({ type: "*/*", limit: "25mb" }), async (req: AuthRequest, res) => {
-  try {
-    const nom = String(req.query.nom ?? "export");
-    const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
-    if (contenu.length === 0) return res.status(400).json({ code: "BAD_REQUEST", message: "fichier vide" });
-    res.status(201).json(await importerExportBancaire(req.user!.societeId, nom, decoderContenuExport(contenu), req.user!.id));
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
+// ---------- Banque : routes extraites dans routes/banque.ts (chantier 4, étape 4) ----------
+app.use("/api/v1", banqueRouter);
 
 // BAN-06 rapprochement : route extraite dans routes/flux.ts (chantier 4, étape 4)
 
@@ -823,15 +753,7 @@ app.use("/api/v1/edi", ediRouter);
 
 // ---------- 2FA TOTP : routes extraites dans routes/auth.ts (chantier 4, étape 2) ----------
 
-// ---------- BAN-04 : récupération auto des pièces bancaires + BAN-09 conservation ----------
-app.post("/api/v1/banque/connexions/:id/pieces", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    res.json(await recupererPiecesBanque(req.user!.societeId, Number(req.params.id), req.user!.id));
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
+// BAN-04 pièces bancaires : route extraite dans routes/banque.ts (chantier 4, étape 4)
 
 // conservation (BAN-09) : route extraite dans routes/configuration.ts (chantier 4, étape 1)
 

@@ -336,3 +336,27 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **481/481 verts avant et après** sur base vierge ; `tsc --noEmit` OK.
   `server.ts` : 978 → 846 lignes. STD passée en **v2.20**. Reste étape 4 : banque,
   connexions-bancaires.
+- **30/12/2026 — Étape 4, domaine Banque (PR à venir)** : `src/routes/banque.ts`
+  créé — 9 routes en **2 régions** : la section « Banque : connexions PSD2, SCA,
+  synchro, CSV » (GET/POST /banque/connexions, DELETE /banque/connexions/:id, POST
+  /banque/connexions/:id/synchroniser, POST /banque/connexions/:id/renouveler-sca,
+  GET /banque/rappels-sca, POST /banque/import-csv, POST /banque/import-export —
+  express.raw 25 Mo) et POST /banque/connexions/:id/pieces (BAN-04, section dédiée,
+  remplacée par un marqueur). Mount unique `app.use("/api/v1", banqueRouter)` à la
+  position de la section Banque ; ordre relatif préservé. Contrat d'upload binaire
+  inchangé : EST_UPLOAD_BINAIRE exonère toujours /api/v1/banque/import-export du
+  parseur JSON global (monté avant les routeurs). Le montage du routeur OAuth2 existant
+  (banque-oauth.ts) reste dans server.ts. Préalable respecté :
+  `tests/caracterisation-banque.test.ts` (13 tests : 401 sur les 9 routes, 403 DELETE
+  en SAISIE, synchroniser sans requireRole caractérisé (422 pas 403 en SAISIE), contrat
+  GET /banque/connexions { connexions[] }, validations sans mutation — connexions
+  inexistantes 422 sur delete/synchroniser/renouveler-sca/pieces, import-csv 400 sans
+  csv, import-export 422 format non reconnu et 400 fichier vide) écrit **avant** et
+  vert sur le code en place — avec deux corrections issues de la baseline (champs vides
+  pour connecterCompte car String(undefined) est truthy ; 400 et non 422 sur corps vide
+  car typeis.hasBody est vrai avec Content-Length: 0). GET /banque/rappels-sca non
+  exercé hors 401 (rappelsSCA met à jour les statuts) et import-csv valide non exercé
+  (audit tracé même à 0 import). Imports nettoyés (blocs banque.service et
+  export-bancaire.service migrent dans le routeur). **494/494 verts avant et après**
+  sur base vierge ; `tsc --noEmit` OK. `server.ts` : 846 → 768 lignes. STD passée en
+  **v2.21**. Reste étape 4 : connexions-bancaires.
