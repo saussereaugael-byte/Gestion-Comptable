@@ -312,3 +312,27 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge ; `tsc --noEmit` OK. `server.ts` : 1 034 → 978 lignes. STD passée en **v2.19**.
   **Étape 3 terminée** (od, tableaux-de-bord). Reste : étapes 4–7 (flux, banque,
   connexions-bancaires, pieces, ecritures, etats, cloture-reste, factures) puis finition.
+- **30/12/2026 — Étape 4, domaine Flux (PR à venir)** : `src/routes/flux.ts`
+  créé — 10 routes d'affectation bancaire en **2 régions** : la section « Affectation
+  bancaire (AFF) » (GET /flux, POST /flux/import, POST /flux/import-csv — déclaration
+  multi-lignes avec `express.text`, POST /flux/:id/suggestion, POST /flux/:id/affecter,
+  POST /flux/:id/corriger, POST /flux/valider-selection, GET /flux/memes-tiers,
+  POST /flux/suggestion-document) et GET /flux/rapprochement (BAN-06, auparavant dans
+  la section Banque, remplacée par un marqueur). Mount unique
+  `app.use("/api/v1", fluxRouter)` à la position de la section AFF ; ordre relatif
+  préservé. Contrat d'import inchangé : le parseur JSON global (monté avant les
+  routeurs) continue de traiter les corps JSON de /flux/import-csv, `express.text`
+  ne prenant que text/csv, text/plain, application/octet-stream. Préalable respecté :
+  `tests/caracterisation-flux.test.ts` (16 tests : 401 sur les 10 routes, 403 corriger
+  et valider-selection en SAISIE, lectures 200 en SAISIE, contrats GET /flux
+  { flux[], annee, anneesFlux[] } et GET /flux/rapprochement { rapproches, alertes[] },
+  validations sans mutation — import [] → 201 importes 0, import-csv 400/422,
+  flux inexistants 422 sur suggestion/affecter/corriger/memes-tiers (avant toute
+  écriture, y compris avant le backfill de tiers), valider-selection ids [] → 200
+  valides 0, suggestion-document 400) écrit **avant** et vert sur le code en place.
+  Imports nettoyés (bloc affectation.service, anneesFlux/importerCsvBancaire/listerFlux,
+  recalculerJustificationFlux, rapprochement, gardeCleIA, aCleIA migrent dans le
+  routeur ; ne restent dans server.ts que cleDate, compteursJustification, etc.).
+  **481/481 verts avant et après** sur base vierge ; `tsc --noEmit` OK.
+  `server.ts` : 978 → 846 lignes. STD passée en **v2.20**. Reste étape 4 : banque,
+  connexions-bancaires.
