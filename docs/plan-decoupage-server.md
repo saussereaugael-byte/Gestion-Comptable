@@ -192,3 +192,19 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   import `chiffrer` déplacé dans le routeur). **386/386 verts avant et après** sur base
   vierge ; `tsc --noEmit` OK. `server.ts` : 1 742 → 1 716 lignes. STD passée en **v2.12**.
   Reste étape 1 : bareme-is (→ `cloture.ts`).
+- **30/12/2026 — Étape 1, domaine Barème IS (PR à venir) — ÉTAPE 1 TERMINÉE** : quatrième
+  et dernier routeur de l'étape 1 — `src/routes/cloture.ts` (2 routes HIS-11 bareme-is),
+  monté sur `/api/v1` (chemins relatifs `/bareme-is` ; le routeur accueillera les routes de
+  clôture à l'étape 7). Le bloc d'origine contenait un **import mid-file** (ligne 1235),
+  remonté dans l'en-tête du routeur ; les routes HIS-10 voisines (cloturer-annee,
+  deverrouiller) restent dans `server.ts` avec un en-tête de section dédié. Préalable
+  respecté : `tests/caracterisation-bareme-is.test.ts` (7 tests : 401 GET+PUT, PUT 403
+  même en CLOTURE — ADMINISTRATEUR requis, GET 200 en CLOTURE, contrat
+  `{ annee, tranches[], parDefaut }` + `?annee=`, 400 anneeApplication invalide et 422
+  tranche incomplète en admin sans mutation) écrit **avant** et vert sur le code en place,
+  avec user ADMINISTRATEUR dédié (statut ACTIF requis au login). Déplacement à l'identique
+  (payload + mapping des 2 chemins vérifiés). **393/393 verts avant et après** sur base
+  vierge ; `tsc --noEmit` OK. `server.ts` : 1 716 → 1 687 lignes. STD passée en **v2.13**.
+  **Bilan étape 1** : 4 domaines extraits (tva, edi, configuration, bareme-is) en 4 PR,
+  18 routes déplacées, +26 tests de caractérisation (367 → 393), comportement inchangé
+  partout. Reste : cluster PDF (avec le routeur exports) puis étapes 2–7.

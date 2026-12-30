@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : incrément 3 livré en PR #48).
+> À lire en ouverture de session fraîche. État figé au 30/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 « modules simples » terminée PR #49–#52).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -10,15 +10,15 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 
 ## 2. État actuel du chantier en cours (découpage server.ts — « chantier 4 »)
 
-- `app/api/src/server.ts` = **1 716 lignes** (était 1 912 au départ ; 126 routes, dont 16 extraites dans `routes/tva.ts` + `routes/edi.ts` + `routes/configuration.ts`).
+- `app/api/src/server.ts` = **1 687 lignes** (était 1 912 au départ ; 126 routes, dont 18 extraites dans `routes/tva.ts` + `routes/edi.ts` + `routes/configuration.ts` + `routes/cloture.ts`).
 - **`app/api/src/http/` créé** :
   - `prisma.ts` → client Prisma **singleton** (`export const prisma`).
   - `helpers.ts` → **10 exports** : constantes `TYPES_SOCIETE`/`REGIMES_FISCAUX`/`REGIMES_TVA` + helpers `trancheAnciennete`, `themeRequete`, `exerciceDeLaSociete`, `exigeExerciceDeLaSociete`, `gardeCleIA`, `infosSocietePdf`, `anneesExport`.
   - `middlewares.ts` → **5 exports** : `ORIGINES_AUTORISEES`, `middlewareCors` (CORS credentials), `antiCsrf`, `EST_UPLOAD_BINAIRE`, `parseurJson` (config `express.json`).
-- **`app/api/src/routes/`** : routeurs métier extraits (pattern `banque-oauth.ts`, montés dans `server.ts` à la place exacte du bloc d'origine) — déjà livrés : `banque-oauth.ts` (`/api/v1/connexions-bancaires`), `tva.ts` (5 routes TVA-01…06, `/api/v1/tva`), `edi.ts` (7 routes EDI-01…09, `/api/v1/edi`), `configuration.ts` (4 routes CFG-06/DOC-07/BAN-09 issues de 3 blocs dispersés, `/api/v1/configuration`). Extraction en cours : **un domaine par PR, tests de caractérisation AVANT chaque déplacement** (étape 1 : tva, edi, configuration faits, reste bareme-is).
+- **`app/api/src/routes/`** : routeurs métier extraits (pattern `banque-oauth.ts`, montés dans `server.ts` à la place exacte du bloc d'origine) — déjà livrés : `banque-oauth.ts` (`/api/v1/connexions-bancaires`), `tva.ts` (5 routes TVA-01…06, `/api/v1/tva`), `edi.ts` (7 routes EDI-01…09, `/api/v1/edi`), `configuration.ts` (4 routes CFG-06/DOC-07/BAN-09, `/api/v1/configuration`), `cloture.ts` (2 routes barème IS HIS-11, `/api/v1` — accueillera les routes de clôture à l'étape 7). **Étape 1 « modules simples » terminée** (4 domaines, 18 routes, 4 PR) ; extraction en cours : **un domaine par PR, tests de caractérisation AVANT chaque déplacement**.
 - `server.ts` **importe** `prisma` depuis `./http/prisma`, les helpers depuis `./http/helpers` et les middlewares depuis `./http/middlewares`, qu'il monte dans l'**ordre contractuel** (helmet → cors → anti-CSRF → express.json → routeurs). Les définitions locales correspondantes ont été supprimées (remplacées par des commentaires-marqueurs « déplacé dans http/… »).
 - **Contrat critique préservé** : `export default app` dans `server.ts` (tous les tests font `import app from "../src/server"`).
-- Suite de tests : **386 tests / 43 fichiers, tous verts** après chaque incrément (367 + 7 TVA + 6 EDI + 6 Configuration).
+- Suite de tests : **393 tests / 44 fichiers, tous verts** après chaque incrément (367 + 7 TVA + 6 EDI + 6 Configuration + 7 Barème IS).
 - Plan détaillé + **Journal d'avancement** : `docs/plan-decoupage-server.md`.
 
 ## 3. Ce qui est DÉJÀ LIVRÉ (mergé sur main) — ne pas refaire
@@ -36,11 +36,15 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #46 | Chantier 4 étape 0 incr. 2 : 5 helpers prisma dans `http/helpers.ts` |
 | #47 | Docs : handout de reprise de session (`docs/handout-reprise.md`) |
 | #48 | Chantier 4 étape 0 incr. 3 : middlewares globaux dans `http/middlewares.ts` (CORS, anti-CSRF, express.json) |
+| #49 | Chantier 4 étape 1 : routeur `routes/tva.ts` (TVA-01…06) + STD v2.10 + `tests/caracterisation-tva.test.ts` |
+| #50 | Chantier 4 étape 1 : routeur `routes/edi.ts` (EDI-01…09) + STD v2.11 + `tests/caracterisation-edi.test.ts` |
+| #51 | Chantier 4 étape 1 : routeur `routes/configuration.ts` (CFG-06/DOC-07/BAN-09) + STD v2.12 + `tests/caracterisation-configuration.test.ts` |
+| #52 | Chantier 4 étape 1 : routeur `routes/cloture.ts` (barème IS HIS-11) + STD v2.13 + `tests/caracterisation-bareme-is.test.ts` — **étape 1 terminée** |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 
 1. **Cluster PDF** : `fmtEurPdf`, `fmtPctPdf`, `sectionBilanPdf` — **contient des espaces insécables U+202F** (voir §5). À déplacer avec le futur **routeur exports**, en préservant les octets.
-2. **Étapes 1–8** : migration des **routes par domaine** vers `src/routes/` (auth, referentiels, organisation, ecritures, etats, exports, cloture, configuration, flux, pieces, tableaux-de-bord, od, banque, connexions-bancaires, tva, factures, edi). **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement, suite complète après. Ordre de risque croissant (commencer par les modules simples : tva, edi, configuration, bareme-is).
+2. **Étapes 2–7** : migration des **routes par domaine** vers `src/routes/` — étape 1 « modules simples » **terminée** (tva, edi, configuration, bareme-is, PR #49–#52) ; reste : auth, referentiels, organisation, od, tableaux-de-bord, flux, banque, connexions-bancaires, pieces, ecritures, etats, exports, cloture (reste), factures. **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement (pattern : `tests/caracterisation-<domaine>.test.ts`), suite complète avant/après. Ordre de risque croissant (étape 2 : auth & référentiels).
 3. **Finition** : nettoyer les commentaires-marqueurs « déplacé dans… », `server.ts` réduit au bootstrap (~80–100 lignes).
 
 ## 5. GOTCHAS TECHNIQUES CRITIQUES (à connaître impérativement)
@@ -92,4 +96,4 @@ gh pr merge <n> --merge --delete-branch=false # merger
 
 ## 8. Prochaine action recommandée
 
-Le socle `http/` est **terminé** (PR #45/#46/#48) et l'**étape 1 (modules simples) est en cours** : `routes/tva.ts`, `routes/edi.ts` et `routes/configuration.ts` livrés, reste **bareme-is** (→ `cloture.ts`), un domaine par PR. Pattern établi (à reproduire) : `tests/caracterisation-<domaine>.test.ts` écrit **AVANT** le déplacement et vert sur le code en place, déplacement par script à octets préservés (mapping des chemins vérifié), montage dans `server.ts` à la place exacte du bloc, suite complète sur base vierge après. Ensuite : **cluster PDF** (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`) avec le routeur exports (préserver les octets U+202F, voir §5), puis étapes 2–8 du plan. **STD** (`docs/specifications-techniques-detaillees.md`) à maintenir en conformité à chaque PR (version + §1/§3/§4) — v2.12 livrée avec le routeur configuration.
+Le socle `http/` est **terminé** (PR #45/#46/#48) et l'**étape 1 (modules simples) est terminée** : `routes/tva.ts`, `routes/edi.ts`, `routes/configuration.ts`, `routes/cloture.ts` (barème IS) livrés en 4 PR. Pattern établi (à reproduire) : `tests/caracterisation-<domaine>.test.ts` écrit **AVANT** le déplacement et vert sur le code en place, déplacement par script à octets préservés (mapping des chemins vérifié), montage dans `server.ts` à la place exacte du bloc, suite complète sur base vierge après. Ensuite : **cluster PDF** (`sectionBilanPdf`/`fmtEurPdf`/`fmtPctPdf`) avec le routeur exports (préserver les octets U+202F, voir §5), puis étapes 2–8 du plan. **STD** (`docs/specifications-techniques-detaillees.md`) à maintenir en conformité à chaque PR (version + §1/§3/§4) — v2.13 livrée avec le routeur cloture (barème IS).
