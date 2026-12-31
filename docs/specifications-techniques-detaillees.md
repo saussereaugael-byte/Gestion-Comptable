@@ -213,10 +213,10 @@ Ordre conseillé : 9.1 → 9.2 → 9.3 → 9.4 → 9.5 → 9.6 → 9.7. Chaque l
 - **Livré** : 3 graphiques SVG natifs sans dépendance (courbe mensuelle du solde cumulé du compte 512 via `grand-livre?compte=512`, donut de la répartition des charges par poste depuis le CR, barres groupées CA / charges / résultat N vs N-1 via `comparaison`) + bouton « ↻ Rafraîchir » + compteurs de base (trésorerie, créances en retard, dettes, CA).
 - **Reste à développer** : tableaux de bord avancés — aging des créances/dettes par ancienneté, seuils et alertes personnalisables, et les **compteurs « écritures non justifiées » / « pièces en attente de transmission »** (JUS-32, dépend de §9.1) par société et par exercice.
 
-### 9.6 Intégrateur bancaire universel multi-établissements — SFD §6.5 (BAN-19…22) — P1, lots 1–2 livrés (PR #77, PR à venir), lot 3 (synchro) restant
+### 9.6 Intégrateur bancaire universel multi-établissements — SFD §6.5 (BAN-19…22) — P1, lots 1–2 livrés (PR #77, PR #78), lot 3 (synchro) restant
 
 - **Schéma** — **livré lot 1 (PR #77)** : migration `20261231174500_integrateur_universel` (colonnes nullables `ConnexionBanque.referenceExterne` / `sessionIntegrateur` + index sur `referenceExterne`, validée par `migrate deploy` sur base vierge puis diff vide) ; `CleApi.service` étendu à `BANQUE_INTEGRATEUR` (`valeurChiffree` = JSON `{urlApi, cleApi}` chiffré AES-256-GCM) ; tests `tests/integrateur-schema.test.ts` (3, écrits avant) ; MCD/MLD/MPD passés de « spécifié » à « appliqué » ; anti-doublon via `FluxBancaire.reference` existant. Reste : lot 3 (synchro).
-- **API** — **3 premières routes livrées lot 2 (PR à venir)** (routeur `connexions-bancaires.ts` étendu, service `integrateur.service.ts`, couche d'adaptation provider-agnostic BAN-20) :
+- **API** — **3 premières routes livrées lot 2 (PR #78)** (routeur `connexions-bancaires.ts` étendu, service `integrateur.service.ts`, couche d'adaptation provider-agnostic BAN-20) :
   - `GET /api/v1/connexions-bancaires/integrateur/banques` — catalogue des établissements PSD2 supportés par l'intégrateur (recherche/filtre) ;
   - `POST /api/v1/connexions-bancaires/integrateur/sessions` — ouverture d'une session de consentement (banque choisie) → URL de redirection SCA chez l'intégrateur, `sessionIntegrateur` tracée ;
   - `GET /api/v1/connexions-bancaires/integrateur/retour` — URL de retour **HTTPS publique** (tunnel en mode exposé, DEP-02) : activation de la connexion, `referenceExterne` renseigné, consentement SCA tracé (BAN-02/22) ;
