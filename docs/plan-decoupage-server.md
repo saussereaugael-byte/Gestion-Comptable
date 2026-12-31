@@ -649,3 +649,18 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   le vrai DIST : `GET /` → 200, `GET /C:/Windows/win.ini` → 403. STD passée en **v2.33**.
   L'outil est commité pour servir de contrôle go/no-go répétable avant exposition
   (docs/mise-en-production-mvp-local.md §5).
+- **31/12/2026 — P0 durcissement sécurité, F2 origines obligatoires en mode exposé
+  (PR à venir)** : sans `ORIGINES_AUTORISEES`, l'anti-CSRF est inactif et le CORS
+  reflète toute origine (comportement dev) — danger une fois exposé. Correctif :
+  nouveau `src/http/exposition.ts` (`modeExpose()`, `origininesAutorisees()`,
+  `verifierConfigurationExposition()`) ; `MODE_EXPOSE=true` sans origines → démarrage
+  refusé avec message explicite + `process.exit(1)` dans le bloc `require.main` de
+  `server.ts` (déterministe : le filet `uncaughtException` de `http/erreurs.ts`
+  maintiendrait sinon un processus zombie sans écouter). Tests écrits AVANT :
+  `tests/exposition-mode.test.ts` (5 tests : parsing mode/origines, fail-fast sans
+  origines, démarrage autorisé avec origines, dev local inchangé) — rouges avant,
+  verts après. **Vérifications live** : refus explicite sans origines ; démarrage +
+  `/health` OK avec `ORIGINES_AUTORISEES=https://tunnel.exemple.fr`. Suite complète
+  **596/596** sur base vierge (591 + 5), `tsc --noEmit` OK. STD passée en **v2.34**.
+  Reste opérationnel : renseigner l'URL du tunnel dans `.env` (étape 9 du plan de
+  production).
