@@ -129,4 +129,41 @@ describe("P1 lot 2 — routes intégrateur universel (BAN-19…22)", () => {
     expect(r.body.services).toHaveProperty("BANQUE_INTEGRATEUR");
     expect(r.body.services.BANQUE_INTEGRATEUR).toBe(true);
   });
+
+  it("retour navigateur (Accept: text/html) : 302 vers FRONT_URL/banque/integrateur?integrateur=OK après activation (pattern callback OAuth Shine)", async () => {
+    const frontUrlOrig = process.env.FRONT_URL;
+    process.env.FRONT_URL = "https://front.test/"; // slash final : vérifie le strip
+    try {
+      await poserConfigurationViaRoute();
+      vi.stubGlobal("fetch", mockFetchRoutes());
+      const init = await request(app).post("/api/v1/connexions-bancaires/integrateur/sessions").set(H()).send({ banqueId: BANQUE_TEST });
+      expect(init.status).toBe(200);
+      const retour = await request(app)
+        .get(`/api/v1/connexions-bancaires/integrateur/retour?code=code-sca&session=${init.body.session}`)
+        .set("Accept", "text/html,application/xhtml+xml");
+      expect(retour.status).toBe(302);
+      expect(retour.headers.location).toBe("https://front.test/banque/integrateur?integrateur=OK");
+      const row = await prisma.connexionBanque.findUnique({ where: { id: init.body.connexionId } });
+      expect(row!.statut).toBe("ACTIF");
+      expect(row!.referenceExterne).toBe("acc-routes-1");
+    } finally {
+      if (frontUrlOrig === undefined) delete process.env.FRONT_URL;
+      else process.env.FRONT_URL = frontUrlOrig;
+    }
+  });
+
+  it("retour navigateur avec session inconnue : 302 vers ?integrateur=ERREUR (jamais de JSON brut pour un navigateur)", async () => {
+    const frontUrlOrig = process.env.FRONT_URL;
+    process.env.FRONT_URL = "https://front.test";
+    try {
+      const r = await request(app)
+        .get("/api/v1/connexions-bancaires/integrateur/retour?code=x&session=00000000-0000-0000-0000-000000000000")
+        .set("Accept", "text/html");
+      expect(r.status).toBe(302);
+      expect(r.headers.location).toBe("https://front.test/banque/integrateur?integrateur=ERREUR");
+    } finally {
+      if (frontUrlOrig === undefined) delete process.env.FRONT_URL;
+      else process.env.FRONT_URL = frontUrlOrig;
+    }
+  });
 });

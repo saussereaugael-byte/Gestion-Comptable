@@ -66,16 +66,28 @@ router.post("/connexions-bancaires/integrateur/sessions", authMiddleware, requir
 // pas d'authMiddleware — la session (UUID state token in-devignable) fait office de
 // capability, même pattern que le callback OAuth2 Shine ; la connexion retrouvée porte
 // son societeId (filtrage multi-sociétés préservé). HTTPS via tunnel en mode exposé (DEP-02).
+// Finition (incrément 2) : un NAVIGATEUR (Accept: text/html, hors XHR) est redirigé en 302
+// vers le front `${FRONT_URL}/banque/integrateur?integrateur=OK|ERREUR` — pattern du callback
+// OAuth Shine — pour ne jamais afficher de JSON brut ; le cookie de session SameSite=Strict
+// n'étant pas joint au retour cross-site, l'activation se fait ici côté serveur (sans cookie).
+// Un appel fetch/API (Accept json ou absent) conserve le JSON inchangé (rétrocompatibilité).
 router.get("/connexions-bancaires/integrateur/retour", async (req: AuthRequest, res) => {
+  const veutHtml = !req.xhr && (req.headers.accept ?? "").includes("text/html");
+  const front = (process.env.FRONT_URL ?? "").replace(/\/$/, "");
+  const versFront = (flag: "OK" | "ERREUR") => res.redirect(`${front}/banque/integrateur?integrateur=${flag}`);
   try {
     const code = String(req.query.code ?? "").trim();
     const session = String(req.query.session ?? "").trim();
     if (!code || !session) {
+      if (veutHtml) return versFront("ERREUR");
       return res.status(400).json({ code: "BAD_REQUEST", message: "code et session requis (paramètres de l'URL de retour)" });
     }
-    res.json(await finaliserConsentement(code, session));
+    const r = await finaliserConsentement(code, session);
+    if (veutHtml) return versFront("OK");
+    res.json(r);
   } catch (err) {
     const st = (err as any).status ?? 422;
+    if (veutHtml) return versFront("ERREUR");
     res.status(st).json({ code: (err as any).code ?? "ECHEC_RETOUR_INTEGRATEUR", message: (err as Error).message });
   }
 });

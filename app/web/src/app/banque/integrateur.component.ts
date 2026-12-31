@@ -82,9 +82,12 @@ import { ApiService } from "../api.service";
         <tr *ngFor="let c of comptesIntegrateur">
           <td>{{ c.banque }}</td>
           <td>{{ masquerIban(c.compteIban) }}</td>
-          <td>du {{ c.consentementDu }} → expire {{ c.consentementExpireLe }}</td>
+          <td>du {{ c.consentementDu }} → expire {{ c.consentementExpireLe }} <span class="badge" [ngClass]="badgeConsentement(c).classe">{{ badgeConsentement(c).texte }}</span></td>
           <td><span class="badge" [class.ok]="c.statut === 'ACTIF'" [class.warn]="c.statut !== 'ACTIF'">{{ c.statut }}</span></td>
-          <td><button class="btn-small" (click)="synchroniser(c.id, c.banque)" [attr.aria-label]="'Synchroniser les écritures du compte ' + c.banque">Synchroniser</button></td>
+          <td>
+            <button class="btn-small" (click)="synchroniser(c.id, c.banque)" [attr.aria-label]="'Synchroniser les écritures du compte ' + c.banque">Synchroniser</button>
+            <button class="btn-small" *ngIf="doitReconnecter(c)" (click)="reconnecter(c)" [attr.aria-label]="'Relancer le consentement SCA pour ' + c.banque">Reconnecter</button>
+          </td>
         </tr>
       </table>
       <p class="muted">Renouvellement SCA tous les 90 jours (BAN-02) · anti-doublon à l'import (BAN-16) · filtre année (BAN-18) · virements internes détectés (BAN-07).</p>
@@ -127,6 +130,18 @@ export class IntegrateurComponent implements OnInit {
     this.chargerCatalogue();
     this.chargerConnexions();
     this.api.exercices().subscribe({ next: (r: any) => (this.annees = (r.exercices ?? []).map((e: any) => e.annee)) });
+    // Retour SCA : l'API (endpoint public, state token) a traité le consentement puis redirigé
+    // le navigateur ici avec ?integrateur=OK|ERREUR (pattern callback OAuth Shine). Le cookie
+    // SameSite=Strict n'est pas joint au retour cross-site : l'activation a déjà eu lieu côté
+    // serveur, ce message est informatif ; l'écran reste derrière l'authGuard.
+    const retour = new URLSearchParams(window.location.search).get("integrateur");
+    if (retour === "OK" || retour === "ERREUR") {
+      this.statut = retour === "OK"
+        ? "Consentement SCA finalisé — la ou les connexions sont activées (consentement 90 j, BAN-02). Retrouvez-les dans « Comptes connectés via l'intégrateur » ci-dessous."
+        : "Le retour du consentement SCA a échoué (session expirée ou déjà consommée) — relancez une connexion depuis le catalogue ci-dessus.";
+      this.chargerConnexions();
+      window.history.replaceState({}, "", window.location.pathname); // évite un rejeu du message au rechargement
+    }
   }
 
   chargerCatalogue(): void {
@@ -162,7 +177,7 @@ export class IntegrateurComponent implements OnInit {
         this.statut = `${nom} : session créée — redirection vers le consentement SCA…`;
         window.location.href = r.urlRedirection;
       },
-      error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
+      error: (e) => (this.statut = this.messageErreur(e, "Erreur ouverture de session")),
     });
   }
 
@@ -176,7 +191,7 @@ export class IntegrateurComponent implements OnInit {
         this.statut = `${banque} : ${r.importes ?? 0} importée(s), ${r.doublons ?? 0} doublon(s), ${r.dejaEnComptabilite ?? 0} déjà en comptabilité, ${r.virementsInternes ?? 0} virement(s) interne(s) rattaché(s)`;
         this.chargerConnexions();
       },
-      error: (e) => (this.statut = `Erreur synchro : ${e.error?.message ?? e.message}`),
+      error: (e) => (this.statut = this.messageErreur(e, "Erreur de synchronisation")),
     });
   }
 
@@ -185,5 +200,55 @@ export class IntegrateurComponent implements OnInit {
     const brut = (iban ?? "").replace(/\s+/g, "");
     if (brut.length <= 8) return brut;
     return `${brut.slice(0, 4)} •••• ${brut.slice(-4)}`;
+  }
+
+  /** Jours restants avant expiration du consentement SCA (dates métier JJ/MM/AAAA, BAN-02). */
+  joursRestants(expireLe: string): number | null {
+    const m = (expireLe ?? "").match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return null;
+    const expire = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    const aujourdhui = new Date();
+    aujourdhui.setHours(0, 0, 0, 0);
+    return Math.round((expire.getTime() - aujourdhui.getTime()) / 86400000);
+  }
+
+  /** Badge de consentement SCA : « Valide X j », « Expire dans Y j » (≤ 15 j), « Expiré » (maquette 18). */
+  badgeConsentement(c: any): { texte: string; classe: string } {
+    const j = this.joursRestants(c.consentementExpireLe);
+    if (j === null) return { texte: "", classe: "" };
+    if (j < 0) return { texte: "Expiré", classe: "ko" };
+    if (j <= 15) return { texte: `Expire dans ${j} j`, classe: "warn" };
+    return { texte: `Valide ${j} j`, classe: "ok" };
+  }
+
+  /** Propose « Reconnecter » si la connexion n'est pas ACTIVE ou si le consentement expire dans ≤ 15 j. */
+  doitReconnecter(c: any): boolean {
+    if (c.statut !== "ACTIF") return true;
+    const j = this.joursRestants(c.consentementExpireLe);
+    return j !== null && j <= 15;
+  }
+
+  /** BAN-02/22 : relance une session de consentement pour la même banque
+   *  (c.banque conserve l'identifiant du catalogue utilisé à l'initiation). */
+  reconnecter(c: any): void {
+    this.connecter(c.banque, c.banque);
+  }
+
+  /** Messages humain pour les codes d'erreur de l'API intégrateur (lots 2–3, STD §9.6). */
+  messageErreur(e: any, defaut: string): string {
+    const code = e?.error?.code;
+    const messages: Record<string, string> = {
+      INTEGRATEUR_NON_CONFIGURE: "Intégrateur non configuré — renseignez l'URL de l'API et la clé API dans Configuration (CFG-05).",
+      INTEGRATEUR_CONFIG_INVALIDE: "Configuration intégrateur invalide — vérifiez l'URL et la clé API dans Configuration (CFG-05).",
+      INTEGRATEUR_INJOIGNABLE: "Intégrateur injoignable — vérifiez l'URL de l'API configurée (CFG-05) et votre connexion réseau.",
+      ECHEC_INTEGRATEUR: "L'intégrateur a refusé la requête — réessayez ou vérifiez votre configuration (CFG-05).",
+      SESSION_INTEGRATEUR_INCONNUE: "Session de consentement introuvable ou déjà consommée — relancez une connexion depuis le catalogue.",
+      SYNCHRO_SANS_REFERENCE_EXTERNE: "Cette connexion n'est pas liée à l'intégrateur — finalisez d'abord le consentement SCA (bouton Connecter du catalogue).",
+      CONNEXION_NON_ACTIVE: "Connexion non active — renouvelez le consentement SCA (bouton Reconnecter).",
+      CONNEXION_INCONNUE: "Connexion introuvable — rechargez l'écran.",
+      AUCUN_COMPTE_INTEGRATEUR: "Aucun compte bancaire retourné par l'intégrateur pour ce consentement.",
+    };
+    if (code && messages[code]) return messages[code];
+    return `${defaut} : ${e?.error?.message ?? e?.message ?? "erreur inconnue"}`;
   }
 }
