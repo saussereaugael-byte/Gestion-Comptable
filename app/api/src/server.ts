@@ -1,8 +1,6 @@
 import express from "express";
 import helmet from "helmet";
 import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
-import { AuthRequest, authMiddleware, requireRole } from "./auth";
-import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { ocrImage } from "./services/ocr.service";
 import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
@@ -21,6 +19,7 @@ import connexionsBancairesRouter from "./routes/connexions-bancaires";
 import piecesRouter from "./routes/pieces";
 import ecrituresRouter from "./routes/ecritures";
 import etatsRouter from "./routes/etats";
+import facturesRouter from "./routes/factures";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -104,70 +103,8 @@ app.use("/api/v1", connexionsBancairesRouter);
 // ---------- TVA (TVA-01…06) : routes extraites dans routes/tva.ts (chantier 4, étape 1) ----------
 app.use("/api/v1/tva", tvaRouter);
 
-// ---------- Facturation clients (TRV-01) + facturation électronique (FE-01…06) ----------
-app.get("/api/v1/factures", authMiddleware, async (req: AuthRequest, res) => {
-  res.json({ factures: await listerFactures(req.user!.societeId) });
-});
-
-app.post("/api/v1/factures", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    res.status(201).json({ facture: await creerFacture(req.user!.societeId, req.body ?? {}, req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/factures/:id/emettre", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json({ facture: await emettreFacture(Number(req.params.id), req.user!.societeId, req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/factures/:id/cycle", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    res.json({ facture: await cycleFacture(Number(req.params.id), req.user!.societeId, String(req.body?.statut), req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 400 ? "BAD_REQUEST" : st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/factures/:id/relancer", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.json({ facture: await relancerRejet(Number(req.params.id), req.user!.societeId, req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.post("/api/v1/factures/:id/comptabiliser", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    res.status(201).json({ ecriture: await comptabiliserFacture(Number(req.params.id), req.user!.societeId, req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 404 ? "NOT_FOUND" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// FE-03 : réception facture fournisseur électronique → flux d'affectation
-app.post("/api/v1/fe/reception", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    res.status(201).json({ flux: await recevoirFactureFournisseur(req.user!.societeId, req.body ?? {}, req.user!.id) });
-  } catch (err) {
-    const st = (err as any).status ?? 422;
-    res.status(st).json({ code: st === 400 ? "BAD_REQUEST" : "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-// FE-04 : tableau de conformité
-app.get("/api/v1/fe/conformite", authMiddleware, async (req: AuthRequest, res) => {
-  res.json(await conformite(req.user!.societeId));
-});
+// ---------- Facturation clients (TRV-01) + facturation électronique (FE-01…06) : routes extraites dans routes/factures.ts (chantier 4, étape 7) ----------
+app.use("/api/v1", facturesRouter);
 
 // ---------- EDI (EDI-01…09) : routes extraites dans routes/edi.ts (chantier 4, étape 1) ----------
 app.use("/api/v1/edi", ediRouter);

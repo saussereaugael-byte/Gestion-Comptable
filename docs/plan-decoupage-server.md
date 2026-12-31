@@ -527,3 +527,31 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge (563 + 8 caractérisation) ; `tsc --noEmit` OK dans les deux états.
   `server.ts` : 258 → 189 lignes (9 routes restantes : factures/FE ×8 + health).
   STD passée en **v2.26**. Reste : étape 7 (3/3 factures) puis finition.
+- **31/12/2026 — Étape 7 (3/3), domaine Factures & FE (PR à venir)** :
+  `src/routes/factures.ts` créé — 8 routes de la section « Facturation clients
+  (TRV-01) + facturation électronique (FE-01…06) » : GET /factures, POST /factures,
+  POST /factures/:id/emettre, POST /factures/:id/cycle, POST /factures/:id/relancer,
+  POST /factures/:id/comptabiliser, POST /fe/reception, GET /fe/conformite. Mount
+  unique `app.use("/api/v1", facturesRouter)` à la position de la section ; aucun
+  chevauchement (aucun autre routeur ne déclare /factures ou /fe ; segments littéraux
+  distincts dans le routeur). Préalable respecté :
+  `tests/caracterisation-factures.test.ts` (12 tests : 401 sur les 8 routes, 403 en
+  SAISIE sur emettre/relancer/comptabiliser (VALIDATION|CLOTURE), preuves d'absence de
+  requireRole en SAISIE (400 création, 404 cycle, 400 réception), mapping statut→code
+  figé (400→BAD_REQUEST, 404→NOT_FOUND, 422→UNPROCESSABLE ex. SIREN invalide), 404
+  NOT_FOUND sur facture inexistante pour les 4 routes :id, contrats de lecture
+  factures[] / conformite { total, rejets, enCours, acceptees, factures[] }, aller-retour
+  de création sur facture dédiée — clientNom préfixé carac-factures- et date en année
+  2097 pour que le numero séquentiel FA-2097-xxxx ne collisionne pas avec les FA-2026
+  de tests/fe.test.ts (contrainte unique societeId+numero) — 201 BROUILLON avec totaux
+  HT/TVA/TTC) écrit **avant** et vert sur le code en place ; mutations confinées à la
+  facture dédiée, nettoyée en afterAll (lignes puis facture) ; seul un user SAISIE
+  dédié créé. Déplacement à l'identique par script : payload vérifié **octet par octet**
+  hors les 8 lignes de déclaration, 0 octet insécable. Imports nettoyés dans server.ts :
+  suppressions des imports `fe.service` et `auth` (AuthRequest/authMiddleware/
+  requireRole), devenus inutiles — il ne reste que la route /health en direct.
+  **583/583 verts AVANT et APRÈS** sur base vierge (571 + 12 caractérisation) ;
+  `tsc --noEmit` OK dans les deux états. `server.ts` : 189 → 126 lignes (1 route
+  directe restante : /health). STD passée en **v2.27**. **Étape 7 terminée** (tous les
+  domaines extraits). Reste : étape 8 — finition (nettoyage des commentaires-marqueurs,
+  server.ts réduit au bootstrap).
