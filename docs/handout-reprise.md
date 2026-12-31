@@ -87,7 +87,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 - **Branche** : une branche par sujet (`feat/…`, `fix/…`, `refactor/…`, `docs/…`, `chore/…`), basée sur `main` à jour (`git fetch origin && git checkout -b <branche> origin/main`).
 - **PR** : `gh pr create --base main --head <branche>`, attendre `gh pr checks <n> --watch` (3 checks : Validation Markdown, Tests API, Build front), puis `gh pr merge <n> --merge --delete-branch=false`.
 - **Docs** : tout changement de schéma → `schema.prisma` **et** `docs/modeles/` (MCD/MLD/MPD) ensemble. Tenir à jour `docs/plan-decoupage-server.md` (Journal d'avancement) et `docs/indicateurs.md` si les compteurs changent.
-- **Règle de refactoring** : déplacement à comportement **strictement identique**, validé par la suite complète (367 tests) + `tsc --noEmit` + CI verte, à chaque incrément.
+- **Règle de refactoring** : déplacement à comportement **strictement identique**, validé par la suite complète (583 tests) + `tsc --noEmit` + CI verte, à chaque incrément.
 
 Suffixe de commit obligatoire :
 
@@ -110,6 +110,8 @@ gh pr merge <n> --merge --delete-branch=false # merger
 
 ## 8. Prochaine action recommandée
 
-**Chantier 4 terminé** (finition livrée) : `server.ts` = bootstrap de **77 lignes**, 125 routes dans 17 routeurs métier, socle `http/` en place, 583 tests verts (dont 216 de caractérisation écrits AVANT chaque déplacement), STD v2.28. Rien ne reste à faire sur le découpage de `server.ts`.
+**Chantier 4 terminé** (finition livrée) : `server.ts` = bootstrap de **77 lignes**, 125 routes dans 17 routeurs métier, socle `http/` en place, 583 tests verts (dont 216 de caractérisation écrits AVANT chaque déplacement), STD v2.29. Rien ne reste à faire sur le découpage de `server.ts`.
 
-Prochaines pistes : extension optionnelle du singleton Prisma aux 56 fichiers de tests (plus risqué : isolation vitest, `$disconnect()` en afterAll — les services l'utilisent déjà, PR #68), ou la maintenance évolutive de l'application (les 4 chantiers de `docs/revue-chantiers.md` sont tous livrés).
+Piste singleton Prisma dans les tests **écartée le 31/12/2026** : `isolate` vitest vaut `true` par défaut (non surchargé dans `vitest.config.ts`), chaque fichier de test réévalue les modules et aurait de toute façon son propre client — aucun bénéfice, uniquement du risque (`$disconnect()` en afterAll). Indicateurs documentaires resynchronisés le 31/12/2026 : `docs/indicateurs.md` passe à **58 fichiers / 583 tests** (était 40/367, inchangé depuis PR #43), citations alignées dans `AGENTS.md` et `app/README.md`.
+
+Prochaine piste : maintenance évolutive de l'application (les 4 chantiers de `docs/revue-chantiers.md` sont tous livrés) — direction à définir avec l'utilisateur.
