@@ -53,7 +53,20 @@ class Handler(BaseHTTPRequestHandler):
         if relatif.startswith(".."):
             self.send_error(403)
             return
-        complet = os.path.join(DIST, relatif)
+        # F6 (docs/mise-en-production-mvp-local.md §3, STD §9.7) : confinement strict
+        # dans DIST. L'ancien contrôle `startswith("..")` ne bloquait PAS les chemins à
+        # lettre de lecteur Windows (`GET /C:/...`) : os.path.join(DIST, "C:\\...")
+        # renvoie le chemin absolu → lecture de fichier arbitraire (.env, base, pièces)
+        # une fois le serveur exposé (démontré par app/verifier-securite-statique.py
+        # avant correctif : statut 200 + contenu fuité). On résout le chemin réel et on
+        # exige qu'il reste sous DIST (realpath + préfixe, normcase pour la casse
+        # Windows) — couvre aussi les UNC et les liens symboliques sortants.
+        complet = os.path.realpath(os.path.join(DIST, relatif))
+        dist_reel = os.path.normcase(os.path.realpath(DIST))
+        complet_norm = os.path.normcase(complet)
+        if complet_norm != dist_reel and not complet_norm.startswith(dist_reel + os.sep):
+            self.send_error(403)
+            return
         if not os.path.isfile(complet):
             complet = os.path.join(DIST, "index.html")  # fallback routing Angular
         with open(complet, "rb") as f:
