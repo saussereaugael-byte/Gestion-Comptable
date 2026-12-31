@@ -70,8 +70,18 @@ app.use("/api/v1/edi", ediRouter);
 app.get("/api/v1/health", (_req, res) => res.json({ status: "ok" }));
 
 const PORT = Number(process.env.PORT || 5060);
+// F7 (STD §9.7, docs/mise-en-production-mvp-local.md §3) : par défaut l'API n'écoute
+// QUE sur le loopback — jamais sur toutes les interfaces (0.0.0.0), qui la rendrait
+// joignable depuis le LAN sans passer par le tunnel ni le portail « accueil ».
+// HOST permet de cibler explicitement une autre interface (déploiement SaaS).
+export const HOTE_PAR_DEFAUT = "127.0.0.1";
+export function hoteEcoute(): string {
+  const hote = (process.env.HOST || "").trim();
+  return hote || HOTE_PAR_DEFAUT;
+}
 if (require.main === module) {
-  app.listen(PORT, () => console.log(`compta-api démarrée sur le port ${PORT}`));
+  const hote = hoteEcoute();
+  app.listen(PORT, hote, () => console.log(`compta-api démarrée sur http://${hote}:${PORT}`));
 }
 
 export default app;
