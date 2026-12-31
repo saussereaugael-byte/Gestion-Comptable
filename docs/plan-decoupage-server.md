@@ -427,7 +427,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge (508 + 25 caractérisation) ; `tsc --noEmit` OK dans les deux états.
   `server.ts` : 694 → 506 lignes (30 routes restantes). STD passée en **v2.23**.
   Reste : étapes 6–7 (ecritures, etats, cloture-reste, factures) puis finition.
-- **31/12/2026 — Étape 6, domaine Écritures (PR à venir)** : `src/routes/ecritures.ts`
+- **31/12/2026 — Étape 6, domaine Écritures (PR #63)** : `src/routes/ecritures.ts`
   créé — 12 routes issues de **3 régions** de server.ts : la section « Écritures »
   (GET /ecritures, POST /ecritures, POST /ecritures/:id/valider, POST
   /ecritures/valider-masse, GET /ecritures/:id, PUT /ecritures/:id, POST
