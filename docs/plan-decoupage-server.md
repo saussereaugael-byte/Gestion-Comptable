@@ -470,3 +470,31 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   caractérisation) ; `tsc --noEmit` OK dans les deux états. `server.ts` : 506 → 309
   lignes (18 routes restantes). STD passée en **v2.24**. Reste : étape 7 (etats,
   cloture-reste, factures) puis finition.
+- **31/12/2026 — Étape 7 (1/3), domaine États (PR à venir)** : `src/routes/etats.ts`
+  créé — 6 routes issues de **2 régions** de server.ts : la section « États »
+  (GET /etats/balance, GET /etats/grand-livre) et la section « États financiers,
+  comparaison et clôture (HIS-01…06) » (GET /etats/compte-de-resultat, GET
+  /etats/bilan, GET /etats/sig, GET /etats/comparaison HIS-02). Mount unique
+  `app.use("/api/v1", etatsRouter)` à la position de la section États ; les 6 routes
+  sont des GET statiques sans requireRole (authMiddleware seul) : aucune capture
+  possible avec les autres routeurs (aucun ne déclare de chemin /etats ; le routeur
+  exports est monté sur le préfixe distinct /api/v1/exports). Préalable respecté :
+  `tests/caracterisation-etats.test.ts` (11 tests : 401 sur les 6 routes, 200 en
+  SAISIE — aucun requireRole, 403 FORBIDDEN « Exercice d'une autre société » sur
+  exercice inexistant pour les 5 routes scopées exercice, contrats de lecture sur
+  socle en lecture seule — balance/grandLivre/compteDeResultat/bilan/sig avec
+  branches ?annee= et ?compte=, comparaison { exerciceReference, etats[],
+  variations[] } avec ids inexistants → etats/variations vides (filtre societeId
+  dans le service, pas de 403) — écrit **avant** et vert sur le code en place ;
+  aucune mutation, seul un user SAISIE dédié créé (nettoyé en afterAll). Déplacement
+  à l'identique par script : payload vérifié **octet par octet** hors les 6 lignes
+  de déclaration, mapping des 6 chemins vérifié, 0 octet insécable. Imports nettoyés
+  dans server.ts : compta.service réduit à `audit` (encore utilisé par la clôture) ;
+  cloture.service réduit à `cloturerExercice`, `cloturerAnnee`,
+  `deverrouillerExercice` ; suppression de l'import `http/helpers`
+  (`exerciceDeLaSociete` migré dans le routeur, devenu inutilisé dans server.ts) ;
+  migrent dans le routeur : balance, grandLivre, compteDeResultat, bilan, sig,
+  comparaison, exerciceDeLaSociete. **563/563 verts AVANT et APRÈS** sur base
+  vierge (552 + 11 caractérisation) ; `tsc --noEmit` OK dans les deux états.
+  `server.ts` : 309 → 258 lignes (12 routes restantes). STD passée en **v2.25**.
+  Reste : étape 7 (2/3 cloture-reste, 3/3 factures) puis finition.
