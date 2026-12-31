@@ -7,6 +7,7 @@ import express from "express";
 import helmet from "helmet";
 import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
 import { gestionnaireErreurs } from "./http/erreurs";
+import { verifierConfigurationExposition } from "./http/exposition"; // F2 : fail-fast mode exposé
 import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
 import ediRouter from "./routes/edi";
@@ -91,6 +92,14 @@ export function hoteEcoute(): string {
   return hote || HOTE_PAR_DEFAUT;
 }
 if (require.main === module) {
+  // F2 : fail-fast déterministe — le filet uncaughtException de http/erreurs.ts
+  // maintiendrait sinon le processus en vie SANS écouter (processus zombie).
+  try {
+    verifierConfigurationExposition();
+  } catch (err) {
+    console.error(`[exposition] ${(err as Error).message}`);
+    process.exit(1);
+  }
   const hote = hoteEcoute();
   app.listen(PORT, hote, () => console.log(`compta-api démarrée sur http://${hote}:${PORT}`));
 }
