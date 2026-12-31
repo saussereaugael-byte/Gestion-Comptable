@@ -43,3 +43,19 @@ Validation effectuée : `prisma migrate deploy` sur base vierge applique les 3 m
 Pour les bases existantes déjà alignées par `db push` (ex. `dev.db` local) : ne pas rejouer
 les migrations ; les marquer comme appliquées via `prisma migrate resolve --applied
 <nom_migration>` si l'on bascule ces bases sous `migrate`. Le workflow de dev reste `db push`.
+
+**Limite prouvée (31/12/2026)** — ne jamais rejouer `migrate deploy` sur une base
+**peuplée** alignée par `db push`. Testé sur une copie de `dev.db` (4 pièces) : la
+reconstruction `Piece` de `20261230160000_resync_schema` échoue avec
+`NOT NULL constraint failed: new_Piece.societeId`. Cause racine : les colonnes
+`societeId` / `fluxId` / `chemin` / `texteExtrait` / `categorie` / `datePiece` de
+`Piece` ont été introduites par `db push`, absentes de l'historique des migrations
+(la `Piece` de l'init ne contient que `id`, `ecritureId`, `nom`, `type`, `empreinte`,
+`stockage`, `createdAt` — vérifié) ; `societeId NOT NULL` n'a donc aucune source
+possible dans un SQL statique. La liste de copie de l'INSERT correspond correctement
+aux colonnes de l'état init : y ajouter les colonnes db-push casserait les bases
+vierges (`no such column: societeId` — vérifié). Re-validation du même jour : base
+vierge + `migrate deploy` → diff **vide** avec `schema.prisma` (`datePiece` est bien
+couverte par la resync, aucune migration manquante). Si une base existante doit
+passer sous `migrate` : repartir d'une base vierge migrée puis réimporter les
+données — jamais rejouer l'historique sur une base peuplée.
