@@ -1,6 +1,7 @@
 import { Component, OnInit } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { RouterLink } from "@angular/router";
 import { ApiService } from "../api.service";
 import { BanqueAnneesService } from "./banque-annees.service";
 
@@ -8,9 +9,11 @@ import { BanqueAnneesService } from "./banque-annees.service";
 @Component({
   selector: "app-banque",
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, RouterLink],
   template: `
     <header class="topbar"><h1>Connexion bancaire</h1></header>
+
+    <p class="muted"><a routerLink="/banque/integrateur">→ Intégrateur universel : connecter n'importe quel établissement via le catalogue PSD2 et le consentement SCA standardisé (BAN-19…22, maquette 18)</a></p>
 
     <section aria-labelledby="t-fournisseurs">
       <h2 id="t-fournisseurs">Fournisseurs supportés (BAN-01)</h2>

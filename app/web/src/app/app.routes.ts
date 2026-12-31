@@ -9,6 +9,7 @@ import { OdComponent } from "./od/od.component";
 import { EtatsComponent } from "./etats/etats.component";
 import { DashboardComponent } from "./dashboard/dashboard.component";
 import { BanqueComponent } from "./banque/banque.component";
+import { IntegrateurComponent } from "./banque/integrateur.component";
 import { FeComponent } from "./fe/fe.component";
 import { TvaComponent } from "./tva/tva.component";
 import { EdiComponent } from "./edi/edi.component";
@@ -31,6 +32,7 @@ export const routes: Routes = [
   { path: "od", component: OdComponent, canActivate: [authGuard], title: "Opérations diverses — Gestion comptable TPE/PME" },
   { path: "etats", component: EtatsComponent, canActivate: [authGuard], title: "États financiers — Gestion comptable TPE/PME" },
   { path: "banque", component: BanqueComponent, canActivate: [authGuard], title: "Banque — Gestion comptable TPE/PME" },
+  { path: "banque/integrateur", component: IntegrateurComponent, canActivate: [authGuard], title: "Intégrateur universel — Gestion comptable TPE/PME" },
   { path: "factures", component: FacturesComponent, canActivate: [authGuard], title: "Factures clients — Gestion comptable TPE/PME" },
   { path: "fe", component: FeComponent, canActivate: [authGuard], title: "Facturation électronique — Gestion comptable TPE/PME" },
   { path: "tva", component: TvaComponent, canActivate: [authGuard], title: "TVA — Gestion comptable TPE/PME" },
