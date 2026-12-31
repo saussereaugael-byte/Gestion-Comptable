@@ -385,3 +385,45 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   après** sur base vierge ; `tsc --noEmit` OK. `server.ts` : 768 → 694 lignes.
   STD passée en **v2.22**. **Étape 4 terminée** (flux, banque, connexions-bancaires).
   Reste : étapes 5–7 (pieces, ecritures, etats, cloture-reste, factures) puis finition.
+- **30/12/2026 — Étape 5, domaine Pièces & justification (PR à venir)** : `src/routes/pieces.ts`
+  créé — 12 routes en **2 régions** : la section « Pièces justificatives (AFF-06/08/11,
+  BAN-08/12) » (POST /pieces — upload binaire express.raw, limite dérivée de
+  TAILLE_MAX_PIECE —, GET /pieces, GET /pieces/:id/ecritures, POST /pieces/:id/ecritures,
+  GET /pieces/:id, GET /pieces/:id/fichier, POST /pieces/:id/rattacher, DELETE /pieces/:id)
+  et la section « Justification des écritures : compteurs et lots de transmission
+  (SFD §6.14) » (GET /justificatifs/compteurs JUS-32, GET /justificatifs/lots, POST
+  /justificatifs/lots, POST /justificatifs/lots/:id/transmettre). Mount unique
+  `app.use("/api/v1", piecesRouter)` à la position de la section Pièces ; ordre relatif
+  préservé (GET /pieces/:id/ecritures avant GET /pieces/:id, etc.). Contrat d'upload
+  binaire inchangé : POST /pieces garde son express.raw et le parseur JSON global (monté
+  avant les routeurs) continue de l'exonérer via EST_UPLOAD_BINAIRE ("/api/v1/pieces",
+  chemin complet visible avant routage). PUT /ecritures/:id/exoneration et POST
+  /ecritures/justifier-selection, voisines dans server.ts, RESTENT en place — elles
+  migreront avec le domaine ecritures à l'étape 6. Préalable respecté :
+  `tests/caracterisation-pieces.test.ts` (25 tests : 401 sur les 12 routes, 403 DELETE
+  /pieces/:id et POST /justificatifs/lots/:id/transmettre en SAISIE (VALIDATION/CLOTURE
+  requis), lectures 200 en SAISIE, dépôt sans requireRole caractérisé (400 pas 403),
+  contrats de lecture pieces[] / lots[] / compteurs { nonJustifiees, aTransmettre },
+  branche ?tri=exercice,date JUS-16, pièce inexistante 404 NOT_FOUND (GET :id,
+  :id/ecritures, :id/fichier, POST :id/ecritures) et 422 UNPROCESSABLE (rattacher,
+  DELETE), validations sans mutation — 400 cible absente / datePiece mal formée /
+  contenu vide / ecritureIds absent / nom de lot vide, 422 flux inexistant (contrôle
+  dans deposerPiece avant toute écriture disque/DB), 404 lot inexistant, 403 exercice
+  d'une autre société sur compteurs, aller-retour de dépôt binaire 201 → GET meta +
+  texteExtrait → GET fichier → DELETE 200 { ok: true } → 404, et 409 DOUBLON avec
+  piece.id de la pièce existante) écrit **avant** et vert sur le code en place —
+  mutations confinées au préfixe dédié carac-pieces-, nettoyé en afterAll (lignes Prisma
+  et fichiers disque) ; seul un user SAISIE dédié créé (nettoyé en afterAll).
+  Déplacement à l'identique par script : payload vérifié **octet par octet** hors les
+  12 lignes de déclaration (app.METHODE("/api/v1/…") → router.METHODE("/…")), mapping
+  des 12 chemins vérifié, 0 octet insécable (U+00A0/U+202F) dans les blocs déplacés.
+  Imports nettoyés dans server.ts : pieces.service réduit à `pieceDeLaSociete` (encore
+  utilisé par justifier-selection), justification.service réduit à
+  `recalculerStatutJustification` + `nonJustifieesExercice` (encore utilisés par les
+  routes écritures et clôture) ; migrent dans le routeur : deposerPiece, listerPieces,
+  rattacherPiece, supprimerPiece, metaPiece, cheminAbsolu, ErreurDoublon, ErreurTaille,
+  TAILLE_MAX_PIECE, recalculerJustificationsPiece, compteursJustification (+ audit,
+  prisma, auth déjà importés par ailleurs). **533/533 verts AVANT et APRÈS** sur base
+  vierge (508 + 25 caractérisation) ; `tsc --noEmit` OK dans les deux états.
+  `server.ts` : 694 → 506 lignes (30 routes restantes). STD passée en **v2.23**.
+  Reste : étapes 6–7 (ecritures, etats, cloture-reste, factures) puis finition.
