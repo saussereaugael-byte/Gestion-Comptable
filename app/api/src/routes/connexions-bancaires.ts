@@ -5,7 +5,7 @@ import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide,
 } from "../services/banque-connecteurs.service";
 import {
-  catalogueBanques, initierConsentement, finaliserConsentement,
+  catalogueBanques, initierConsentement, finaliserConsentement, synchroniserViaIntegrateur,
 } from "../services/integrateur.service";
 
 /**
@@ -77,6 +77,22 @@ router.get("/connexions-bancaires/integrateur/retour", async (req: AuthRequest, 
   } catch (err) {
     const st = (err as any).status ?? 422;
     res.status(st).json({ code: (err as any).code ?? "ECHEC_RETOUR_INTEGRATEUR", message: (err as Error).message });
+  }
+});
+
+// Lot 3 : synchronisation des écritures via l'intégrateur (RG10 : referenceExterne requis
+// et connexion ACTIF ; anti-doublon BAN-16 ; filtre année BAN-18 ; virements internes BAN-07).
+router.post("/connexions-bancaires/integrateur/synchroniser", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    const connexionId = Number(req.body?.connexionId);
+    if (!Number.isFinite(connexionId) || connexionId <= 0) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "connexionId requis (identifiant de la connexion bancaire)" });
+    }
+    const annee = Number.isFinite(Number(req.body?.annee)) && req.body?.annee ? Number(req.body.annee) : undefined; // BAN-18
+    res.json(await synchroniserViaIntegrateur(req.user!.societeId, connexionId, req.user!.id, annee));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: (err as any).code ?? "ECHEC_SYNCHRO_INTEGRATEUR", message: (err as Error).message });
   }
 });
 
