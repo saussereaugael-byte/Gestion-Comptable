@@ -25,7 +25,7 @@ npm install
 npx prisma generate
 npx prisma db push
 npm run prisma:seed          # société démo, exercice 2026, PCG 2026, user demo@compta.local / demo1234
-npm test                     # 604 tests (63 fichiers)
+npm test                     # 607 tests (64 fichiers)
 npm run dev                  # http://127.0.0.1:5060
 
 # Front (dans un autre terminal)

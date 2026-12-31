@@ -184,7 +184,7 @@ erDiagram
 | `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — |
 | `TRANCHE_IS` | id | — (paramètre légal national, sans FK société — HIS-11) | (anneeApplication, ordre) UNIQUE ; index anneeApplication |
 | `FLUX_BANCAIRE` | id | societe_id → SOCIETE, ecriture_id → ECRITURE (nullable) | — |
-| `CONNEXION_BANQUE` | id | societe_id → SOCIETE | **appliqué P1 lot 1 (migration `20261231174500_integrateur_universel`, PR à venir)** : colonnes nullables `referenceExterne` (id du compte chez l'intégrateur, requis pour la synchronisation BAN-20) et `sessionIntegrateur` (session de consentement en cours, BAN-22) ; index sur `referenceExterne` |
+| `CONNEXION_BANQUE` | id | societe_id → SOCIETE | **appliqué P1 lot 1 (migration `20261231174500_integrateur_universel`, PR #77)** : colonnes nullables `referenceExterne` (id du compte chez l'intégrateur, requis pour la synchronisation BAN-20) et `sessionIntegrateur` (session de consentement en cours, BAN-22) ; index sur `referenceExterne` |
 | `MODELE_OD` | id | societe_id → SOCIETE | — |
 | `PROFIL_REGULARISATION` | id | societe_id → SOCIETE | (societe_id, nom) UNIQUE |
 | `FACTURE` | id | societe_id → SOCIETE | (societe_id, numero) UNIQUE |
