@@ -638,7 +638,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Vérifications** : suite complète **591/591** sur base vierge (587 + 4), `tsc --noEmit`
   OK. STD passée en **v2.32**. Note exploitation : derrière un tunnel, régler
   `trust proxy` pour compter par IP client réelle.
-- **31/12/2026 — P0 durcissement sécurité, F6 traversée de répertoire (PR à venir)** :
+- **31/12/2026 — P0 durcissement sécurité, F6 traversée de répertoire (PR #73)** :
   `serveur_statique.py::_fichier` bloquait `..` mais pas les lettres de lecteur Windows :
   `GET /C:/...` → `os.path.join(DIST, "C:\\...")` absolu → lecture de fichier arbitraire
   une fois exposé. **Fuite démontrée en live avant correctif** via le nouvel outil

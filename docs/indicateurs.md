@@ -3,7 +3,7 @@
 > Chantier 3 (docs/revue-chantiers.md) : harmoniser les chiffres de la documentation.
 > Ce document est la **source de vérité** pour les compteurs structurels cités dans les
 > documents de présentation (README.md, app/README.md, AGENTS.md, docs/modeles/README.md).
-> État mesuré le 31/12/2026 sur `main` (après PR #72). Chaque indicateur précise sa
+> État mesuré le 31/12/2026 sur `main` (après PR #73). Chaque indicateur précise sa
 > **définition**, sa **source** et la **commande de vérification** pour le recalculer.
 >
 > Règle : les documents d'**état courant** citent ces valeurs (ou renvoient ici) ; les
