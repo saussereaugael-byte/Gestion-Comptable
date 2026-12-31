@@ -527,7 +527,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge (563 + 8 caractérisation) ; `tsc --noEmit` OK dans les deux états.
   `server.ts` : 258 → 189 lignes (9 routes restantes : factures/FE ×8 + health).
   STD passée en **v2.26**. Reste : étape 7 (3/3 factures) puis finition.
-- **31/12/2026 — Étape 7 (3/3), domaine Factures & FE (PR à venir)** :
+- **31/12/2026 — Étape 7 (3/3), domaine Factures & FE (PR #66)** :
   `src/routes/factures.ts` créé — 8 routes de la section « Facturation clients
   (TRV-01) + facturation électronique (FE-01…06) » : GET /factures, POST /factures,
   POST /factures/:id/emettre, POST /factures/:id/cycle, POST /factures/:id/relancer,
