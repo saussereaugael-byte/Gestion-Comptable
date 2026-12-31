@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>18 · Connexion bancaire — intégrateur universel — Thème Iceberg</title>
+<link rel="stylesheet" href="assets/iceberg.css">
+<script src="assets/theme-saison.js" defer></script>
+</head>
+<body>
+<a class="skip-link" href="#contenu">Aller au contenu principal</a>
+<div class="app">
+  <nav class="sidebar" aria-label="Navigation principale">
+    <div class="brand">Comptable SaaS<small>Thème Iceberg</small></div>
+    <div class="nav-section"><div class="label">Conformité</div>
+      <a href="18-connexion-bancaire-integrateur.html" class="active" aria-current="page">Intégrateur universel</a>
+      <a href="07-connexion-bancaire.html">Banque &amp; justificatifs</a>
+    </div>
+    <div class="nav-section"><div class="label">Autres</div><a href="index.html">Galerie</a><a href="11-configuration.html">Configuration</a></div>
+  </nav>
+  <main class="main" id="contenu">
+    <nav class="breadcrumb" aria-label="Fil d'Ariane"><ol><li><a href="index.html">Galerie</a></li><li aria-current="page">Écran</li></ol></nav>
+    <div class="topbar">
+      <div><h1>Connexion bancaire — intégrateur universel</h1><div class="subtitle">N'importe quel établissement · catalogue PSD2 · consentement SCA standardisé (BAN-19…22)</div></div>
+      <a class="btn btn-secondary small" href="07-connexion-bancaire.html">Synchro &amp; justificatifs</a>
+    </div>
+
+    <div class="callout note">
+      <span class="t">Provider-agnostic (BAN-19/20)</span>
+      L'URL de l'API de l'intégrateur et la clé API sont <strong>configurables dans l'espace <a href="11-configuration.html">Configuration</a> (CFG-05)</strong>, chiffrées au repos — aucune valeur codée en dur. Les connecteurs natifs Qonto/Shine restent disponibles en complément et en repli ; à défaut de connexion, le <strong>mode dégradé universel</strong> (CSV/OFX/QIF + chargement IA) s'applique quel que soit l'établissement (BAN-21).
+    </div>
+
+    <div class="card">
+      <h2>1 · Choisir le mode de connexion</h2>
+      <div class="grid cols-3">
+        <div>
+          <h3>Intégrateur universel</h3>
+          <p class="small">Catalogue des banques PSD2 françaises et européennes, consentement SCA standardisé chez l'intégrateur. <strong>Recommandé</strong> (BAN-19).</p>
+          <p><span class="badge ok">Sélectionné</span></p>
+        </div>
+        <div>
+          <h3>Connecteur natif</h3>
+          <p class="small">Qonto (clé API) ou Shine (OAuth2 par redirection) — conservés en complément et en repli (BAN-20).</p>
+          <p><a class="btn btn-secondary small" href="#">Choisir</a></p>
+        </div>
+        <div>
+          <h3>Mode dégradé</h3>
+          <p class="small">Export comptable annualisé CSV/OFX/QIF + repli par chargement IA, quel que soit l'établissement (BAN-21).</p>
+          <p><a class="btn btn-ghost small" href="07-connexion-bancaire.html">Voir l'écran 07</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>2 · Catalogue des banques supportées par l'intégrateur</h2>
+      <div class="grid cols-2" style="align-items:end">
+        <div>
+          <label for="recherche-banque">Rechercher un établissement</label>
+          <input id="recherche-banque" type="search" placeholder="Nom, code banque, ville…" autocomplete="off">
+        </div>
+        <div class="field-note">Catalogue PSD2 français et européen fourni par l'intégrateur (BAN-19).</div>
+      </div>
+      <table style="margin-top:12px">
+        <tr><th scope="col">Établissement</th><th scope="col">Type</th><th scope="col">Pays</th><th scope="col">Couverture</th><th scope="col"></th></tr>
+        <tr><td>Néobanque Exemple</td><td>Néobanque</td><td>FR</td><td><span class="badge ok">Supportée</span></td><td><a class="btn btn-primary small" href="#">Connecter</a></td></tr>
+        <tr><td>Banque Régionale Exemple</td><td>Banque régionale</td><td>FR</td><td><span class="badge ok">Supportée</span></td><td><a class="btn btn-primary small" href="#">Connecter</a></td></tr>
+        <tr><td>Banque en Ligne Exemple</td><td>Banque en ligne</td><td>FR</td><td><span class="badge ok">Supportée</span></td><td><a class="btn btn-primary small" href="#">Connecter</a></td></tr>
+        <tr><td>Banque Européenne Exemple</td><td>Banque européenne</td><td>DE</td><td><span class="badge warn">Bêta</span></td><td><a class="btn btn-secondary small" href="#">Connecter</a></td></tr>
+      </table>
+      <p class="small muted">« Connecter » ouvre une <strong>session de consentement</strong> : redirection vers l'intégrateur puis vers la banque pour l'authentification forte (SCA) — <strong>aucun identifiant bancaire n'est saisi dans l'application</strong> (BAN-19/22).</p>
+    </div>
+
+    <div class="grid cols-2">
+      <div class="card">
+        <h2>3 · Session de consentement en cours</h2>
+        <table>
+          <tr><th scope="col">Étape</th><th scope="col">Statut</th></tr>
+          <tr><td>Session créée chez l'intégrateur</td><td><span class="badge ok">FAIT — 05/12/2026 14:32</span></td></tr>
+          <tr><td>Consentement SCA chez la banque</td><td><span class="badge warn">EN ATTENTE — redirection</span></td></tr>
+          <tr><td>Retour vers l'application</td><td><code>https://compta.exemple-tunnel.fr/api/v1/connexions-bancaires/integrateur/retour</code></td></tr>
+        </table>
+        <p class="small muted">L'URL de retour doit être <strong>HTTPS publique</strong> : en déploiement local, elle passe par le <strong>tunnel HTTPS</strong> (DEP-02) — c'est ce qui rend l'exposition web indispensable à la récupération des exports comptables via l'intégrateur (BAN-22).</p>
+      </div>
+      <div class="card">
+        <h2>4 · Comptes connectés via l'intégrateur</h2>
+        <table>
+          <tr><th scope="col">Établissement</th><th scope="col">Compte</th><th scope="col">Consentement SCA</th><th scope="col"></th></tr>
+          <tr><td>Néobanque Exemple</td><td>FR76 •••• 4521</td><td><span class="badge ok">Valide 78 j</span></td><td><a class="btn btn-secondary small" href="#">Synchroniser</a></td></tr>
+          <tr><td>Banque Régionale Exemple</td><td>FR76 •••• 9034</td><td><span class="badge warn">Expire dans 12 j</span></td><td><a class="btn btn-secondary small" href="#">Reconnecter</a></td></tr>
+        </table>
+        <p class="small muted">Renouvellement SCA tous les 90 jours avec rappels (BAN-02) · synchronisation manuelle ou quotidienne · anti-doublon à l'import (BAN-16) · filtre année (BAN-18).</p>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

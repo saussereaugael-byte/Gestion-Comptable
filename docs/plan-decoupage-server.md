@@ -597,3 +597,21 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   (40 → 58 fichiers), `app/README.md` (367 → 583 tests), handout §6/§8. Piste singleton
   Prisma dans les tests tranchée : **écartée** (voir §5 — `isolate` vitest par défaut,
   aucun bénéfice). STD inchangée (v2.29, aucun changement de code).
+- **31/12/2026 — Évolution CDC intégrée et déclinée (PR à venir)** : propositions P1–P8
+  de `CDC_Travail.md` (fichier local, non versionné) reportées dans `cahier-des-charges.md`
+  (§1.2, nouveau §1.5 « Modes de déploiement », §2.5 intégrateur universel + mode dégradé
+  universel, §3, §4, §5, §6 stories 13/14). Déclinaisons : SFD **v1.22** (BAN-19…22,
+  CFG-05 étendu, nouveau §6.15 DEP-01…05, §1.2/§4/§5/§7/§8/§9 alignés), STD **v2.30**
+  (§4 sécurité, §5 Banque, nouveau §6.4, §9.6 intégrateur, §9.7 déploiement +
+  durcissement), MCD/MLD/MPD (évolution **spécifiée** v1.22 : `ConnexionBanque.referenceExterne`
+  / `sessionIntegrateur` + index, `CleApi` service `BANQUE_INTEGRATEUR` — application
+  `schema.prisma` + migration renvoyée au chantier connecteur STD §9.6 ; **aucun impact**
+  Merise pour DEP), maquettes (nouvelle `18-connexion-bancaire-integrateur.html`, index
+  et README mis à jour). Nouveau document opérationnel `docs/mise-en-production-mvp-local.md` :
+  priorisation MVP (P0 bloquant durcissement sécurité → P1 intégrateur → P2 installation
+  → P3 tunnel), 12 étapes de mise en production locale + tunnel HTTPS, 12 failles
+  F1…F12 instruites sur constats code vérifiés (rate-limiting absent, anti-CSRF/CORS
+  inactifs sans `ORIGINES_AUTORISEES`, 2FA optionnelle, cookie `Secure` lié à
+  `NODE_ENV`, traversée de répertoire à lettre de lecteur dans `serveur_statique.py`,
+  API écoutant sur toutes interfaces, etc.). `docs/indicateurs.md` : maquettes 18 → 19,
+  README.md aligné. **Docs uniquement, aucun code modifié.**

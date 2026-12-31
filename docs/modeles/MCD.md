@@ -50,11 +50,11 @@ erDiagram
 | `LIGNE_ECRITURE` | Ligne d'écriture (imputation) | id, auxiliaire, libelle, debit, credit, analytique, lettrage, dateLettrage (AFF-04) |
 | `PIECE` | Justificatif (facture, relevé…) | id, nom, type, empreinte (SHA-256 anti-doublon), stockage (LOCAL/S3), chemin, texteExtrait, categorie (FACTURE/RELEVE, BAN-13/14), datePiece (JJ/MM/AAAA, date métier du document — FEC PieceDate, chantier 1) |
 | `REGLE_AFFECTATION` | Règle d'affectation bancaire automatique | id, nom, critere (libelle_contient/montant/tiers/frequence), valeur, compteCode, actif |
-| `CLE_API` | Clé API chiffrée (IA, banque, facturation, EDI) | id, service, valeurChiffree (AES-256-GCM), dateExpiration — unique par (société, service) |
+| `CLE_API` | Clé API chiffrée (IA, banque, facturation, EDI, **intégrateur bancaire** BAN-19/CFG-05) | id, service (valeur étendue v1.22 : `BANQUE_INTEGRATEUR` — URL + clé API de l'intégrateur en JSON chiffré), valeurChiffree (AES-256-GCM), dateExpiration — unique par (société, service) |
 | `AUDIT_LOG` | Piste d'audit (hash chaîné) | id, date, action, entite, empreintePrecedente |
 | `TRANCHE_IS` | Tranche du barème de l'IS — paramètre légal **national** (HIS-11), indépendant de toute société | id, anneeApplication, ordre, seuilCaHtMax (CA HT max pour bénéficier de la tranche, null = sans limite), taux (%), plafondBenefice (bénéfice max à ce taux, null = illimité) — UNIQUE (anneeApplication, ordre) |
 | `FLUX_BANCAIRE` | Ligne de relevé bancaire importée | id, compteIban, date, libelle, montant (négatif = débit), devise, reference, pieceNom, statut (A_AFFECTER/AFFECTE), suggestion (JSON IA), tiers, lienInterneId (virement interne, BAN-07) |
-| `CONNEXION_BANQUE` | Connexion banque PSD2 (agrégateur) | id, banque, compteIban, consentementDu, consentementExpireLe (SCA 90 j, BAN-02), statut (ACTIF/SCA_A_RENOUVELER/EXPIRE/REVOCATION), dernierRafraichissement, actif |
+| `CONNEXION_BANQUE` | Connexion banque PSD2 (agrégateur ou **intégrateur universel**, BAN-19) | id, banque, compteIban, consentementDu, consentementExpireLe (SCA 90 j, BAN-02), statut (ACTIF/SCA_A_RENOUVELER/EXPIRE/REVOCATION), dernierRafraichissement, actif, **referenceExterne** (id du compte chez l'intégrateur — BAN-19/20), **sessionIntegrateur** (id de session de consentement en cours — BAN-22) — *spécifiés SFD v1.22, application `schema.prisma` au chantier connecteur* |
 | `MODELE_OD` | Modèle d'OD récurrente (OD-02) | id, nom, frequence (MENSUELLE…ANNUELLE), prochaineDate, journalCode, lignes (JSON), actif |
 | `PROFIL_REGULARISATION` | Profil de régularisation prédéfini | id, nom (unique par société), description, lignes (JSON), actif |
 | `FACTURE` | Facture/devis/avoir électronique (FE) | id, numero (unique par société), type (DEVIS/FACTURE/AVOIR), clientNom, clientSiren, date, echeance, statut (BROUILLON…ACCEPTEE, FE-02), mentionTva (TVA-02), totalHt/Tva/Ttc, contenu (JSON), envoi (JSON EDI), ecritureId |
@@ -100,3 +100,4 @@ erDiagram
   1. journal ≠ banque (512/BQ) ;
   2. **versement d'associé** : au moins une ligne de l'écriture impute un compte de la subdivision **455** (compte courant d'associé) — détection automatique ;
   3. **dérogation manuelle** : `ECRITURE.exonerationJustificatif = vrai` (case « Exonérer cette écriture (versement d'associé) », tracée dans la piste d'audit).
+- **RG10** — Synchronisation via intégrateur universel (BAN-19…22, spécifié SFD v1.22) : une connexion intégrateur n'est synchronisable que si `CONNEXION_BANQUE.referenceExterne` est renseigné ; l'anti-doublon des flux importés s'appuie sur `FLUX_BANCAIRE.reference` (identifiant de transaction fourni par l'intégrateur, BAN-16).

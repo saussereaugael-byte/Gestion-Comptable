@@ -88,7 +88,7 @@ Deux **types de société** sont pris en charge et pilotent les formulaires, ét
 │   ├── web/                                      # front Angular 18
 │   └── docker-compose.yml                        # déploiement local
 ├── docs/                                         # STD, plan de tests, hébergement
-├── maquettes/                                    # 18 maquettes HTML (17 numérotées + index)
+├── maquettes/                                    # 19 maquettes HTML (18 numérotées + index)
 └── .github/workflows/ci.yml                      # CI
 ```
 

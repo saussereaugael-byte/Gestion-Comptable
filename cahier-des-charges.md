@@ -8,6 +8,7 @@ Développer une application comptable SaaS destinée aux TPE/PME françaises, co
 
 ### 1.2 Cibles utilisateurs
 
+- **Utilisateur unique en déploiement local** (premier usage) : l'application tourne sur son propre serveur local avec base de données locale, exposée sur le web via un tunnel HTTPS sécurisé (voir §1.5).
 - **Utilisateur principal** : dirigeant ou comptable interne de TPE/PME ayant des compétences comptables
 - **Utilisateur secondaire** : expert-comptable externe collaborant sur les dossiers
 - **Administrateur** : valide (ou refuse) les demandes d'habilitation des nouveaux utilisateurs, en étant notifié des demandes en attente
@@ -27,6 +28,14 @@ Un paramètre **type de société** est sélectionnable par société :
 - **SCI** : à l'IS, liasse 2072 (+ 2050-SD) ; à l'IR (transparence), déclaration 2044 des revenus fonciers ; TVA selon le type de location (nue : non assujettie ; meublée : assujettie) ; comptes spécifiques 26/27 (titres de SCI), 61/70 (loyers), inventaire des biens détenus.
 
 Le type de société pilote les formulaires EDI proposés, les états et les contrôles de cohérence.
+
+### 1.5 Modes de déploiement
+
+Deux modes, **mêmes fonctionnalités** ; le mode de déploiement est un paramètre d'installation, pas une branche de code.
+
+- **Local mono-utilisateur (premier déploiement)** : serveur local, base de données **SQLite locale**, service derrière le portail « accueil » (filtrage VPN) **et/ou** exposition sur le web par **tunnel HTTPS** (ex. Cloudflare Tunnel, ngrok ou équivalent) pointant sur le serveur local — HTTPS obligatoire de bout en bout, certificat géré par le tunnel.
+- **Sécurité identique en local et en exposé** : authentification JWT + **2FA TOTP obligatoires**, mots de passe Argon2id, cookies HttpOnly, clés API chiffrées au repos (AES-256-GCM), **aucun secret commité**, **sauvegardes chiffrées de la base** sur disque externe.
+- **SaaS multi-sociétés (cible)** : hébergement UE, PostgreSQL, multi-sociétés, tel que décrit au reste du présent cahier des charges.
 
 ---
 
@@ -85,7 +94,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 #### Connexion des comptes
 
-- Agrégation bancaire sécurisée (type Powens/Bridge, open banking PSD2), banques françaises et européennes
+- Connexion de **n'importe quel compte bancaire, quel que soit l'établissement hébergeur**, via un **intégrateur bancaire universel multi-établissements** (ex. **EnableBanking**, ou équivalent Powens/Bridge/Tink) : catalogue des banques supportées par l'intégrateur (tous les établissements PSD2 français et européens), sélection de la banque puis **consentement SCA standardisé** ; couche d'adaptation **provider-agnostic** — URL de l'API de l'intégrateur et clé API **configurables et chiffrées au repos**, aucune valeur codée en dur. Les connecteurs **natifs Qonto/Shine** (clés API, ou OAuth2 par redirection pour Shine) restent disponibles en complément.
 - Authentification forte (SCA) : consentement, renouvellement tous les 90 jours, rappels avant expiration
 - Multi-comptes et multi-banques par société, rafraîchissement automatique quotidien
 - Historique à l'import : jusqu'à 90 jours (PSD2), plus profond via flux PFP selon la banque
@@ -95,6 +104,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 - Écran dédié : l'utilisateur **sélectionne le compte bancaire à synchroniser** et déclenche la synchronisation manuellement (en complément du rafraîchissement automatique quotidien)
 - Mode dégradé : à défaut de connexion PSD2, chargement des **exports comptables annualisés au format CSV** (date, libellé, débit, crédit, référence) avec contrôle de doublons
+- **Mode dégradé universel** : quel que soit l'établissement, à défaut de connexion via l'intégrateur, chargement de l'export CSV/OFX/QIF annualisé et repli par chargement IA — inchangés.
 - **Repli par chargement IA** : si la connexion directe vers Shine n'est pas opérationnelle, chargement IA via le **connecteur Shine présent sur Mistral Studio**, capable de rapatrier toutes les écritures bancaires d'une année
 - **Sélection d'une année** sur l'écran de connexion bancaire : si une année est sélectionnée, seules les écritures bancaires relatives à cette année sont chargées
 - **Encart glisser-déposer de documents** sur l'écran bancaire : dépôt manuel de justificatifs (PDF, images, photo mobile), détection de doublon par empreinte, indexation OCR
@@ -237,6 +247,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 | Accessibilité | Conformité **RGAA v4.1.2 niveau AA** : contrastes ≥ 4,5:1 (texte) / ≥ 3:1 (composants), navigation clavier complète avec focus visible, deux systèmes de navigation, formulaires étiquetés, déclaration d'accessibilité publiée et maintenue à jour |
 | Facturation électronique | Anticipation du calendrier de la réforme (bascule PDP/PPF) |
 | Disponibilité | SaaS web + mobile, sauvegarde automatique |
+| Déploiement | Mode **local mono-utilisateur** (serveur local, SQLite) avec exposition web optionnelle via **tunnel HTTPS** sécurisé ; mode SaaS (hébergement UE, PostgreSQL) en cible |
 | Traçabilité | Toute écriture validée non modifiable, correction par OD inverse |
 
 ---
@@ -245,7 +256,7 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 
 | Priorité | Modules | Justification |
 | --- | --- | --- |
-| P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs, **justification des écritures (indicateur justifiée / non justifiée) et suivi des justificatifs à transmettre** | Cœur du métier expert-comptable, utilisé quotidiennement |
+| P1 — MVP | Socle comptable, affectation bancaire, OD, historique des exercices, connexion bancaire + justificatifs (**via intégrateur universel, quel que soit l'établissement hébergé**), **justification des écritures (indicateur justifiée / non justifiée) et suivi des justificatifs à transmettre** | Cœur du métier expert-comptable, utilisé quotidiennement ; **déploiement local mono-utilisateur avec tunnel HTTPS** |
 | P2 | Facturation électronique État, TVA activable/désactivable, EDI fiscal annuel | Conformité réglementaire, différenciation forte |
 | P3 | Modules complémentaires (notes de frais, tableaux de bord avancés, espace collaboratif étendu) | Montée en gamme |
 | P4 | Organisation de la société (récupération auto SIRET/SIREN, infos société + guide interne + normes, droits & rôles éditables par le dirigeant, utilisateur actif), volet authentification/habilitations (auto-enregistrement avec validation administrateur notifiée, mot de passe oublié par email) | Ouverture du SaaS à plusieurs utilisateurs avec circuit d'habilitation sécurisé |
@@ -258,6 +269,8 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 - **Calendrier de la facturation électronique** : la plateforme de l'État évolue (PDP/PPF) ; l'architecture doit être découplée via une couche d'adaptation
 - **Renouvellement SCA 90 jours** : prévoir des rappels et une reconnexion simplifiée pour ne pas rompre le flux
 - **Cohérence TVA** : le paramétrage société (TVA activée ou non) doit se propager de bout en bout (saisie, factures, EDI) sans ressaisie
+- **Dépendance à l'intégrateur bancaire tiers** (disponibilité, tarifs, évolutions d'API, couverture des établissements) : couche d'adaptation isolée, modes dégradés systématiques (CSV/OFX/QIF, chargement IA), connecteurs natifs conservés en repli.
+- **Exposition par tunnel HTTPS en mode local** : accès Internet ⇒ HTTPS obligatoire, 2FA conservée, filtrage IP optionnel, aucune clé exposée côté client, sauvegardes chiffrées.
 
 ---
 
@@ -275,6 +288,8 @@ Le type de société pilote les formulaires EDI proposés, les états et les con
 10. En tant qu'utilisateur expert, je veux voir sur chaque écriture bancaire (compte 512) si elle est justifiée par une pièce jointe (indicateur « justifiée / non justifiée » — les OD et les versements d'associés vers le compte courant 455 étant exonérés) et filtrer les écritures non justifiées par journal, période et tiers.
 11. En tant qu'utilisateur expert, je veux constituer un lot de justificatifs à transmettre à mon expert-comptable, suivre son statut (à transmettre / transmis / accusé de réception) et être alerté à la clôture s'il reste des écritures non justifiées.
 12. En tant qu'utilisateur expert, je veux déposer un seul justificatif commun (tableau d'amortissement d'un crédit, contrat d'assurance emprunteur) et le rattacher à toutes les écritures d'échéances concernées, afin que chaque ligne de remboursement ou prime du compte 512 soit justifiée par ce même document, avec le rapprochement échéancier prévu/constaté.
+13. En tant qu'utilisateur, je veux connecter le compte bancaire de **n'importe quel établissement** (néobanque, banque régionale, banque en ligne) via l'intégrateur universel, sans me soucier de l'hébergeur du compte.
+14. En tant qu'utilisateur, je veux héberger l'application **en local** (serveur + base locale) et y accéder depuis le web via un **tunnel HTTPS** sécurisé, en conservant mon authentification forte.
 
 ---
 

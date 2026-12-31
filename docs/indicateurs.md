@@ -17,7 +17,7 @@
 | Modèles Prisma | Nombre de blocs `model` dans le schéma | **22** | `app/api/prisma/schema.prisma` | `grep -cE "^model " app/api/prisma/schema.prisma` |
 | Fichiers de tests API | Nombre de `*.test.ts` dans `app/api/tests/` | **58** | `app/api/tests/` | `ls app/api/tests/*.test.ts \| wc -l` |
 | Tests API (assertions) | Nombre de tests exécutés par Vitest | **583** | suite Vitest | `cd app/api && DATABASE_URL="file:./test.db" npx vitest run` (colonne « Tests ») |
-| Maquettes HTML | Fichiers `.html` dans `maquettes/` | **18** (17 numérotées + `index.html`) | `maquettes/` | `ls maquettes/*.html \| wc -l` |
+| Maquettes HTML | Fichiers `.html` dans `maquettes/` | **19** (18 numérotées + `index.html`) | `maquettes/` | `ls maquettes/*.html \| wc -l` |
 | Écrans front (routes) | Nombre de routes déclarées dans le routeur Angular | **21** | `app/web/src/app/app.routes.ts` | `grep -cE "path:" app/web/src/app/app.routes.ts` |
 
 ## Correspondance avec les documents
@@ -26,7 +26,7 @@
 | --- | --- | --- | --- |
 | `docs/modeles/README.md` | § source de vérité | modèles | aligné sur 22 |
 | `AGENTS.md` (projet) | § lecture IA, § architecture, § tests | modèles, fichiers de tests | aligné sur 22 / 58 |
-| `README.md` | § front, § arborescence | écrans, maquettes | aligné sur 21 / 18 |
+| `README.md` | § front, § arborescence | écrans, maquettes | aligné sur 21 / 19 |
 | `app/README.md` | § tests | tests API | aligné sur 583 |
 
 ## Point d'hygiène migrations — RÉSOLU (30/12/2026)

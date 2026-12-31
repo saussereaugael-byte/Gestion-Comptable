@@ -156,6 +156,8 @@ CREATE TABLE "CleApi" (
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE UNIQUE INDEX "CleApi_societeId_service_key" ON "CleApi"("societeId", "service");
+-- Évolution spécifiée SFD v1.22 (BAN-19/CFG-05) : service étendu à 'BANQUE_INTEGRATEUR' —
+-- "valeurChiffree" = JSON {"urlApi": ..., "cleApi": ...} chiffré AES-256-GCM (aucune valeur en dur).
 
 CREATE TABLE "AuditLog" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -207,6 +209,12 @@ CREATE TABLE "ConnexionBanque" (
   "actif" BOOLEAN NOT NULL DEFAULT true,
   "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+
+-- Évolution spécifiée SFD v1.22 (BAN-19…22), À APPLIQUER avec le chantier connecteur
+-- intégrateur (schema.prisma + migration Prisma) — colonnes nullables :
+--   "referenceExterne" TEXT,     -- id du compte chez l'intégrateur (requis pour synchroniser, BAN-20)
+--   "sessionIntegrateur" TEXT,   -- id de session de consentement en cours (BAN-22)
+-- + index sur "referenceExterne".
 
 CREATE TABLE "ModeleOD" (
   "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -352,11 +360,11 @@ CREATE TABLE "JetonReinitialisation" (
 | `Piece` | `Piece` | rattachement principal `ecritureId` + flux `fluxId` + table de liaison `PieceEcriture` (JUS-20), `categorie` BAN-13/14, `datePiece` (chantier 1 FEC : date métier du document → colonne FEC `PieceDate`) |
 | `PieceEcriture` | table implicite many-to-many `@relation("PieceEcritures")` | justificatif commun rattaché à N écritures (JUS-20), coexiste avec `Piece.ecritureId` |
 | `RegleAffectation` | `RegleAffectation` | moteur d'affectation bancaire |
-| `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) |
+| `CleApi` | `CleApi` | `valeurChiffree` AES-256-GCM, unicité (societeId, service) ; **v1.22** : service `BANQUE_INTEGRATEUR` (JSON URL + clé chiffré, BAN-19/CFG-05) |
 | `AuditLog` | `AuditLog` | `ON DELETE SET NULL` sur utilisateur |
 | `TrancheIS` | `TrancheIS` | barème IS paramétrable par année d'application (HIS-11) — **sans `societeId`** (paramètre légal national), UNIQUE(anneeApplication, ordre) |
 | `FluxBancaire` | `FluxBancaire` | `montant` négatif = débit, `suggestion` JSON, `lienInterneId` BAN-07 |
-| `ConnexionBanque` | `ConnexionBanque` | consentement PSD2, SCA 90 j (BAN-02) |
+| `ConnexionBanque` | `ConnexionBanque` | consentement PSD2, SCA 90 j (BAN-02) ; **v1.22 spécifié** : `referenceExterne` + `sessionIntegrateur` nullables (BAN-19…22, application au chantier connecteur) |
 | `ModeleOD` | `ModeleOD` | OD récurrentes (OD-02), `lignes` JSON |
 | `ProfilRegularisation` | `ProfilRegularisation` | profils de régularisation, `lignes` JSON |
 | `Facture` | `Facture` | cycle de vie FE-02, `contenu`/`envoi` JSON |
