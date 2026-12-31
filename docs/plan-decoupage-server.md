@@ -427,3 +427,46 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge (508 + 25 caractérisation) ; `tsc --noEmit` OK dans les deux états.
   `server.ts` : 694 → 506 lignes (30 routes restantes). STD passée en **v2.23**.
   Reste : étapes 6–7 (ecritures, etats, cloture-reste, factures) puis finition.
+- **31/12/2026 — Étape 6, domaine Écritures (PR à venir)** : `src/routes/ecritures.ts`
+  créé — 12 routes issues de **3 régions** de server.ts : la section « Écritures »
+  (GET /ecritures, POST /ecritures, POST /ecritures/:id/valider, POST
+  /ecritures/valider-masse, GET /ecritures/:id, PUT /ecritures/:id, POST
+  /ecritures/:id/devalider, POST /ecritures/:id/annuler), les routes voisines de la
+  section Pièces (PUT /ecritures/:id/exoneration JUS-27, POST
+  /ecritures/justifier-selection JUS-36) et la section « Lettrage bancaire (AFF-04) »
+  (POST /ecritures/lettrer, GET /lettrage). Mount unique
+  `app.use("/api/v1", ecrituresRouter)` à la position de la section Écritures ; ordre
+  relatif préservé. **Analyse de capture préalable** (point de vigilance §4) : les
+  chemins statiques valider-masse / justifier-selection / lettrer ont un nombre de
+  segments distinct des routes paramétrées (:id/valider, :id/devalider, :id/annuler,
+  :id/exoneration) et aucune route POST /ecritures/:id n'existe — aucun chevauchement,
+  et aucun autre routeur monté ne déclare de chemin /ecritures ou /lettrage : le
+  montage unique en tête de fichier est sans effet de bord. Préalable respecté :
+  `tests/caracterisation-ecritures.test.ts` (19 tests : 401 sur les 12 routes, 403 en
+  SAISIE sur valider/valider-masse/devalider/annuler/lettrer (VALIDATION|CLOTURE
+  requis), preuves d'absence de requireRole en SAISIE (400 création, 404 exoneration,
+  400 justifier-selection, 200 modification d'un brouillard dédié), contrats de
+  lecture ecritures[] / lettrages[], contrats d'erreur distincts figés (403 FORBIDDEN
+  sur introuvable pour PUT :id et valider/devalider/annuler, 404 NOT_FOUND pour
+  GET :id et exoneration), valider-masse 200 { valides, erreurs } non bloquant,
+  lettrage 400/422, aller-retour métier sur entités dédiées — cycle de vie OD complet
+  (création 201 BROUILLARD + RG9 EXONEREE, GET, PUT, valider-masse, devalider,
+  valider avec avertissement JUS-35 null hors BQ, annuler ANNULEE + OD inverse tracée
+  par numero unique) et cycle BQ (NON_JUSTIFIEE, exoneration JUS-27 EXONEREE puis
+  retour, annuler sur brouillard 422, valider avec avertissement JUS-35) — écrit
+  **avant** et vert sur le code en place ; mutations confinées au préfixe dédié
+  carac-ecritures- + OD inverse (libellé dérivé du numero unique), nettoyées en
+  afterAll (lignes puis écritures) ; seul un user SAISIE dédié créé (nettoyé en
+  afterAll). Déplacement à l'identique par script : payload vérifié **octet par octet**
+  hors les 12 lignes de déclaration, mapping des 12 chemins vérifié, 0 octet
+  insécable (U+00A0/U+202F) dans les blocs déplacés. Imports nettoyés dans server.ts :
+  compta.service réduit à `balance`, `grandLivre`, `audit` (encore utilisés par les
+  états et la clôture) ; suppressions des imports `pieceDeLaSociete` (pieces.service)
+  et `cleDate` (csv-bancaire.service) devenus inutiles ; justification.service réduit
+  à `nonJustifieesExercice` (encore utilisé par la clôture) ; migrent dans le routeur :
+  creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture,
+  lettrerLignes, listerLettrage, EcritureInput, cleDate, recalculerStatutJustification,
+  pieceDeLaSociete. **552/552 verts AVANT et APRÈS** sur base vierge (533 + 19
+  caractérisation) ; `tsc --noEmit` OK dans les deux états. `server.ts` : 506 → 309
+  lignes (18 routes restantes). STD passée en **v2.24**. Reste : étape 7 (etats,
+  cloture-reste, factures) puis finition.
