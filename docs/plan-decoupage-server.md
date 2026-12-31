@@ -680,7 +680,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   `tsc --noEmit` OK. STD passée en **v2.35**. Note : la variable retenue est
   `TOTP_OBLIGATOIRE` (les docs disaient `2FA_OBLIGATOIRE` — alignées).
 - **31/12/2026 — P0 durcissement sécurité, F4 cookie Secure paramétrable
-  (PR à venir)** : le drapeau Secure du cookie de session était lié à
+  (PR #76)** : le drapeau Secure du cookie de session était lié à
   `NODE_ENV === "production"` — impossible d'exposer via tunnel HTTPS
   (`COOKIE_SECURE=true`) sans casser l'accès local http, et inversement.
   Correctif : `cookieSecure()` ajouté à `src/http/exposition.ts` (env
