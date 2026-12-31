@@ -1,6 +1,12 @@
+// DOIT rester le 1er import : charge app/api/.env avant tout module lisant
+// process.env à son chargement (auth.ts, http/middlewares.ts) — tsx ne charge
+// le .env que depuis le dossier du point d'entrée (src/), donc sans ce module
+// le .env réel n'était jamais chargé en conditions réelles (voir src/env.ts).
+import "./env";
 import express from "express";
 import helmet from "helmet";
 import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
+import { gestionnaireErreurs } from "./http/erreurs";
 import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
 import ediRouter from "./routes/edi";
@@ -68,6 +74,11 @@ app.use("/api/v1", facturesRouter);
 app.use("/api/v1/edi", ediRouter);
 
 app.get("/api/v1/health", (_req, res) => res.json({ status: "ok" }));
+
+// Filet anti-crash : middleware d'erreur Express monté EN DERNIER (après tous
+// les routeurs) + handlers process armés par l'import de ./http/erreurs — une
+// erreur de route ne doit plus jamais tuer l'API (anomalie du 31/12/2026).
+app.use(gestionnaireErreurs);
 
 const PORT = Number(process.env.PORT || 5060);
 if (require.main === module) {
