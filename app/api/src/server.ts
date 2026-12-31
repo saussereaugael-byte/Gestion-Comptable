@@ -1,13 +1,10 @@
 import express from "express";
 import helmet from "helmet";
 import { prisma } from "./http/prisma";
-import {
-  exerciceDeLaSociete,
-} from "./http/helpers";
 import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
 import { AuthRequest, authMiddleware, requireRole } from "./auth";
-import { balance, grandLivre, audit } from "./services/compta.service";
-import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, cloturerAnnee, deverrouillerExercice } from "./services/cloture.service";
+import { audit } from "./services/compta.service";
+import { cloturerExercice, cloturerAnnee, deverrouillerExercice } from "./services/cloture.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { ocrImage } from "./services/ocr.service";
 import { nonJustifieesExercice } from "./services/justification.service";
@@ -27,6 +24,7 @@ import banqueRouter from "./routes/banque";
 import connexionsBancairesRouter from "./routes/connexions-bancaires";
 import piecesRouter from "./routes/pieces";
 import ecrituresRouter from "./routes/ecritures";
+import etatsRouter from "./routes/etats";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -51,24 +49,8 @@ app.use("/api/v1", organisationRouter);
 // ---------- Écritures : routes extraites dans routes/ecritures.ts (chantier 4, étape 6) ----------
 app.use("/api/v1", ecrituresRouter);
 
-// ---------- États ----------
-app.get("/api/v1/etats/balance", authMiddleware, async (req: AuthRequest, res) => {
-  const exerciceId = Number(req.query.exerciceId);
-  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
-    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-  }
-  const annee = req.query.annee ? Number(req.query.annee) : undefined; // défaut : année de l'exercice
-  res.json({ balance: await balance(exerciceId, annee) });
-});
-
-app.get("/api/v1/etats/grand-livre", authMiddleware, async (req: AuthRequest, res) => {
-  const exerciceId = Number(req.query.exerciceId);
-  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
-    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-  }
-  const annee = req.query.annee && Number.isFinite(Number(req.query.annee)) ? Number(req.query.annee) : undefined;
-  res.json({ grandLivre: await grandLivre(exerciceId, req.query.compte ? String(req.query.compte) : undefined, annee) });
-});
+// ---------- États (balance, grand-livre) : routes extraites dans routes/etats.ts (chantier 4, étape 7) ----------
+app.use("/api/v1", etatsRouter);
 
 // ---------- Exports (HIS-05) : routes extraites dans routes/exports.ts (chantier 4) ----------
 app.use("/api/v1/exports", exportsRouter);
@@ -91,40 +73,7 @@ app.use("/api/v1", piecesRouter);
 // ---------- Tableaux de bord : route extraite dans routes/tableaux-de-bord.ts (chantier 4, étape 3) ----------
 app.use("/api/v1", tableauxDeBordRouter);
 
-// ---------- États financiers, comparaison et clôture (HIS-01…06) ----------
-app.get("/api/v1/etats/compte-de-resultat", authMiddleware, async (req: AuthRequest, res) => {
-  const exerciceId = Number(req.query.exerciceId);
-  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
-    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-  }
-  const annee = req.query.annee ? Number(req.query.annee) : undefined;
-  res.json({ compteDeResultat: await compteDeResultat(exerciceId, annee) });
-});
-
-app.get("/api/v1/etats/bilan", authMiddleware, async (req: AuthRequest, res) => {
-  const exerciceId = Number(req.query.exerciceId);
-  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
-    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-  }
-  const annee = req.query.annee ? Number(req.query.annee) : undefined;
-  res.json({ bilan: await bilan(exerciceId, annee) });
-});
-
-app.get("/api/v1/etats/sig", authMiddleware, async (req: AuthRequest, res) => {
-  const exerciceId = Number(req.query.exerciceId);
-  if (!(await exerciceDeLaSociete(exerciceId, req.user!.societeId))) {
-    return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-  }
-  const annee = req.query.annee ? Number(req.query.annee) : undefined;
-  res.json({ sig: await sig(exerciceId, annee) });
-});
-
-// HIS-02 : comparaison d'exercices (N par défaut = exercice en cours, puis N-1, N-2…)
-app.get("/api/v1/etats/comparaison", authMiddleware, async (req: AuthRequest, res) => {
-  const ids = req.query.exerciceIds ? String(req.query.exerciceIds).split(",").map(Number) : undefined;
-  const annees = req.query.annees ? String(req.query.annees).split(",").map(Number).filter((n: number) => Number.isFinite(n)) : undefined;
-  res.json(await comparaison(req.user!.societeId, ids, annees));
-});
+// ---------- États financiers, comparaison (HIS-01/02) : routes extraites dans routes/etats.ts (chantier 4, étape 7) ----------
 
 // HIS-05 export compte de résultat (CSV/PDF) : route extraite dans routes/exports.ts (chantier 4)
 
