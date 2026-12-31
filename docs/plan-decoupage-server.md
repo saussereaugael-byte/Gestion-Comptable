@@ -107,7 +107,7 @@ Estimation : 8 étapes, chacune à valider par la suite de tests (359 tests) et 
 **Singleton Prisma** : `http/prisma.ts` exporte une instance unique, consommée partout (server, routeurs, services). Bénéfices : fin des multiples `new PrismaClient()`, `$disconnect()` centralisé.
 
 - **Services : FAIT** — les 17 services consomment le singleton (remplacement mécanique de `new PrismaClient()` par `import { prisma } from "../http/prisma"`, comportement strictement identique : mêmes options par défaut, instanciation au chargement du module ; `tsc` OK, 583/583 tests verts avant/après, diff limité aux imports + suppression des instanciations).
-- **Tests : volontairement inchangés** — les 56 fichiers de tests gardent leur propre client (isolation vitest par fichier, `$disconnect()` en afterAll) ; une extension au singleton des tests resterait optionnelle et plus risquée.
+- **Tests : volontairement inchangés** — les 56 fichiers de tests gardent leur propre client (isolation vitest par fichier, `$disconnect()` en afterAll). Tranché le 31/12/2026 : piste **écartée** — `isolate` vitest vaut `true` par défaut (non surchargé dans `vitest.config.ts`) : chaque fichier réévalue les modules et aurait de toute façon son propre client (aucun bénéfice) ; et passer à `isolate: false` rendrait les `$disconnect()` en afterAll dangereux pour le client partagé entre fichiers.
 
 ## 6. Hors périmètre de ce plan
 
@@ -589,3 +589,11 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   diff 17 fichiers, +18/−51 (imports + suppressions d'instanciations uniquement). Tests
   inchangés (56 fichiers gardent leurs clients propres : isolation vitest, `$disconnect()`
   en afterAll). STD passée en **v2.29**.
+- **31/12/2026 — Entretien documentaire, indicateurs resynchronisés (PR à venir)** :
+  `docs/indicateurs.md` passe à **58 fichiers de tests / 583 tests** (était 40/367,
+  inchangé depuis PR #43) — valeurs recalculées par les commandes de vérification du
+  document, suite complète rejouée sur base vierge (583/583 verts). Compteurs inchangés :
+  22 modèles Prisma, 18 maquettes, 21 routes front. Citations alignées : `AGENTS.md`
+  (40 → 58 fichiers), `app/README.md` (367 → 583 tests), handout §6/§8. Piste singleton
+  Prisma dans les tests tranchée : **écartée** (voir §5 — `isolate` vitest par défaut,
+  aucun bénéfice). STD inchangée (v2.29, aucun changement de code).
