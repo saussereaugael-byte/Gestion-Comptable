@@ -615,3 +615,12 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   `NODE_ENV`, traversée de répertoire à lettre de lecteur dans `serveur_statique.py`,
   API écoutant sur toutes interfaces, etc.). `docs/indicateurs.md` : maquettes 18 → 19,
   README.md aligné. **Docs uniquement, aucun code modifié.**
+- **31/12/2026 — P0 durcissement sécurité, F7 API loopback (PR à venir)** : `app.listen(PORT)`
+  sans hôte écoutait sur toutes les interfaces (0.0.0.0) — l'API était joignable depuis le
+  LAN sans tunnel. Correctif : `hoteEcoute()` exporté dans `server.ts` (défaut `127.0.0.1`,
+  surcharge par `HOST`, blanc → défaut) utilisé par le `listen` du bootstrap. Tests écrits
+  AVANT le correctif : `tests/exposition-reseau.test.ts` (4 tests : défaut loopback, HOST
+  blanc → défaut, HOST explicite respecté, écoute réelle vérifiée sur `127.0.0.1`) — rouges
+  avant, verts après. **Vérifications** : suite complète **587/587** sur base vierge
+  (583 + 4), `tsc --noEmit` OK, vérification live `netstat` → `127.0.0.1:5199 LISTENING`.
+  STD passée en **v2.31**. Références : STD §9.7, `docs/mise-en-production-mvp-local.md` §3 (F7).
