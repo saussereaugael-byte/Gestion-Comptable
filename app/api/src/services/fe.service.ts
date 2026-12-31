@@ -1,8 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { audit, creerEcriture } from "./compta.service";
 import { parametreTva, TVA_INACTIVE, MENTION_TVA_OFF } from "./tva.service";
-
-const prisma = new PrismaClient();
 
 /**
  * Facturation clients (TRV-01) + facturation électronique (SFD §6.6, FE-01…06).

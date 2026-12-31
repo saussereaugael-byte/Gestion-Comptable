@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../http/prisma";
 
 /** Tranche du barème IS : un taux, un plafond de bénéfice pour ce taux, un seuil de CA HT max. */
 export interface TrancheIS {

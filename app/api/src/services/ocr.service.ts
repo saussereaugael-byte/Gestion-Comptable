@@ -1,10 +1,8 @@
 import { createHash } from "crypto";
 
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 
 import { aCleIA, chatIA } from "./ia.service";
-
-const prisma = new PrismaClient();
 
 /**
  * OCR des images (BAN-05) via le service IA (clé API IA en Configuration, CFG-02).

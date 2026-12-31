@@ -111,4 +111,4 @@ gh pr merge <n> --merge --delete-branch=false # merger
 
 **Chantier 4 terminé** (finition livrée) : `server.ts` = bootstrap de **77 lignes**, 125 routes dans 17 routeurs métier, socle `http/` en place, 583 tests verts (dont 216 de caractérisation écrits AVANT chaque déplacement), STD v2.28. Rien ne reste à faire sur le découpage de `server.ts`.
 
-Prochaines pistes (hors chantier 4) : les autres chantiers de `docs/revue-chantiers.md`, la consommation du singleton Prisma par les services (`docs/plan-decoupage-server.md` §5), ou la maintenance évolutive de l'application.
+Prochaines pistes : extension optionnelle du singleton Prisma aux 56 fichiers de tests (plus risqué : isolation vitest, `$disconnect()` en afterAll — les services l'utilisent déjà, PR à venir), les autres chantiers de `docs/revue-chantiers.md` (tous livrés), ou la maintenance évolutive de l'application.

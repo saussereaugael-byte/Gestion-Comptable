@@ -1,9 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { audit } from "./compta.service";
 import { normaliserTiers } from "./affectation.service";
 import { clesEcrituresBanque } from "./csv-bancaire.service";
-
-const prisma = new PrismaClient();
 
 const parseDate = (d: string) => {
   const [j, m, a] = d.split("/").map(Number);

@@ -2,11 +2,10 @@ import { createHash } from "crypto";
 import { inflateSync } from "zlib";
 import * as fs from "fs";
 import * as path from "path";
-import { PrismaClient, Piece } from "@prisma/client";
+import { Piece } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { audit } from "./compta.service";
 import { ocrImage } from "./ocr.service";
-
-const prisma = new PrismaClient();
 
 /** Erreur levée quand un document identique (même empreinte SHA-256) est redéposé. */
 export class ErreurDoublon extends Error {

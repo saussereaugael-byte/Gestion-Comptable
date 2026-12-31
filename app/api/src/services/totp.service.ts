@@ -1,8 +1,6 @@
 import crypto from "crypto";
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { audit } from "./compta.service";
-
-const prisma = new PrismaClient();
 
 /**
  * 2FA TOTP (RFC 6238, HMAC-SHA1, pas 30 s, 6 chiffres) — aucune dépendance externe.

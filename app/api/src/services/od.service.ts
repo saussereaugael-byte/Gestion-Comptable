@@ -1,8 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { creerEcriture, LigneInput, audit } from "./compta.service";
 import { chatIA, extraireJson } from "./ia.service";
-
-const prisma = new PrismaClient();
 
 export interface ModeleODInput {
   nom: string;
