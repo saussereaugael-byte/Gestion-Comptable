@@ -555,7 +555,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   directe restante : /health). STD passée en **v2.27**. **Étape 7 terminée** (tous les
   domaines extraits). Reste : étape 8 — finition (nettoyage des commentaires-marqueurs,
   server.ts réduit au bootstrap).
-- **31/12/2026 — Étape 8, finition (PR à venir) — CHANTIER 4 TERMINÉ** : `server.ts`
+- **31/12/2026 — Étape 8, finition (PR #67) — CHANTIER 4 TERMINÉ** : `server.ts`
   réduit au **bootstrap (77 lignes**, était 1 912 au départ du chantier) : suppression
   de tous les commentaires-marqueurs d'extraction (« ---------- … routes extraites
   dans routes/… ---------- » et marqueurs standalone), de la ligne « Définitions

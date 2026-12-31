@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 31/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 terminée — od PR #57, tableaux-de-bord PR #58, étape 4 terminée — flux PR #59, banque PR #60, connexions-bancaires PR #61, étape 5 terminée — pieces PR #62, étape 6 terminée — ecritures PR #63, étape 7 terminée — etats PR #64, cloture-reste PR #65, factures PR #66).
+> À lire en ouverture de session fraîche. État figé au 31/12/2026 — **chantier 4 (découpage server.ts) TERMINÉ** (socle `http/` PR #45/#46/#48, étape 1 PR #49–#52, exports PR #53, étape 2 PR #54–#56, étape 3 PR #57/#58, étape 4 PR #59–#61, étape 5 PR #62, étape 6 PR #63, étape 7 PR #64–#66, finition PR #67) : `server.ts` = bootstrap de 77 lignes (1 912 au départ), 125 routes dans 17 routeurs, 583 tests verts.
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -54,6 +54,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #64 | Chantier 4 étape 7 (1/3) : routeur `routes/etats.ts` (6 routes états, 2 régions, GET statiques sans requireRole) + STD v2.25 + `tests/caracterisation-etats.test.ts` |
 | #65 | Chantier 4 étape 7 (2/3) : 3 routes de clôture rejoignent le routeur existant `routes/cloture.ts` (contrats distincts 403/422 figés) + STD v2.26 + `tests/caracterisation-cloture.test.ts` |
 | #66 | Chantier 4 étape 7 (3/3) : routeur `routes/factures.ts` (8 routes TRV-01 + FE-01…06) + STD v2.27 + `tests/caracterisation-factures.test.ts` — **étape 7 terminée** |
+| #67 | Chantier 4 étape 8 — **finition** : `server.ts` réduit au bootstrap (77 lignes), marqueurs nettoyés, import `ocrImage` inutilisé retiré + STD v2.28 — **CHANTIER 4 TERMINÉ** |
 
 ## 4. Ce qui RESTE à faire (chantier 4) — **rien : chantier terminé**
 
