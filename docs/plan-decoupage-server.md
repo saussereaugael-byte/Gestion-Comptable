@@ -650,7 +650,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   L'outil est commité pour servir de contrôle go/no-go répétable avant exposition
   (docs/mise-en-production-mvp-local.md §5).
 - **31/12/2026 — P0 durcissement sécurité, F2 origines obligatoires en mode exposé
-  (PR à venir)** : sans `ORIGINES_AUTORISEES`, l'anti-CSRF est inactif et le CORS
+  (PR #74)** : sans `ORIGINES_AUTORISEES`, l'anti-CSRF est inactif et le CORS
   reflète toute origine (comportement dev) — danger une fois exposé. Correctif :
   nouveau `src/http/exposition.ts` (`modeExpose()`, `origininesAutorisees()`,
   `verifierConfigurationExposition()`) ; `MODE_EXPOSE=true` sans origines → démarrage
