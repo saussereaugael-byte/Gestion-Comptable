@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 31/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 terminée — od PR #57, tableaux-de-bord PR #58, étape 4 terminée — flux PR #59, banque PR #60, connexions-bancaires PR #61, étape 5 terminée — pieces PR #62, étape 6 terminée — ecritures PR #63).
+> À lire en ouverture de session fraîche. État figé au 31/12/2026 (chantier 4 : socle `http/` terminé PR #45/#46/#48, étape 1 terminée PR #49–#52, exports + cluster PDF PR #53, étape 2 terminée — auth PR #54, referentiels PR #55, organisation PR #56, étape 3 terminée — od PR #57, tableaux-de-bord PR #58, étape 4 terminée — flux PR #59, banque PR #60, connexions-bancaires PR #61, étape 5 terminée — pieces PR #62, étape 6 terminée — ecritures PR #63, étape 7 en cours — etats PR #64).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -51,6 +51,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #61 | Chantier 4 étape 4 (fin) : routeur `routes/connexions-bancaires.ts` (7 routes Qonto/Shine, montage après l'oauth existant) + STD v2.22 + `tests/caracterisation-connexions-bancaires.test.ts` |
 | #62 | Chantier 4 étape 5 : routeur `routes/pieces.ts` (12 routes pièces/justificatifs, 2 régions, upload binaire express.raw + EST_UPLOAD_BINAIRE préservés) + STD v2.23 + `tests/caracterisation-pieces.test.ts` |
 | #63 | Chantier 4 étape 6 : routeur `routes/ecritures.ts` (12 routes écritures/lettrage, 3 régions, analyse de capture préalable) + STD v2.24 + `tests/caracterisation-ecritures.test.ts` |
+| #64 | Chantier 4 étape 7 (1/3) : routeur `routes/etats.ts` (6 routes états, 2 régions, GET statiques sans requireRole) + STD v2.25 + `tests/caracterisation-etats.test.ts` |
 
 ## 4. Ce qui RESTE à faire (chantier 4, par ordre)
 

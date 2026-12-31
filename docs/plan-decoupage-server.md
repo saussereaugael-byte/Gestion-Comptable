@@ -470,7 +470,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   caractérisation) ; `tsc --noEmit` OK dans les deux états. `server.ts` : 506 → 309
   lignes (18 routes restantes). STD passée en **v2.24**. Reste : étape 7 (etats,
   cloture-reste, factures) puis finition.
-- **31/12/2026 — Étape 7 (1/3), domaine États (PR à venir)** : `src/routes/etats.ts`
+- **31/12/2026 — Étape 7 (1/3), domaine États (PR #64)** : `src/routes/etats.ts`
   créé — 6 routes issues de **2 régions** de server.ts : la section « États »
   (GET /etats/balance, GET /etats/grand-livre) et la section « États financiers,
   comparaison et clôture (HIS-01…06) » (GET /etats/compte-de-resultat, GET
