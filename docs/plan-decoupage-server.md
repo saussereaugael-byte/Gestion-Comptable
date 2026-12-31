@@ -589,7 +589,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   diff 17 fichiers, +18/−51 (imports + suppressions d'instanciations uniquement). Tests
   inchangés (56 fichiers gardent leurs clients propres : isolation vitest, `$disconnect()`
   en afterAll). STD passée en **v2.29**.
-- **31/12/2026 — Entretien documentaire, indicateurs resynchronisés (PR à venir)** :
+- **31/12/2026 — Entretien documentaire, indicateurs resynchronisés (PR #69)** :
   `docs/indicateurs.md` passe à **58 fichiers de tests / 583 tests** (était 40/367,
   inchangé depuis PR #43) — valeurs recalculées par les commandes de vérification du
   document, suite complète rejouée sur base vierge (583/583 verts). Compteurs inchangés :

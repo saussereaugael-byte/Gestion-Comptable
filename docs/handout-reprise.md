@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 31/12/2026 — **chantier 4 (découpage server.ts) TERMINÉ** (socle `http/` PR #45/#46/#48, étape 1 PR #49–#52, exports PR #53, étape 2 PR #54–#56, étape 3 PR #57/#58, étape 4 PR #59–#61, étape 5 PR #62, étape 6 PR #63, étape 7 PR #64–#66, finition PR #67) : `server.ts` = bootstrap de 77 lignes (1 912 au départ), 125 routes dans 17 routeurs, 583 tests verts.
+> À lire en ouverture de session fraîche. État figé au 31/12/2026 — **chantier 4 (découpage server.ts) TERMINÉ** (socle `http/` PR #45/#46/#48, étape 1 PR #49–#52, exports PR #53, étape 2 PR #54–#56, étape 3 PR #57/#58, étape 4 PR #59–#61, étape 5 PR #62, étape 6 PR #63, étape 7 PR #64–#66, finition PR #67) : `server.ts` = bootstrap de 77 lignes (1 912 au départ), 125 routes dans 17 routeurs, 583 tests verts ; indicateurs documentaires resynchronisés (PR #69).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -56,6 +56,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #66 | Chantier 4 étape 7 (3/3) : routeur `routes/factures.ts` (8 routes TRV-01 + FE-01…06) + STD v2.27 + `tests/caracterisation-factures.test.ts` — **étape 7 terminée** |
 | #67 | Chantier 4 étape 8 — **finition** : `server.ts` réduit au bootstrap (77 lignes), marqueurs nettoyés, import `ocrImage` inutilisé retiré + STD v2.28 — **CHANTIER 4 TERMINÉ** |
 | #68 | Chantier connexe §5 (hors chantier 4) : singleton Prisma consommé par les 17 services (tests inchangés) + STD v2.29 |
+| #69 | Docs : resynchronisation `docs/indicateurs.md` (58 fichiers / 583 tests, était 40/367 depuis PR #43) + citations alignées (AGENTS.md, app/README.md) ; piste singleton-tests écartée |
 
 ## 4. Ce qui RESTE à faire (chantier 4) — **rien : chantier terminé**
 
