@@ -11,6 +11,9 @@ export default defineConfig({
       // En CI, DATABASE_URL est fixé explicitement dans le workflow et prioritaire.
       DATABASE_URL: process.env.DATABASE_URL ?? "file:./test.db",
       JWT_SECRET: "secret-de-test",
+      // F1 : seuil de débit très haut en tests pour ne jamais déclencher de 429
+      // intempestif dans la suite (les tests dédiés utilisent la factory à max explicite).
+      RATE_LIMIT_MAX: "1000",
       // Dossier de pièces DÉDIÉ aux tests : jamais data/pieces (dossier réel),
       // pour ne pas polluer l'environnement réel avec des fichiers de test.
       DOSSIER_PIECES: process.env.DOSSIER_PIECES ?? "data/pieces-test",

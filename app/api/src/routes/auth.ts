@@ -6,6 +6,7 @@ import { AuthRequest, authMiddleware, requireRole, signToken, COOKIE_SESSION } f
 import { prisma } from "../http/prisma";
 import { audit } from "../services/compta.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "../services/totp.service";
+import { limiteurDebit } from "../http/rate-limit"; // F1 : anti force brute (STD §9.7)
 
 /**
  * Routes Auth (login, logout, moi, register AUT-01, admin/demandes AUT-02/03,
@@ -26,7 +27,7 @@ import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "../services
 const router = Router();
 
 // ---------- Auth ----------
-router.post("/auth/login", async (req, res) => {
+router.post("/auth/login", limiteurDebit(), async (req, res) => { // F1
   const { email, password } = req.body ?? {};
   if (!email || !password) return res.status(400).json({ code: "BAD_REQUEST", message: "email et password requis" });
   const user = await prisma.utilisateur.findUnique({ where: { email } });
@@ -105,7 +106,7 @@ router.put("/admin/demandes/:id", authMiddleware, requireRole("ADMINISTRATEUR"),
 });
 
 // AUT-04 : mot de passe oublié — réponse générique identique (ne divulgue pas la liste des utilisateurs)
-router.post("/auth/mot-de-passe-oublie", async (req, res) => {
+router.post("/auth/mot-de-passe-oublie", limiteurDebit(), async (req, res) => { // F1
   const email = String(req.body?.email ?? "");
   const user = email ? await prisma.utilisateur.findUnique({ where: { email } }) : null;
   if (user && user.statut === "ACTIF") {
@@ -121,7 +122,7 @@ router.post("/auth/mot-de-passe-oublie", async (req, res) => {
 });
 
 // AUT-05 : réinitialisation via jeton (usage unique, expiration) — le jeton en clair vient du lien email
-router.post("/auth/reinitialiser", async (req, res) => {
+router.post("/auth/reinitialiser", limiteurDebit(), async (req, res) => { // F1
   const { token, nouveau } = req.body ?? {};
   if (!token || !nouveau) return res.status(400).json({ code: "BAD_REQUEST", message: "token et nouveau requis" });
   if (String(nouveau).length < 12) return res.status(422).json({ code: "UNPROCESSABLE", message: "Nouveau mot de passe : 12 caractères minimum" });
@@ -156,7 +157,7 @@ router.post("/auth/totp/init", authMiddleware, async (req: AuthRequest, res) => 
   res.json(await initTotp(req.user!.id));
 });
 
-router.post("/auth/totp/activer", authMiddleware, async (req: AuthRequest, res) => {
+router.post("/auth/totp/activer", authMiddleware, limiteurDebit(), async (req: AuthRequest, res) => { // F1
   try {
     res.json(await activerTotp(req.user!.id, String(req.body?.secret), String(req.body?.code), req.user!.id));
   } catch (err) {
@@ -165,7 +166,7 @@ router.post("/auth/totp/activer", authMiddleware, async (req: AuthRequest, res) 
   }
 });
 
-router.post("/auth/totp/desactiver", authMiddleware, async (req: AuthRequest, res) => {
+router.post("/auth/totp/desactiver", authMiddleware, limiteurDebit(), async (req: AuthRequest, res) => { // F1
   try {
     res.json(await desactiverTotp(req.user!.id, String(req.body?.code), req.user!.id));
   } catch (err) {
