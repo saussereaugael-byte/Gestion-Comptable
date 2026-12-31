@@ -498,3 +498,32 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge (552 + 11 caractérisation) ; `tsc --noEmit` OK dans les deux états.
   `server.ts` : 309 → 258 lignes (12 routes restantes). STD passée en **v2.25**.
   Reste : étape 7 (2/3 cloture-reste, 3/3 factures) puis finition.
+- **31/12/2026 — Étape 7 (2/3), domaine Clôture (reste) (PR à venir)** : les 3 routes
+  de clôture restantes rejoignent le routeur **existant** `src/routes/cloture.ts`
+  (barème IS, étape 1) — POST /exercices/:id/cloturer (HIS-06/03/04, avec contrôle
+  JUS-33 et garde-fou dateCloture), POST /exercices/:id/cloturer-annee (HIS-10),
+  POST /exercices/:id/deverrouiller (HIS-03/04). Insertions avant
+  `export default router;`, montage inchangé (`app.use("/api/v1", clotureRouter)`) :
+  les requêtes sont désormais servies à la position du montage (plus bas dans le
+  fichier) — aucun capture entre-temps (rien ne déclare de chemin /exercices en POST
+  ; referentiels ne déclare que des GET /exercices). Dans le routeur, aucun
+  chevauchement (segments littéraux cloturer / cloturer-annee / deverrouiller
+  distincts). Préalable respecté : `tests/caracterisation-cloture.test.ts` (8 tests :
+  401 sur les 3 routes, 403 en SAISIE (rôle CLOTURE requis), contrats distincts figés
+  — 403 FORBIDDEN en route sur exercice inexistant pour cloturer/cloturer-annee vs
+  422 UNPROCESSABLE du service pour deverrouiller (pas de contrôle en route) —,
+  422 DATE_CLOTURE_HORS_EXERCICE avant JUS-33 et toute mutation, 400 annee non
+  entière, 422 exercice non verrouillé, aller-retour déverrouillage sur exercice
+  dédié 2098 verrouillé : motif court 422 sans mutation puis motif valide 200
+  { id, verrouille: false } effectif) écrit **avant** et vert sur le code en place —
+  mutations confinées à 2 exercices dédiés (2097 libre / 2098 verrouillé, années hors
+  des autres suites) supprimés en afterAll ; seul un user SAISIE dédié créé. Déplacement
+  à l'identique par script : payload vérifié **octet par octet** hors les 3 lignes de
+  déclaration, 0 octet insécable ; commentaire doc de cloture.ts mis à jour. Imports
+  nettoyés dans server.ts : suppressions des imports `prisma` (http/prisma),
+  `audit` (compta.service), `cloturerExercice/cloturerAnnee/deverrouillerExercice`
+  (cloture.service) et `nonJustifieesExercice` (justification.service), tous devenus
+  inutiles ; migrent dans le routeur. **571/571 verts AVANT et APRÈS** sur base
+  vierge (563 + 8 caractérisation) ; `tsc --noEmit` OK dans les deux états.
+  `server.ts` : 258 → 189 lignes (9 routes restantes : factures/FE ×8 + health).
+  STD passée en **v2.26**. Reste : étape 7 (3/3 factures) puis finition.
