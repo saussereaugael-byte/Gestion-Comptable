@@ -597,7 +597,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   (40 → 58 fichiers), `app/README.md` (367 → 583 tests), handout §6/§8. Piste singleton
   Prisma dans les tests tranchée : **écartée** (voir §5 — `isolate` vitest par défaut,
   aucun bénéfice). STD inchangée (v2.29, aucun changement de code).
-- **31/12/2026 — Évolution CDC intégrée et déclinée (PR à venir)** : propositions P1–P8
+- **31/12/2026 — Évolution CDC intégrée et déclinée (PR #70)** : propositions P1–P8
   de `CDC_Travail.md` (fichier local, non versionné) reportées dans `cahier-des-charges.md`
   (§1.2, nouveau §1.5 « Modes de déploiement », §2.5 intégrateur universel + mode dégradé
   universel, §3, §4, §5, §6 stories 13/14). Déclinaisons : SFD **v1.22** (BAN-19…22,

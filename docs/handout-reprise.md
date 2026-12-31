@@ -1,6 +1,6 @@
 # HANDOUT DE REPRISE — Projet Gestion-Comptable
 >
-> À lire en ouverture de session fraîche. État figé au 31/12/2026 — **chantier 4 (découpage server.ts) TERMINÉ** (socle `http/` PR #45/#46/#48, étape 1 PR #49–#52, exports PR #53, étape 2 PR #54–#56, étape 3 PR #57/#58, étape 4 PR #59–#61, étape 5 PR #62, étape 6 PR #63, étape 7 PR #64–#66, finition PR #67) : `server.ts` = bootstrap de 77 lignes (1 912 au départ), 125 routes dans 17 routeurs, 583 tests verts ; indicateurs documentaires resynchronisés (PR #69).
+> À lire en ouverture de session fraîche. État figé au 31/12/2026 — **chantier 4 (découpage server.ts) TERMINÉ** (socle `http/` PR #45/#46/#48, étape 1 PR #49–#52, exports PR #53, étape 2 PR #54–#56, étape 3 PR #57/#58, étape 4 PR #59–#61, étape 5 PR #62, étape 6 PR #63, étape 7 PR #64–#66, finition PR #67) : `server.ts` = bootstrap de 77 lignes (1 912 au départ), 125 routes dans 17 routeurs, 583 tests verts ; indicateurs documentaires resynchronisés (PR #69) ; évolution CDC intégrateur universel + déploiement local/tunnel déclinée (PR #70, plan : `docs/mise-en-production-mvp-local.md`).
 > Depot : <https://github.com/saussereaugael-byte/Gestion-Comptable> — branche de travail `main`.
 > Chemin local canonique : `C:\Users\tu_ti\Documents\Second cerveau\Casquette\Gestion-Comptable` (Git Bash : `/c/Users/tu_ti/Documents/Second cerveau/Casquette/Gestion-Comptable`).
 
@@ -57,6 +57,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #67 | Chantier 4 étape 8 — **finition** : `server.ts` réduit au bootstrap (77 lignes), marqueurs nettoyés, import `ocrImage` inutilisé retiré + STD v2.28 — **CHANTIER 4 TERMINÉ** |
 | #68 | Chantier connexe §5 (hors chantier 4) : singleton Prisma consommé par les 17 services (tests inchangés) + STD v2.29 |
 | #69 | Docs : resynchronisation `docs/indicateurs.md` (58 fichiers / 583 tests, était 40/367 depuis PR #43) + citations alignées (AGENTS.md, app/README.md) ; piste singleton-tests écartée |
+| #70 | Évolution CDC intégrée (P1–P8 de `CDC_Travail.md` local) : intégrateur bancaire universel + déploiement local/tunnel — déclinée SFD v1.22 (BAN-19…22, §6.15 DEP-01…05), STD v2.30 (§6.4, §9.6/§9.7), MCD/MLD/MPD (évolution spécifiée), maquette 18, nouveau `docs/mise-en-production-mvp-local.md` (priorisation P0…P3, 12 étapes, failles F1…F12) |
 
 ## 4. Ce qui RESTE à faire (chantier 4) — **rien : chantier terminé**
 
