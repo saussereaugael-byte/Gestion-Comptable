@@ -7,7 +7,7 @@ import { prisma } from "../http/prisma";
 import { audit } from "../services/compta.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "../services/totp.service";
 import { limiteurDebit } from "../http/rate-limit"; // F1 : anti force brute (STD §9.7)
-import { totpObligatoire } from "../http/exposition"; // F3 : 2FA obligatoire en mode exposé (DEP-03)
+import { totpObligatoire, cookieSecure } from "../http/exposition"; // F3/F4 : mode exposé (DEP-03)
 
 /**
  * Routes Auth (login, logout, moi, register AUT-01, admin/demandes AUT-02/03,
@@ -57,7 +57,7 @@ router.post("/auth/login", limiteurDebit(), async (req, res) => { // F1
   // Le token reste renvoyé dans le corps (rétrocompatibilité transitoire des appels directs).
   res.cookie(COOKIE_SESSION, token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    secure: cookieSecure(), // F4 : COOKIE_SECURE prime, repli NODE_ENV (compatibilité)
     sameSite: "strict",
     maxAge: 8 * 60 * 60 * 1000, // 8 h, aligné sur la durée de vie du JWT (signToken)
   });
@@ -66,7 +66,7 @@ router.post("/auth/login", limiteurDebit(), async (req, res) => { // F1
 
 // Revue sécurité point 2 : déconnexion — efface le cookie de session HttpOnly.
 router.post("/auth/logout", (_req, res) => {
-  res.clearCookie(COOKIE_SESSION, { httpOnly: true, sameSite: "strict", secure: process.env.NODE_ENV === "production" });
+  res.clearCookie(COOKIE_SESSION, { httpOnly: true, sameSite: "strict", secure: cookieSecure() }); // F4
   res.json({ ok: true });
 });
 

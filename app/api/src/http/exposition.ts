@@ -40,3 +40,14 @@ export function verifierConfigurationExposition(): void {
 export function totpObligatoire(): boolean {
   return (process.env.TOTP_OBLIGATOIRE || "").trim().toLowerCase() === "true";
 }
+
+// F4 : drapeau Secure du cookie de session PARAMÉTRABLE (COOKIE_SECURE) —
+// aujourd'hui lié à NODE_ENV === "production", ce qui ne permet pas d'exposer via
+// tunnel HTTPS sans casser l'accès local http (et inversement). Valeurs : « true »
+// → Secure, « false » → non Secure, absent → repli sur NODE_ENV (compatibilité).
+export function cookieSecure(): boolean {
+  const v = (process.env.COOKIE_SECURE || "").trim().toLowerCase();
+  if (v === "true") return true;
+  if (v === "false") return false;
+  return process.env.NODE_ENV === "production";
+}
