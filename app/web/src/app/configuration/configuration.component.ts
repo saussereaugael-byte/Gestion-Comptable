@@ -38,6 +38,19 @@ import { ApiService } from "../api.service";
       <p class="muted" *ngIf="avertissement" role="alert">{{ avertissement }}</p>
     </section>
 
+    <section aria-labelledby="t-integrateur">
+      <h2 id="t-integrateur">Intégrateur bancaire universel (CFG-05, BAN-19)</h2>
+      <p class="muted">Connexion de n'importe quel établissement via un intégrateur provider-agnostic (type EnableBanking, ou équivalent Powens/Bridge/Tink). Saisissez l'URL de l'API de l'intégrateur et votre clé API : elles sont stockées ensemble en JSON chiffré AES-256-GCM (service <code>BANQUE_INTEGRATEUR</code>), jamais renvoyées ni journalisées, aucune valeur codée en dur. Pour le consentement SCA (BAN-22), l'URL de retour doit être <strong>HTTPS publique</strong> : en déploiement local elle passe par le tunnel HTTPS (variable <code>INTEGRATEUR_URL_RETOUR</code> côté API — voir <code>docs/mise-en-production-mvp-local.md</code>).</p>
+      <p *ngIf="statutIntegrateur !== null">Statut : <span class="badge" [class.ok]="statutIntegrateur" [class.ko]="!statutIntegrateur">{{ statutIntegrateur ? "configuré" : "non configuré" }}</span></p>
+      <form (ngSubmit)="enregistrerIntegrateur()">
+        <label for="integrateur-url">URL de l'API de l'intégrateur</label>
+        <input id="integrateur-url" name="integrateurUrl" type="url" [(ngModel)]="integrateur.urlApi" placeholder="https://api.integrateur.exemple.fr" autocomplete="off" required />
+        <label for="integrateur-cle">Clé API de l'intégrateur</label>
+        <input id="integrateur-cle" name="integrateurCle" type="password" [(ngModel)]="integrateur.cleApi" autocomplete="new-password" required />
+        <button type="submit" class="btn-primary">Enregistrer (chiffrée)</button>
+      </form>
+    </section>
+
     <section aria-labelledby="t-2fa">
       <h2 id="t-2fa">Authentification forte — 2FA TOTP</h2>
       <button class="btn-small" (click)="init2fa()">Générer un secret TOTP</button>
@@ -122,6 +135,10 @@ import { ApiService } from "../api.service";
 })
 export class ConfigurationComponent implements OnInit {
   cle = { service: "IA", valeur: "" };
+  /** CFG-05 intégrateur universel (BAN-19) : URL + clé composant le JSON {urlApi, cleApi}
+   *  stocké chiffré sous le service BANQUE_INTEGRATEUR (route API existante, inchangée). */
+  integrateur = { urlApi: "", cleApi: "" };
+  statutIntegrateur: boolean | null = null;
   servicesStatut: { nom: string; present: boolean }[] = [];
   avertissement: string | null = null;
   conservation: any = null;
@@ -147,6 +164,7 @@ export class ConfigurationComponent implements OnInit {
       next: (r: any) => {
         this.servicesStatut = Object.entries(r.services ?? {}).map(([nom, present]) => ({ nom, present: !!present }));
         this.avertissement = r.avertissement;
+        this.statutIntegrateur = !!(r.services?.["BANQUE_INTEGRATEUR"]);
       },
     });
     this.api.conservation().subscribe({ next: (r: any) => (this.conservation = r) });
@@ -199,6 +217,24 @@ export class ConfigurationComponent implements OnInit {
   enregistrerCle(): void {
     this.api.setCle(this.cle.service, this.cle.valeur).subscribe({
       next: () => { this.statut = `Clé ${this.cle.service} enregistrée (chiffrée au repos)`; this.cle.valeur = ""; this.ngOnInit(); },
+      error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
+    });
+  }
+  /** CFG-05 intégrateur (BAN-19) : compose le JSON {urlApi, cleApi} et le stocke chiffré
+   *  via la route Configuration existante PUT /configuration/cles/BANQUE_INTEGRATEUR. */
+  enregistrerIntegrateur(): void {
+    const urlApi = this.integrateur.urlApi.trim();
+    const cleApi = this.integrateur.cleApi.trim();
+    if (!urlApi || !cleApi) {
+      this.statut = "URL de l'API et clé API de l'intégrateur requises";
+      return;
+    }
+    this.api.setCle("BANQUE_INTEGRATEUR", JSON.stringify({ urlApi, cleApi })).subscribe({
+      next: () => {
+        this.statut = "Intégrateur enregistré (JSON {urlApi, cleApi} chiffré au repos, service BANQUE_INTEGRATEUR)";
+        this.integrateur = { urlApi: "", cleApi: "" };
+        this.ngOnInit();
+      },
       error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
     });
   }
