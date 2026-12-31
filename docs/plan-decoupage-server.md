@@ -679,3 +679,18 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Vérifications** : suite complète **601/601** sur base vierge (596 + 5),
   `tsc --noEmit` OK. STD passée en **v2.35**. Note : la variable retenue est
   `TOTP_OBLIGATOIRE` (les docs disaient `2FA_OBLIGATOIRE` — alignées).
+- **31/12/2026 — P0 durcissement sécurité, F4 cookie Secure paramétrable
+  (PR à venir)** : le drapeau Secure du cookie de session était lié à
+  `NODE_ENV === "production"` — impossible d'exposer via tunnel HTTPS
+  (`COOKIE_SECURE=true`) sans casser l'accès local http, et inversement.
+  Correctif : `cookieSecure()` ajouté à `src/http/exposition.ts` (env
+  `COOKIE_SECURE` : « true » → Secure, « false » → non Secure, absent → repli
+  NODE_ENV pour compatibilité) ; utilisé dans `routes/auth.ts` au login et au
+  logout (2 occurrences). Tests écrits AVANT : `tests/exposition-cookie.test.ts`
+  (3 tests : parsing/repli NODE_ENV, cookie réel marqué Secure avec
+  COOKIE_SECURE=true, cookie réel SANS Secure avec COOKIE_SECURE=false même en
+  NODE_ENV=production) — 3 rouges avant, 3 verts après ; fichier rendu autonome
+  (`assurerSocleTest` en beforeAll — détecté par un échec isolé vs suite).
+  **Vérifications** : suite complète **604/604** sur base vierge (601 + 3),
+  `tsc --noEmit` OK, fichier seul 3/3. STD passée en **v2.36**. Reste
+  opérationnel : `COOKIE_SECURE=true` en exposé (étape 5 du plan de production).
