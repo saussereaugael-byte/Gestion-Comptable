@@ -228,7 +228,7 @@ Ordre conseillé : 9.1 → 9.2 → 9.3 → 9.4 → 9.5 → 9.6 → 9.7. Chaque l
 
 - **Installation locale** : script de démarrage (front statique + API + SQLite), seed démo, sauvegarde/restauration ; le mode déploiement est un paramètre d'installation (DEP-01), pas une branche de code.
 - **Durcissement sécurité obligatoire avant exposition par tunnel** (failles instruites dans `docs/mise-en-production-mvp-local.md`) :
-  - **API liée au loopback (F7)** — **livré (PR à venir)** : `hoteEcoute()` dans `server.ts` (défaut `127.0.0.1`, surcharge par `HOST`, blanc → défaut) ; avant, `app.listen(PORT)` sans hôte écoutait sur `0.0.0.0` (joignable depuis le LAN) ; tests `tests/exposition-reseau.test.ts` (4 tests écrits avant le correctif) ;
+  - **API liée au loopback (F7)** — **livré (PR #71)** : `hoteEcoute()` dans `server.ts` (défaut `127.0.0.1`, surcharge par `HOST`, blanc → défaut) ; avant, `app.listen(PORT)` sans hôte écoutait sur `0.0.0.0` (joignable depuis le LAN) ; tests `tests/exposition-reseau.test.ts` (4 tests écrits avant le correctif) ;
   - **rate-limiting** sur `POST /api/v1/auth/login` (et TOTP) — absent aujourd'hui, à ajouter (ex. `express-rate-limit`) ;
   - **`ORIGINES_AUTORISEES` obligatoire** en mode exposé (URL du tunnel) — sans elle, l'anti-CSRF est inactive et le CORS reflète toute origine (comportement dev actuel) ;
   - **2FA TOTP obligatoire** en mode exposé (DEP-03) — aujourd'hui optionnelle (`totpSecret` nullable, login exige le code « si activé ») : ajouter un paramètre d'installation `2FA_OBLIGATOIRE` ;

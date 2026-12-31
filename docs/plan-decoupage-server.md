@@ -615,7 +615,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   `NODE_ENV`, traversée de répertoire à lettre de lecteur dans `serveur_statique.py`,
   API écoutant sur toutes interfaces, etc.). `docs/indicateurs.md` : maquettes 18 → 19,
   README.md aligné. **Docs uniquement, aucun code modifié.**
-- **31/12/2026 — P0 durcissement sécurité, F7 API loopback (PR à venir)** : `app.listen(PORT)`
+- **31/12/2026 — P0 durcissement sécurité, F7 API loopback (PR #71)** : `app.listen(PORT)`
   sans hôte écoutait sur toutes les interfaces (0.0.0.0) — l'API était joignable depuis le
   LAN sans tunnel. Correctif : `hoteEcoute()` exporté dans `server.ts` (défaut `127.0.0.1`,
   surcharge par `HOST`, blanc → défaut) utilisé par le `listen` du bootstrap. Tests écrits
