@@ -385,7 +385,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   après** sur base vierge ; `tsc --noEmit` OK. `server.ts` : 768 → 694 lignes.
   STD passée en **v2.22**. **Étape 4 terminée** (flux, banque, connexions-bancaires).
   Reste : étapes 5–7 (pieces, ecritures, etats, cloture-reste, factures) puis finition.
-- **30/12/2026 — Étape 5, domaine Pièces & justification (PR à venir)** : `src/routes/pieces.ts`
+- **31/12/2026 — Étape 5, domaine Pièces & justification (PR #62)** : `src/routes/pieces.ts`
   créé — 12 routes en **2 régions** : la section « Pièces justificatives (AFF-06/08/11,
   BAN-08/12) » (POST /pieces — upload binaire express.raw, limite dérivée de
   TAILLE_MAX_PIECE —, GET /pieces, GET /pieces/:id/ecritures, POST /pieces/:id/ecritures,
