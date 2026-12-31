@@ -665,7 +665,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   Reste opérationnel : renseigner l'URL du tunnel dans `.env` (étape 9 du plan de
   production).
 - **31/12/2026 — P0 durcissement sécurité, F3 2FA TOTP obligatoire en mode exposé
-  (PR à venir)** : la 2FA était optionnelle (totpSecret nullable, code exigé « si
+  (PR #75)** : la 2FA était optionnelle (totpSecret nullable, code exigé « si
   activé ») — compromission par mot de passe seul possible une fois exposé. Correctif :
   `totpObligatoire()` ajouté à `src/http/exposition.ts` (env `TOTP_OBLIGATOIRE=true`,
   orthogonal à MODE_EXPOSE pour permettre l'enrôlement en local avant exposition —
