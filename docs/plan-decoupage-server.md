@@ -555,3 +555,21 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   directe restante : /health). STD passée en **v2.27**. **Étape 7 terminée** (tous les
   domaines extraits). Reste : étape 8 — finition (nettoyage des commentaires-marqueurs,
   server.ts réduit au bootstrap).
+- **31/12/2026 — Étape 8, finition (PR à venir) — CHANTIER 4 TERMINÉ** : `server.ts`
+  réduit au **bootstrap (77 lignes**, était 1 912 au départ du chantier) : suppression
+  de tous les commentaires-marqueurs d'extraction (« ---------- … routes extraites
+  dans routes/… ---------- » et marqueurs standalone), de la ligne « Définitions
+  déplacées dans http/middlewares.ts » et de l'import `ocrImage` inutilisé
+  (pré-existant au chantier) ; ajout d'un commentaire contractuel sur l'ordre relatif
+  des `app.use` (matching Express, ne pas réordonner). **Vérification structurelle** :
+  les lignes de code (hors commentaires et lignes vides) sont **identiques octet par
+  octet** entre avant/après, dans le même ordre — seule ligne de code retirée :
+  l'import `ocrImage` ; aucune ligne de code ajoutée. Le commentaire de documentation
+  du montage OAuth2 Shine (identifiants chiffrés, authorization_code) est conservé.
+  Montage des 17 routeurs inchangé, dans le même ordre. **Vérification finale** :
+  `tsc --noEmit` OK ; **583/583 tests verts** sur base vierge (aucun test ajouté :
+  changement de commentaires uniquement, filet = suite existante) ; build front
+  inchangé (CI). Contrat `export default app` préservé. STD passée en **v2.28**.
+  **Chantier 4 terminé** : 1 912 → 77 lignes, 125 routes extraites dans 17 routeurs
+  métier + socle `http/` (prisma singleton, helpers, middlewares), 583 tests dont
+  216 de caractérisation écrits AVANT chaque déplacement.
