@@ -55,6 +55,7 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 | #65 | Chantier 4 étape 7 (2/3) : 3 routes de clôture rejoignent le routeur existant `routes/cloture.ts` (contrats distincts 403/422 figés) + STD v2.26 + `tests/caracterisation-cloture.test.ts` |
 | #66 | Chantier 4 étape 7 (3/3) : routeur `routes/factures.ts` (8 routes TRV-01 + FE-01…06) + STD v2.27 + `tests/caracterisation-factures.test.ts` — **étape 7 terminée** |
 | #67 | Chantier 4 étape 8 — **finition** : `server.ts` réduit au bootstrap (77 lignes), marqueurs nettoyés, import `ocrImage` inutilisé retiré + STD v2.28 — **CHANTIER 4 TERMINÉ** |
+| #68 | Chantier connexe §5 (hors chantier 4) : singleton Prisma consommé par les 17 services (tests inchangés) + STD v2.29 |
 
 ## 4. Ce qui RESTE à faire (chantier 4) — **rien : chantier terminé**
 
@@ -111,4 +112,4 @@ gh pr merge <n> --merge --delete-branch=false # merger
 
 **Chantier 4 terminé** (finition livrée) : `server.ts` = bootstrap de **77 lignes**, 125 routes dans 17 routeurs métier, socle `http/` en place, 583 tests verts (dont 216 de caractérisation écrits AVANT chaque déplacement), STD v2.28. Rien ne reste à faire sur le découpage de `server.ts`.
 
-Prochaines pistes : extension optionnelle du singleton Prisma aux 56 fichiers de tests (plus risqué : isolation vitest, `$disconnect()` en afterAll — les services l'utilisent déjà, PR à venir), les autres chantiers de `docs/revue-chantiers.md` (tous livrés), ou la maintenance évolutive de l'application.
+Prochaines pistes : extension optionnelle du singleton Prisma aux 56 fichiers de tests (plus risqué : isolation vitest, `$disconnect()` en afterAll — les services l'utilisent déjà, PR #68), ou la maintenance évolutive de l'application (les 4 chantiers de `docs/revue-chantiers.md` sont tous livrés).

@@ -576,7 +576,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Chantier 4 terminé** : 1 912 → 77 lignes, 125 routes extraites dans 17 routeurs
   métier + socle `http/` (prisma singleton, helpers, middlewares), 583 tests dont
   216 de caractérisation écrits AVANT chaque déplacement.
-- **31/12/2026 — Chantier connexe §5, singleton Prisma dans les services (PR à venir)** :
+- **31/12/2026 — Chantier connexe §5, singleton Prisma dans les services (PR #68)** :
   les 17 services (`src/services/*.service.ts`) n'instancient plus leur propre client :
   `import { PrismaClient } from "@prisma/client";` + `const prisma = new PrismaClient();`
   remplacés par `import { prisma } from "../http/prisma";` (instance partagée créée à
