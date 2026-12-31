@@ -33,3 +33,10 @@ export function verifierConfigurationExposition(): void {
     );
   }
 }
+
+// F3 : 2FA TOTP obligatoire (paramètre d'installation TOTP_OBLIGATOIRE=true,
+// à activer en mode exposé — DEP-03). Orthogonal à MODE_EXPOSE pour permettre
+// l'enrôlement en local (mode non exposé) avant exposition.
+export function totpObligatoire(): boolean {
+  return (process.env.TOTP_OBLIGATOIRE || "").trim().toLowerCase() === "true";
+}

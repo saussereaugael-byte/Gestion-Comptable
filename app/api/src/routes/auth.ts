@@ -7,6 +7,7 @@ import { prisma } from "../http/prisma";
 import { audit } from "../services/compta.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "../services/totp.service";
 import { limiteurDebit } from "../http/rate-limit"; // F1 : anti force brute (STD §9.7)
+import { totpObligatoire } from "../http/exposition"; // F3 : 2FA obligatoire en mode exposé (DEP-03)
 
 /**
  * Routes Auth (login, logout, moi, register AUT-01, admin/demandes AUT-02/03,
@@ -38,6 +39,11 @@ router.post("/auth/login", limiteurDebit(), async (req, res) => { // F1
   // (statut absent sur une base non migrée = compte historique, autorisé)
   if ((user.statut && user.statut !== "ACTIF") || (user.statut !== undefined && user.statut !== null && !user.societeId)) {
     return res.status(401).json({ code: "UNAUTHORIZED", message: "Identifiants invalides" });
+  }
+  // F3 : 2FA obligatoire (TOTP_OBLIGATOIRE=true, mode exposé DEP-03) — un compte SANS
+  // TOTP ne peut pas se connecter ; l'enrôlement se fait en local avant exposition.
+  if (totpObligatoire() && !user.totpSecret) {
+    return res.status(403).json({ code: "TOTP_OBLIGATOIRE", message: "2FA TOTP obligatoire en mode exposé — activez la 2FA en local (mode non exposé) avant exposition" });
   }
   // 2FA TOTP : si activée, un code valide est exigé (fenêtre ±30 s)
   if (user.totpSecret) {
@@ -167,6 +173,10 @@ router.post("/auth/totp/activer", authMiddleware, limiteurDebit(), async (req: A
 });
 
 router.post("/auth/totp/desactiver", authMiddleware, limiteurDebit(), async (req: AuthRequest, res) => { // F1
+  // F3 : désactivation de la 2FA interdite quand elle est obligatoire (mode exposé).
+  if (totpObligatoire()) {
+    return res.status(403).json({ code: "TOTP_OBLIGATOIRE", message: "Désactivation de la 2FA interdite en mode exposé (TOTP_OBLIGATOIRE=true)" });
+  }
   try {
     res.json(await desactiverTotp(req.user!.id, String(req.body?.code), req.user!.id));
   } catch (err) {
