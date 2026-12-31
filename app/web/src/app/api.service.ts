@@ -179,6 +179,19 @@ export class ApiService {
   supprimerConnexionBancaire(fournisseur: string) { return this.http.delete(`${this.base}/connexions-bancaires/${fournisseur}`, { headers: this.headers() }); }
   testerConnexionBanque(fournisseur: string) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/tester`, {}, { headers: this.headers() }); }
   synchroniserBanque(fournisseur: string, annee?: number) { return this.http.post(`${this.base}/connexions-bancaires/${fournisseur}/synchroniser`, annee ? { annee } : {}, { headers: this.headers() }); }
+  // ---------- P1 intégrateur bancaire universel (BAN-19…22, STD §9.6 lots 2–3) ----------
+  integrateurBanques() { return this.http.get(`${this.base}/connexions-bancaires/integrateur/banques`, { headers: this.headers() }); }
+  integrateurSession(banqueId: string, iban?: string) {
+    return this.http.post(`${this.base}/connexions-bancaires/integrateur/sessions`, iban ? { banqueId, iban } : { banqueId }, { headers: this.headers() });
+  }
+  /** Retour SCA public (protégé par le state token) — appelé par l'écran intégrateur au retour
+   *  de la redirection de la banque (finition SCA, incrément 2). */
+  integrateurRetour(code: string, session: string) {
+    return this.http.get(`${this.base}/connexions-bancaires/integrateur/retour?code=${encodeURIComponent(code)}&session=${encodeURIComponent(session)}`, { headers: this.headers() });
+  }
+  integrateurSynchroniser(connexionId: number, annee?: number) {
+    return this.http.post(`${this.base}/connexions-bancaires/integrateur/synchroniser`, annee ? { connexionId, annee } : { connexionId }, { headers: this.headers() });
+  }
   banqueConnexions() { return this.http.get(`${this.base}/banque/connexions`, { headers: this.headers() }); }
   creerBanqueConnexion(body: any) { return this.http.post(`${this.base}/banque/connexions`, body, { headers: this.headers() }); }
   synchroniserConnexion(id: number, annee?: number) { return this.http.post(`${this.base}/banque/connexions/${id}/synchroniser`, annee ? { annee } : {}, { headers: this.headers() }); }
