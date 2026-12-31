@@ -58,7 +58,6 @@ Application comptable SaaS TPE/PME (PCG français). Front **Angular 18** (`app/w
 
 1. **Étapes 2–7** : migration des **routes par domaine** vers `src/routes/` — étape 1 « modules simples » **terminée** (PR #49–#52), **exports + cluster PDF livrés** (PR #53), **étape 2 terminée** (auth, referentiels, organisation livrés) + **étape 3 terminée** (od et tableaux-de-bord livrés) + **étape 4 terminée** (flux, banque et connexions-bancaires livrés) + **étape 5 terminée** (pieces livré) + **étape 6 terminée** (ecritures livré) + **étape 7 terminée** (etats, cloture-reste et factures livrés) — **tous les domaines sont extraits**, il ne reste que /health en route directe. **Un domaine par PR**, avec **tests de caractérisation AVANT** chaque déplacement (pattern : `tests/caracterisation-<domaine>.test.ts`), suite complète avant/après. Ordre de risque croissant.
 2. **Finition (étape 8)** : nettoyer les commentaires-marqueurs « routes extraites dans… » dans `server.ts`, qui est déjà réduit à ~126 lignes (bootstrap : middlewares globaux + montage des 17 routeurs + /health + listen + `export default app`) — cible ~80–100 lignes. Vérification finale : suite complète + build + revue du diff.
-2. **Finition** : nettoyer les commentaires-marqueurs « déplacé dans… », `server.ts` réduit au bootstrap (~80–100 lignes).
 
 ## 5. GOTCHAS TECHNIQUES CRITIQUES (à connaître impérativement)
 
