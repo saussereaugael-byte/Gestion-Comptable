@@ -638,3 +638,14 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Vérifications** : suite complète **591/591** sur base vierge (587 + 4), `tsc --noEmit`
   OK. STD passée en **v2.32**. Note exploitation : derrière un tunnel, régler
   `trust proxy` pour compter par IP client réelle.
+- **31/12/2026 — P0 durcissement sécurité, F6 traversée de répertoire (PR à venir)** :
+  `serveur_statique.py::_fichier` bloquait `..` mais pas les lettres de lecteur Windows :
+  `GET /C:/...` → `os.path.join(DIST, "C:\\...")` absolu → lecture de fichier arbitraire
+  une fois exposé. **Fuite démontrée en live avant correctif** via le nouvel outil
+  `app/verifier-securite-statique.py` (statut 200 + contenu du fichier témoin hors DIST).
+  Correctif : `realpath` + confinement par préfixe sous DIST (`normcase` pour la casse
+  Windows), couvre UNC et liens symboliques sortants ; le contrôle `..` existant est
+  conservé. **Vérifications** : outil passé de FAIL (fuite) à 4/4 PASS ; smoke test sur
+  le vrai DIST : `GET /` → 200, `GET /C:/Windows/win.ini` → 403. STD passée en **v2.33**.
+  L'outil est commité pour servir de contrôle go/no-go répétable avant exposition
+  (docs/mise-en-production-mvp-local.md §5).
