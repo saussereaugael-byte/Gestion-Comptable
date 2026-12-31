@@ -69,7 +69,7 @@ erDiagram
   CLE_API {
     int id PK
     int societe_id FK
-    string service
+    string service "IA/BANQUE/FACTURATION/EDI + BANQUE_INTEGRATEUR (v1.22)"
   }
   AUDIT_LOG {
     int id PK
@@ -92,6 +92,8 @@ erDiagram
   CONNEXION_BANQUE {
     int id PK
     int societe_id
+    string referenceExterne "nullable — id compte chez l'intégrateur (BAN-19/20, v1.22)"
+    string sessionIntegrateur "nullable — session de consentement (BAN-22, v1.22)"
   }
   MODELE_OD {
     int id PK
@@ -178,11 +180,11 @@ erDiagram
 | `PIECE` | id | ecriture_id → ECRITURE (nullable, rattachement principal), flux_id → FLUX_BANCAIRE (nullable), societe_id → SOCIETE | empreinte (anti-doublon SHA-256) |
 | `PIECE_ECRITURE` | (piece_id, ecriture_id) | piece_id → PIECE, ecriture_id → ECRITURE | rattachement one-to-many pièce → écritures (JUS-20, justificatif commun) — coexiste avec `PIECE.ecriture_id` |
 | `REGLE_AFFECTATION` | id | societe_id → SOCIETE | — |
-| `CLE_API` | id | societe_id → SOCIETE | (societe_id, service) UNIQUE |
+| `CLE_API` | id | societe_id → SOCIETE | (societe_id, service) UNIQUE ; **v1.22** : service étendu à `BANQUE_INTEGRATEUR` (URL + clé API de l'intégrateur en JSON chiffré dans `valeurChiffree` — BAN-19/CFG-05) |
 | `AUDIT_LOG` | id | utilisateur_id → UTILISATEUR (nullable) | — |
 | `TRANCHE_IS` | id | — (paramètre légal national, sans FK société — HIS-11) | (anneeApplication, ordre) UNIQUE ; index anneeApplication |
 | `FLUX_BANCAIRE` | id | societe_id → SOCIETE, ecriture_id → ECRITURE (nullable) | — |
-| `CONNEXION_BANQUE` | id | societe_id → SOCIETE | — |
+| `CONNEXION_BANQUE` | id | societe_id → SOCIETE | **v1.22 (spécifié SFD, application `schema.prisma` + migration au chantier connecteur BAN-19…22)** : colonnes nullables `referenceExterne` (id du compte chez l'intégrateur, requis pour la synchronisation BAN-20) et `sessionIntegrateur` (session de consentement en cours, BAN-22) ; index sur `referenceExterne` |
 | `MODELE_OD` | id | societe_id → SOCIETE | — |
 | `PROFIL_REGULARISATION` | id | societe_id → SOCIETE | (societe_id, nom) UNIQUE |
 | `FACTURE` | id | societe_id → SOCIETE | (societe_id, numero) UNIQUE |

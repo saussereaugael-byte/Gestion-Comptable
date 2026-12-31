@@ -8,7 +8,7 @@ Maquettes HTML statiques des écrans de l'application comptable TPE/PME, conform
 - `assets/theme-printemps.css`, `theme-ete.css`, `theme-automne.css` — surcouches des 3 autres saisons (variables uniquement)
 - `assets/theme-saison.js` — applique le visuel de la saison courante selon la date du jour + **switch de thème en haut à droite de chaque page** (choix persisté, « Auto » par défaut)
 - `index.html` — galerie des maquettes
-- `01` à `14` — un écran par module fonctionnel
+- `01` à `18` — un écran par module fonctionnel
 
 ## Visuels saisonniers (4 thèmes, tous conformes RGAA AA)
 
@@ -42,6 +42,7 @@ Contrastes WCAG mesurés ≥ 4,5:1 (texte) / ≥ 3:1 (composants) pour les 4 pal
 | `15-organisation.html` | Page **Organisation** (SFD §6.12 v1.10, ORG-01…06) — **seule page** (depuis la v1.11) portant les informations société + récupération auto SIRET/SIREN + utilisateur actif (ORG-01/02), **lecture seule** du guide de comptabilité interne (ORG-03), normes comptables applicables (ORG-04, ex-CFG-09) et tableau des **droits & rôles** avec édition des rôles par le dirigeant (rôle CLÔTURE) (ORG-05) |
 | `16-compte-de-resultats-export.html` | Export PDF « Compte de résultats » — comparatif N/N-1, formalisme maquette de restitution |
 | `17-etats-bilan-complet.html` | **Volet Bilan détaillé** (niveau compte, comme le CR) + exports **Bilan (PDF/CSV)** et **« Bilan + Résultat »** (un seul PDF multi-sections, défaut année page + N-1, `annees=` pour plusieurs bilans), PDF rendus dans le **visuel saisonnier actif** de l'utilisateur |
+| `18-connexion-bancaire-integrateur.html` | **Intégrateur bancaire universel multi-établissements** (SFD §6.5 v1.22, BAN-19…22) : choix du mode de connexion (intégrateur universel / connecteurs natifs Qonto-Shine / mode dégradé universel), **catalogue des banques PSD2** avec recherche, session de consentement SCA et **URL de retour HTTPS publique** (tunnel, DEP-02), comptes connectés via l'intégrateur |
 
 ## Accessibilité (RGAA v4.1.2, niveau AA)
 
