@@ -1,6 +1,6 @@
 import crypto from "crypto";
 
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 
 import { chiffrer, dechiffrer } from "../chiffrement";
 
@@ -11,8 +11,6 @@ import { normaliserTiers } from "./affectation.service";
 import { LigneCsvBancaire, persisterLignesBancaires } from "./csv-bancaire.service";
 import { rattacherVirementsInternes } from "./banque.service";
 import { lireCleIA } from "./ia.service";
-
-const prisma = new PrismaClient();
 
 /**
  * Connecteurs bancaires natifs Qonto / Shine (BAN-01/02/03/10).

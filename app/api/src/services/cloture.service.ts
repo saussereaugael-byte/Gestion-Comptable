@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { balance, creerEcriture, validerEcriture, audit, LigneInput, PREFIXE_LIBELLE_SOLDATION_CLOTURE, PREFIXE_LIBELLE_SOLDATION_ANNEE, MARQUEUR_RAN_CLOTURE_ANNEE } from "./compta.service";
-
-const prisma = new PrismaClient();
 
 const parseDate = (d: string) => {
   const [j, m, a] = d.split("/").map(Number);

@@ -1,10 +1,8 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { audit } from "./compta.service";
 import { compteDeResultat, bilan } from "./cloture.service";
 import { parametreTva, TVA_INACTIVE } from "./tva.service";
 import { genererPdf } from "./pdf.service";
-
-const prisma = new PrismaClient();
 
 /**
  * Télétransmission EDI des formulaires fiscaux annuels (SFD §6.9, EDI-01…09).

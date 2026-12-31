@@ -1,9 +1,7 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { annulerEcriture, creerEcriture, LigneInput } from "./compta.service";
 
 import { aCleIA, suggestionAffectationIA } from "./ia.service";
-
-const prisma = new PrismaClient();
 
 /**
  * Suggestion d'affectation (MVP : déterministe, fondée sur les règles de la société

@@ -1,7 +1,5 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 import { audit } from "./compta.service";
-
-const prisma = new PrismaClient();
 
 /**
  * TVA activable / désactivable + déclarations (SFD §6.7, TVA-01…06).

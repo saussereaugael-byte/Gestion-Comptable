@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../http/prisma";
 
 /**
  * Export FEC (NF Z 42-020 / art. A.47 A-1 LPF) pour un exercice — écritures validées uniquement.

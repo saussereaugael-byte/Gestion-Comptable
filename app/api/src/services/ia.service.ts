@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../http/prisma";
 
 import { dechiffrer } from "../chiffrement";
 
@@ -16,8 +16,6 @@ import { dechiffrer } from "../chiffrement";
  * `chatIA` ; en l'absence de clé ou si l'appel échoue, l'appelant retombe en mode
  * dégradé (mock déterministe) avec un avertissement.
  */
-
-const prisma = new PrismaClient();
 
 export interface CleIA {
   apiKey: string;

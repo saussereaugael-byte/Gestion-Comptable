@@ -104,7 +104,10 @@ Estimation : 8 étapes, chacune à valider par la suite de tests (359 tests) et 
 
 ## 5. Chantier connexe (optionnel, à part)
 
-**Singleton Prisma** : créer `http/prisma.ts` exportant une instance unique et la consommer partout (server, services, tests). Bénéfices : fin des multiples `new PrismaClient()`, `$disconnect()` centralisé. À planifier séparément car il touche aux services et aux tests, au-delà du seul découpage de `server.ts`.
+**Singleton Prisma** : `http/prisma.ts` exporte une instance unique, consommée partout (server, routeurs, services). Bénéfices : fin des multiples `new PrismaClient()`, `$disconnect()` centralisé.
+
+- **Services : FAIT** — les 17 services consomment le singleton (remplacement mécanique de `new PrismaClient()` par `import { prisma } from "../http/prisma"`, comportement strictement identique : mêmes options par défaut, instanciation au chargement du module ; `tsc` OK, 583/583 tests verts avant/après, diff limité aux imports + suppression des instanciations).
+- **Tests : volontairement inchangés** — les 56 fichiers de tests gardent leur propre client (isolation vitest par fichier, `$disconnect()` en afterAll) ; une extension au singleton des tests resterait optionnelle et plus risquée.
 
 ## 6. Hors périmètre de ce plan
 
@@ -573,3 +576,16 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **Chantier 4 terminé** : 1 912 → 77 lignes, 125 routes extraites dans 17 routeurs
   métier + socle `http/` (prisma singleton, helpers, middlewares), 583 tests dont
   216 de caractérisation écrits AVANT chaque déplacement.
+- **31/12/2026 — Chantier connexe §5, singleton Prisma dans les services (PR à venir)** :
+  les 17 services (`src/services/*.service.ts`) n'instancient plus leur propre client :
+  `import { PrismaClient } from "@prisma/client";` + `const prisma = new PrismaClient();`
+  remplacés par `import { prisma } from "../http/prisma";` (instance partagée créée à
+  l'étape 0). Cas particulier `pieces.service.ts` : l'import de type `Piece` est conservé
+  (`import { Piece } from "@prisma/client";`). Transformation par script à octets préservés
+  hors les lignes d'import/instanciation, fins de ligne mixtes (CRLF/LF) préservées par
+  fichier. **Vérifications** : `new PrismaClient()` ne subsiste que dans `http/prisma.ts`
+  (le singleton lui-même) ; 17 imports singleton ; aucun `PrismaClient` restant dans les
+  services ; `tsc --noEmit` OK ; **583/583 tests verts AVANT et APRÈS** sur base vierge ;
+  diff 17 fichiers, +18/−51 (imports + suppressions d'instanciations uniquement). Tests
+  inchangés (56 fichiers gardent leurs clients propres : isolation vitest, `$disconnect()`
+  en afterAll). STD passée en **v2.29**.

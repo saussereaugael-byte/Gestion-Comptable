@@ -1,7 +1,5 @@
 import { createHash } from "crypto";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../http/prisma";
 
 /**
  * Import des exports bancaires annualisés au format CSV (mode dégradé, CDC §2.5 / SFD BAN).

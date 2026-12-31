@@ -1,6 +1,4 @@
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../http/prisma";
 
 /**
  * JUS — SFD §6.14 (JUS-10/11, RG9) + v1.11 (JUS-26/27/28) + v1.12 (JUS-16/17).
