@@ -498,7 +498,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   vierge (552 + 11 caractérisation) ; `tsc --noEmit` OK dans les deux états.
   `server.ts` : 309 → 258 lignes (12 routes restantes). STD passée en **v2.25**.
   Reste : étape 7 (2/3 cloture-reste, 3/3 factures) puis finition.
-- **31/12/2026 — Étape 7 (2/3), domaine Clôture (reste) (PR à venir)** : les 3 routes
+- **31/12/2026 — Étape 7 (2/3), domaine Clôture (reste) (PR #65)** : les 3 routes
   de clôture restantes rejoignent le routeur **existant** `src/routes/cloture.ts`
   (barème IS, étape 1) — POST /exercices/:id/cloturer (HIS-06/03/04, avec contrôle
   JUS-33 et garde-fou dateCloture), POST /exercices/:id/cloturer-annee (HIS-10),
