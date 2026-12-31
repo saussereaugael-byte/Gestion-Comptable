@@ -42,7 +42,7 @@ router.put("/cles/:service", authMiddleware, requireRole("CLOTURE"), async (req:
 // ---------- DOC-07 : statut des clés API (clé IA requise par la SFD CFG-02) ----------
 router.get("/cles/statut", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
   const cles = await prisma.cleApi.findMany({ where: { societeId: req.user!.societeId }, select: { service: true } });
-  const services = ["IA", "BANQUE", "FACTURATION", "EDI"];
+  const services = ["IA", "BANQUE", "BANQUE_INTEGRATEUR", "FACTURATION", "EDI"]; // BANQUE_INTEGRATEUR : P1 lot 2 (CFG-05 étendu, BAN-19)
   const presentes: Record<string, boolean> = {};
   for (const sv of services) presentes[sv] = cles.some((c) => c.service === sv);
   res.json({ iaRequise: true, services: presentes, avertissement: presentes.IA ? null : "Clé API IA non configurée (SFD CFG-02) : les suggestions IA restent en mode mock" });

@@ -4,6 +4,9 @@ import { AuthRequest, authMiddleware, requireRole } from "../auth";
 import {
   listerFournisseurs, enregistrerIdentifiants, supprimerIdentifiants, testerConnexion, synchroniserFournisseur, rapatrierViaConnecteurStudio, anneesDisponiblesStudio, fournisseurValide,
 } from "../services/banque-connecteurs.service";
+import {
+  catalogueBanques, initierConsentement, finaliserConsentement,
+} from "../services/integrateur.service";
 
 /**
  * Routes Connexions bancaires réelles Qonto / Shine (BAN-01/02/03/10, BAN-17/18) —
@@ -30,6 +33,51 @@ const router = Router();
 
 router.get("/connexions-bancaires", authMiddleware, async (req: AuthRequest, res) => {
   res.json(await listerFournisseurs(req.user!.societeId));
+});
+
+// ---------- P1 lot 2 : intégrateur bancaire universel (BAN-19…22, STD §9.6) ----------
+// Chemin littéral « integrateur » : aucune collision avec /:fournisseur/* — les routes
+// paramétrées ci-dessous exigent des seconds segments littéraux (tester, synchroniser,
+// charger-ia, annees-disponibles) et fournisseurValide rejette tout id hors QONTO/SHINE.
+router.get("/connexions-bancaires/integrateur/banques", authMiddleware, async (req: AuthRequest, res) => {
+  try {
+    res.json(await catalogueBanques(req.user!.societeId));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: (err as any).code ?? "ECHEC_CATALOGUE_INTEGRATEUR", message: (err as Error).message });
+  }
+});
+
+router.post("/connexions-bancaires/integrateur/sessions", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
+  try {
+    const banqueId = String(req.body?.banqueId ?? "").trim();
+    if (!banqueId) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "banqueId requis (identifiant de l'établissement dans le catalogue)" });
+    }
+    const iban = req.body?.iban ? String(req.body.iban) : undefined;
+    res.json(await initierConsentement(req.user!.societeId, banqueId, req.user!.id, iban));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: (err as any).code ?? "ECHEC_SESSION_INTEGRATEUR", message: (err as Error).message });
+  }
+});
+
+// URL de retour PUBLIQUE (redirection de la banque après consentement SCA, BAN-22) :
+// pas d'authMiddleware — la session (UUID state token in-devignable) fait office de
+// capability, même pattern que le callback OAuth2 Shine ; la connexion retrouvée porte
+// son societeId (filtrage multi-sociétés préservé). HTTPS via tunnel en mode exposé (DEP-02).
+router.get("/connexions-bancaires/integrateur/retour", async (req: AuthRequest, res) => {
+  try {
+    const code = String(req.query.code ?? "").trim();
+    const session = String(req.query.session ?? "").trim();
+    if (!code || !session) {
+      return res.status(400).json({ code: "BAD_REQUEST", message: "code et session requis (paramètres de l'URL de retour)" });
+    }
+    res.json(await finaliserConsentement(code, session));
+  } catch (err) {
+    const st = (err as any).status ?? 422;
+    res.status(st).json({ code: (err as any).code ?? "ECHEC_RETOUR_INTEGRATEUR", message: (err as Error).message });
+  }
 });
 
 router.put("/connexions-bancaires/:fournisseur", authMiddleware, requireRole("CLOTURE"), async (req: AuthRequest, res) => {
