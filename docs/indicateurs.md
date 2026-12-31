@@ -3,7 +3,7 @@
 > Chantier 3 (docs/revue-chantiers.md) : harmoniser les chiffres de la documentation.
 > Ce document est la **source de vérité** pour les compteurs structurels cités dans les
 > documents de présentation (README.md, app/README.md, AGENTS.md, docs/modeles/README.md).
-> État mesuré le 31/12/2026 sur `main` (après PR #78). Chaque indicateur précise sa
+> État mesuré le 31/12/2026 sur `main` (après PR #79). Chaque indicateur précise sa
 > **définition**, sa **source** et la **commande de vérification** pour le recalculer.
 >
 > Règle : les documents d'**état courant** citent ces valeurs (ou renvoient ici) ; les
@@ -15,8 +15,8 @@
 | Indicateur | Définition | Valeur | Source | Commande de vérification |
 | --- | --- | --- | --- | --- |
 | Modèles Prisma | Nombre de blocs `model` dans le schéma | **22** | `app/api/prisma/schema.prisma` | `grep -cE "^model " app/api/prisma/schema.prisma` |
-| Fichiers de tests API | Nombre de `*.test.ts` dans `app/api/tests/` | **66** | `app/api/tests/` | `ls app/api/tests/*.test.ts \| wc -l` |
-| Tests API (assertions) | Nombre de tests exécutés par Vitest | **622** | suite Vitest | `cd app/api && DATABASE_URL="file:./test.db" npx vitest run` (colonne « Tests ») |
+| Fichiers de tests API | Nombre de `*.test.ts` dans `app/api/tests/` | **67** | `app/api/tests/` | `ls app/api/tests/*.test.ts \| wc -l` |
+| Tests API (assertions) | Nombre de tests exécutés par Vitest | **630** | suite Vitest | `cd app/api && DATABASE_URL="file:./test.db" npx vitest run` (colonne « Tests ») |
 | Maquettes HTML | Fichiers `.html` dans `maquettes/` | **19** (18 numérotées + `index.html`) | `maquettes/` | `ls maquettes/*.html \| wc -l` |
 | Écrans front (routes) | Nombre de routes déclarées dans le routeur Angular | **21** | `app/web/src/app/app.routes.ts` | `grep -cE "path:" app/web/src/app/app.routes.ts` |
 
@@ -25,9 +25,9 @@
 | Document | Emplacement | Indicateur(s) cité(s) | Action |
 | --- | --- | --- | --- |
 | `docs/modeles/README.md` | § source de vérité | modèles | aligné sur 22 |
-| `AGENTS.md` (projet) | § lecture IA, § architecture, § tests | modèles, fichiers de tests | aligné sur 22 / 66 |
+| `AGENTS.md` (projet) | § lecture IA, § architecture, § tests | modèles, fichiers de tests | aligné sur 22 / 67 |
 | `README.md` | § front, § arborescence | écrans, maquettes | aligné sur 21 / 19 |
-| `app/README.md` | § tests | tests API | aligné sur 622 |
+| `app/README.md` | § tests | tests API | aligné sur 630 |
 
 ## Point d'hygiène migrations — RÉSOLU (30/12/2026)
 
