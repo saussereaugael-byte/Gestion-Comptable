@@ -624,7 +624,7 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   avant, verts après. **Vérifications** : suite complète **587/587** sur base vierge
   (583 + 4), `tsc --noEmit` OK, vérification live `netstat` → `127.0.0.1:5199 LISTENING`.
   STD passée en **v2.31**. Références : STD §9.7, `docs/mise-en-production-mvp-local.md` §3 (F7).
-- **31/12/2026 — P0 durcissement sécurité, F1 rate-limiting auth (PR à venir)** : aucun
+- **31/12/2026 — P0 durcissement sécurité, F1 rate-limiting auth (PR #72)** : aucun
   rate-limiting n'existait (force brute possible sur login/TOTP une fois exposé).
   Correctif : `limiteurDebit()` dans `src/http/rate-limit.ts` (factory express-rate-limit
   8.7.6 — dépendance ajoutée, package-lock à jour pour `npm ci` en CI ; défaut 100
