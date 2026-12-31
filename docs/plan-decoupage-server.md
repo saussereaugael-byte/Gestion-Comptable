@@ -664,3 +664,18 @@ En pratique, les étapes 0–1 de ce plan (socle `http/` + modules simples) peuv
   **596/596** sur base vierge (591 + 5), `tsc --noEmit` OK. STD passée en **v2.34**.
   Reste opérationnel : renseigner l'URL du tunnel dans `.env` (étape 9 du plan de
   production).
+- **31/12/2026 — P0 durcissement sécurité, F3 2FA TOTP obligatoire en mode exposé
+  (PR à venir)** : la 2FA était optionnelle (totpSecret nullable, code exigé « si
+  activé ») — compromission par mot de passe seul possible une fois exposé. Correctif :
+  `totpObligatoire()` ajouté à `src/http/exposition.ts` (env `TOTP_OBLIGATOIRE=true`,
+  orthogonal à MODE_EXPOSE pour permettre l'enrôlement en local avant exposition —
+  DEP-03) ; garde au login dans `routes/auth.ts` (compte SANS TOTP → 403
+  `TOTP_OBLIGATOIRE`, message renvoyant à l'enrôlement local) et garde sur
+  `POST /auth/totp/desactiver` (désactivation interdite → 403 `TOTP_OBLIGATOIRE`).
+  Tests écrits AVANT : `tests/exposition-totp.test.ts` (5 tests : parsing, refus
+  login sans TOTP sous obligation, dev local préservé, flux TOTP existant préservé
+  sous obligation, garde désactivation dans les deux sens) — 3 rouges avant
+  (comportements nouveaux), 2 verts (comportements préservés), 5 verts après.
+  **Vérifications** : suite complète **601/601** sur base vierge (596 + 5),
+  `tsc --noEmit` OK. STD passée en **v2.35**. Note : la variable retenue est
+  `TOTP_OBLIGATOIRE` (les docs disaient `2FA_OBLIGATOIRE` — alignées).
