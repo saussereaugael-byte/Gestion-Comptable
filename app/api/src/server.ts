@@ -7,17 +7,13 @@ import {
 import { antiCsrf, middlewareCors, parseurJson } from "./http/middlewares";
 import { AuthRequest, authMiddleware, requireRole } from "./auth";
 import { creerEcriture, validerEcriture, annulerEcriture, devaliderEcriture, modifierEcriture, balance, grandLivre, lettrerLignes, listerLettrage, audit, EcritureInput } from "./services/compta.service";
-import {
-  deposerPiece, listerPieces, pieceDeLaSociete, rattacherPiece, supprimerPiece,
-  metaPiece, cheminAbsolu, ErreurDoublon, ErreurTaille, TAILLE_MAX_PIECE,
-} from "./services/pieces.service";
+import { pieceDeLaSociete } from "./services/pieces.service";
 import { compteDeResultat, bilan, sig, comparaison, cloturerExercice, cloturerAnnee, deverrouillerExercice } from "./services/cloture.service";
 import { cleDate } from "./services/csv-bancaire.service";
 import { creerFacture, listerFactures, emettreFacture, cycleFacture, conformite, relancerRejet, recevoirFactureFournisseur, comptabiliserFacture, factureDeLaSociete } from "./services/fe.service";
 import { ocrImage } from "./services/ocr.service";
 import {
-  recalculerStatutJustification, recalculerJustificationsPiece,
-  compteursJustification, nonJustifieesExercice,
+  recalculerStatutJustification, nonJustifieesExercice,
 } from "./services/justification.service";
 import banqueOauthRouter from "./routes/banque-oauth";
 import tvaRouter from "./routes/tva";
@@ -33,6 +29,7 @@ import tableauxDeBordRouter from "./routes/tableaux-de-bord";
 import fluxRouter from "./routes/flux";
 import banqueRouter from "./routes/banque";
 import connexionsBancairesRouter from "./routes/connexions-bancaires";
+import piecesRouter from "./routes/pieces";
 
 const app = express();
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
@@ -226,141 +223,8 @@ app.use("/api/v1", fluxRouter);
 
 // Règles d'affectation : routes extraites dans routes/referentiels.ts (chantier 4, étape 2)
 
-// ---------- Pièces justificatives (AFF-06/08/11, BAN-08/12) ----------
-app.post("/api/v1/pieces", authMiddleware, express.raw({ type: "*/*", limit: `${Math.ceil(TAILLE_MAX_PIECE / 1024 / 1024) + 1}mb` }), async (req: AuthRequest, res) => {
-  try {
-    const nom = String(req.query.nom ?? "document");
-    const type = String(req.headers["content-type"] ?? "application/octet-stream");
-    const fluxId = req.query.fluxId ? Number(req.query.fluxId) : undefined;
-    const ecritureId = req.query.ecritureId ? Number(req.query.ecritureId) : undefined;
-    const categorie = req.query.categorie ? String(req.query.categorie) : undefined; // BAN-13/14 : FACTURE | RELEVE
-    // Chantier 1 FEC : date métier du document (JJ/MM/AAAA), optionnelle — alimente PieceDate.
-    const datePiece = req.query.datePiece ? String(req.query.datePiece) : undefined;
-    if (datePiece && !/^\d{2}\/\d{2}\/\d{4}$/.test(datePiece)) {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "datePiece au format JJ/MM/AAAA requis" });
-    }
-    if (!fluxId && !ecritureId && !categorie) {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "fluxId, ecritureId ou categorie requis" });
-    }
-    const contenu = Buffer.isBuffer(req.body) ? req.body : Buffer.from(req.body ?? "");
-    if (contenu.length === 0) {
-      return res.status(400).json({ code: "BAD_REQUEST", message: "contenu vide" });
-    }
-    const piece = await deposerPiece({
-      societeId: req.user!.societeId,
-      utilisateurId: req.user!.id,
-      nom,
-      type,
-      contenu,
-      fluxId,
-      ecritureId,
-      categorie,
-      datePiece,
-    });
-    await recalculerJustificationsPiece(piece.id); // RG9 (JUS-11)
-    res.status(201).json({ piece: metaPiece(piece) });
-  } catch (err) {
-    if (err instanceof ErreurDoublon) {
-      return res.status(409).json({
-        code: "DOUBLON",
-        message: err.message,
-        piece: { id: err.piece.id, nom: err.piece.nom, empreinte: err.piece.empreinte },
-      });
-    }
-    if (err instanceof ErreurTaille) {
-      return res.status(413).json({ code: "TROP_GROS", message: err.message, maxOctets: TAILLE_MAX_PIECE });
-    }
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.get("/api/v1/pieces", authMiddleware, async (req: AuthRequest, res) => {
-  const tri = String(req.query.tri ?? "");
-  const pieces = await listerPieces(req.user!.societeId, {
-    fluxId: req.query.fluxId ? Number(req.query.fluxId) : undefined,
-    ecritureId: req.query.ecritureId ? Number(req.query.ecritureId) : undefined,
-    categorie: req.query.categorie ? String(req.query.categorie) : undefined,
-  });
-  // JUS-16 (v1.12) : classement par exercice et ordre chronologique du bac de pièces
-  if (tri === "exercice,date") {
-    const brut = await prisma.piece.findMany({
-      where: { societeId: req.user!.societeId },
-      include: { ecriture: { include: { exercice: true } } },
-      orderBy: { createdAt: "asc" },
-    });
-    brut.sort((a, b) => (a.ecriture?.exercice?.annee ?? 0) - (b.ecriture?.exercice?.annee ?? 0) || a.createdAt.getTime() - b.createdAt.getTime());
-    return res.json({ pieces: brut.map(metaPiece) });
-  }
-  res.json({ pieces: pieces.map(metaPiece) });
-});
-
-// JUS-16 (v1.12) : vue depuis la pièce — liste des écritures rattachées (lien bidirectionnel)
-app.get("/api/v1/pieces/:id/ecritures", authMiddleware, async (req: AuthRequest, res) => {
-  const p = await prisma.piece.findUnique({
-    where: { id: Number(req.params.id) },
-    include: { ecriture: { include: { exercice: true } }, ecritures: { include: { exercice: true } } },
-  });
-  if (!p || p.societeId !== req.user!.societeId) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
-  const map = new Map<number, any>();
-  if (p.ecriture) map.set(p.ecriture.id, p.ecriture);
-  for (const e of p.ecritures) map.set(e.id, e);
-  res.json({ ecritures: [...map.values()] });
-});
-
-// JUS-25 (v1.11/1.12) : rattachement one-to-many d'un justificatif commun à de nouvelles écritures
-app.post("/api/v1/pieces/:id/ecritures", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const ids: number[] = Array.isArray(req.body?.ecritureIds) ? req.body.ecritureIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];
-    if (!ids.length) return res.status(400).json({ code: "BAD_REQUEST", message: "ecritureIds (tableau non vide) requis" });
-    const p = await pieceDeLaSociete(Number(req.params.id), req.user!.societeId);
-    if (!p) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
-    const ecritures = await prisma.ecriture.findMany({ where: { id: { in: ids }, exercice: { societeId: req.user!.societeId } } });
-    if (ecritures.length !== ids.length) return res.status(403).json({ code: "FORBIDDEN", message: "Écriture introuvable ou d'une autre société" });
-    for (const e of ecritures) {
-      await prisma.piece.update({ where: { id: p.id }, data: { ecritures: { connect: { id: e.id } } } });
-      await recalculerStatutJustification(e.id); // → JUSTIFIEE (JUS-21)
-    }
-    await audit(req.user!.id, "RATTACHEMENT_PIECE_COMMUNE", `piece:${p.id} ecritures:${ids.join(",")}`);
-    res.status(201).json({ piece: metaPiece(await pieceDeLaSociete(p.id, req.user!.societeId) as any) });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.get("/api/v1/pieces/:id", authMiddleware, async (req: AuthRequest, res) => {
-  const p = await pieceDeLaSociete(Number(req.params.id), req.user!.societeId);
-  if (!p) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
-  res.json({ piece: { ...metaPiece(p), texteExtrait: p.texteExtrait } });
-});
-
-app.get("/api/v1/pieces/:id/fichier", authMiddleware, async (req: AuthRequest, res) => {
-  const p = await pieceDeLaSociete(Number(req.params.id), req.user!.societeId);
-  const abs = p && cheminAbsolu(p);
-  if (!p || !abs) return res.status(404).json({ code: "NOT_FOUND", message: "Pièce introuvable" });
-  res.download(abs, p.nom);
-});
-
-app.post("/api/v1/pieces/:id/rattacher", authMiddleware, async (req: AuthRequest, res) => {
-  try {
-    const { fluxId, ecritureId } = req.body ?? {};
-    const p = await rattacherPiece(Number(req.params.id), req.user!.societeId, { fluxId, ecritureId }, req.user!.id);
-    await recalculerJustificationsPiece(p.id); // RG9 (JUS-11/14)
-    res.json({ piece: metaPiece(p) });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
-
-app.delete("/api/v1/pieces/:id", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  try {
-    const avant = await prisma.piece.findUnique({ where: { id: Number(req.params.id) } });
-    await supprimerPiece(Number(req.params.id), req.user!.societeId, req.user!.id);
-    if (avant) await recalculerJustificationsPiece(avant.id); // RG9 (détachement)
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(422).json({ code: "UNPROCESSABLE", message: (err as Error).message });
-  }
-});
+// ---------- Pièces justificatives (AFF-06/08/11, BAN-08/12) : routes extraites dans routes/pieces.ts (chantier 4, étape 5) ----------
+app.use("/api/v1", piecesRouter);
 
 // JUS-27 (v1.11) : dérogation manuelle de l'obligation de justificatif (versement d'associé)
 app.put("/api/v1/ecritures/:id/exoneration", authMiddleware, async (req: AuthRequest, res) => {
@@ -406,59 +270,7 @@ app.post("/api/v1/ecritures/justifier-selection", authMiddleware, async (req: Au
   }
 });
 
-// ---------- Justification des écritures : compteurs et lots de transmission (SFD §6.14) ----------
-// JUS-32 : compteurs du tableau de bord (écritures 512 non justifiées, pièces en attente de transmission)
-app.get("/api/v1/justificatifs/compteurs", authMiddleware, async (req: AuthRequest, res) => {
-  const exerciceId = req.query.exerciceId ? Number(req.query.exerciceId) : undefined;
-  if (exerciceId) {
-    const ex = await prisma.exercice.findUnique({ where: { id: exerciceId } });
-    if (!ex || ex.societeId !== req.user!.societeId) return res.status(403).json({ code: "FORBIDDEN", message: "Exercice d'une autre société" });
-  }
-  res.json({ compteurs: await compteursJustification(req.user!.societeId, exerciceId) });
-});
-
-// JUS-30/34 : lots de justificatifs à transmettre (A_TRANSMETTRE → TRANSMIS → ACCUSE_RECEPTION_RECU)
-app.get("/api/v1/justificatifs/lots", authMiddleware, async (req: AuthRequest, res) => {
-  const lots = await prisma.lotTransmission.findMany({
-    where: { societeId: req.user!.societeId },
-    orderBy: { id: "desc" },
-  });
-  res.json({ lots });
-});
-
-app.post("/api/v1/justificatifs/lots", authMiddleware, async (req: AuthRequest, res) => {
-  const nom = String(req.body?.nom ?? "").trim();
-  if (!nom) return res.status(400).json({ code: "BAD_REQUEST", message: "nom requis" });
-  const ecritureIds: number[] = Array.isArray(req.body?.ecritureIds) ? req.body.ecritureIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];
-  const pieceIds: number[] = Array.isArray(req.body?.pieceIds) ? req.body.pieceIds.map(Number).filter((n: number) => Number.isFinite(n)) : [];
-  const lot = await prisma.lotTransmission.create({
-    data: {
-      societeId: req.user!.societeId,
-      nom,
-      ecritureIds: JSON.stringify(ecritureIds),
-      pieceIds: JSON.stringify(pieceIds),
-      createdBy: req.user!.id,
-    },
-  });
-  await audit(req.user!.id, "CREATION_LOT_TRANSMISSION", `lot:${lot.id} nom:${nom}`);
-  res.status(201).json({ lot });
-});
-
-app.post("/api/v1/justificatifs/lots/:id/transmettre", authMiddleware, requireRole("VALIDATION", "CLOTURE"), async (req: AuthRequest, res) => {
-  const lot = await prisma.lotTransmission.findUnique({ where: { id: Number(req.params.id) } });
-  if (!lot || lot.societeId !== req.user!.societeId) return res.status(404).json({ code: "NOT_FOUND", message: "Lot introuvable" });
-  const accuse = req.body?.accuse ? String(req.body.accuse) : null;
-  const maj = await prisma.lotTransmission.update({
-    where: { id: lot.id },
-    data: {
-      statut: accuse ? "ACCUSE_RECEPTION_RECU" : "TRANSMIS",
-      envoyeLe: new Date().toLocaleString("fr-FR"),
-      accuse: accuse ?? lot.accuse,
-    },
-  });
-  await audit(req.user!.id, "TRANSMISSION_LOT", `lot:${lot.id} statut:${maj.statut}`);
-  res.json({ lot: maj });
-});
+// ---------- Justification des écritures : compteurs et lots de transmission (SFD §6.14) : routes extraites dans routes/pieces.ts (chantier 4, étape 5) ----------
 
 // ---------- Tableaux de bord : route extraite dans routes/tableaux-de-bord.ts (chantier 4, étape 3) ----------
 app.use("/api/v1", tableauxDeBordRouter);
