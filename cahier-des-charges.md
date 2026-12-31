@@ -160,10 +160,20 @@ Deux modes, **mêmes fonctionnalités** ; le mode de déploiement est un paramè
 - Passerelle EDI vers impots.gouv (espace professionnel ou partenaire EDI agréé)
 - Télédéclaration + télépaiement : datation, accusé de réception, suivi du statut (déposée, acceptée, rejetée)
 - Archivage des dépôts avec accusés de réception conservés
-- Mode dégradé : export EDI standard et/ou PDF téléversable manuellement
+- Mode dégradé : export EDI standard et/ou PDF téléversable manuellement, **et fichier de balance après inventaire pour préremplissage de la liasse sur le portail de l'administration fiscale** (voir subsection « Fichier de balance pour télédéclaration manuelle » ci-dessous)
 - Calendrier fiscal : rappels automatiques (déclaration de résultats dans les 3 mois de la clôture, TVA selon régime)
 - Circuit de validation expert-comptable de la liasse avant envoi
 - Cohérence avec le mode TVA désactivé : pas de génération des formulaires TVA
+
+#### Fichier de balance pour télédéclaration manuelle (portail de l'administration fiscale)
+
+- **Principe** : l'application génère, depuis la **balance après inventaire** de l'exercice clôturé (écritures validées, écritures d'inventaire incluses), un **fichier de balance exportable** destiné au portail de télédéclaration de l'administration fiscale (service en ligne de la liasse fiscale sur impots.gouv.fr, ex-**TELEDEC**) ; le portail **préremplit automatiquement les tableaux comptables** de la liasse (bilan, compte de résultat, immobilisations-amortissements, etc.) à partir de ce fichier — **sans ressaisie**.
+- **Formats visés** (aide officielle du portail) : formats de fichier « TELEDEC » des principaux logiciels du marché (Memsoft Oxygène, GTA-Pro) **ou formats TXT / CSV** ; cible prioritaire : un **format pivot TXT/CSV documenté** (séparateur paramétrable, colonnes minimales : numéro de compte, libellé, solde débit, solde crédit), le **mapping comptes PCG → rubriques de liasse étant réalisé par le portail** (pas de table de correspondance à maintenir dans l'application).
+- **Dépôt manuel** : l'utilisateur téléverse lui-même le fichier sur l'**espace dédié** du portail, y complète les rubriques non préremplies, valide et envoie la déclaration ; ce mode **ne transmet rien automatiquement** et ne stocke **aucun identifiant du portail**.
+- **Contrôles avant export** : exercice clôturé, équilibre débit = crédit de la balance, cohérence avec les états bilan / compte de résultat produits par l'application.
+- **Traçabilité** : export horodaté, tracé dans la piste d'audit.
+- **Articulation avec l'EDI** : ce mode manuel concrétise le **mode dégradé** (export téléversable) et complète la passerelle EDI-TDFC ; la norme cible pour la transmission par partenaire agréé reste le message **EDIFACT INFENT-DF** du cahier des charges **EDI-TDFC** (volumes I à IV, impots.gouv.fr, rubrique « Partenaire EDI »).
+- **Point à valider avant développement** : le layout exact attendu par le portail (ordre des colonnes, format des montants, encodage) et la liste des tableaux effectivement préremplis ne sont pas publiés dans l'aide officielle — à confirmer par essai sur le portail ou auprès de l'assistance avant de figer le format pivot.
 
 ### 2.9 Fonctionnalités transverses conservées
 
@@ -290,6 +300,7 @@ Deux modes, **mêmes fonctionnalités** ; le mode de déploiement est un paramè
 12. En tant qu'utilisateur expert, je veux déposer un seul justificatif commun (tableau d'amortissement d'un crédit, contrat d'assurance emprunteur) et le rattacher à toutes les écritures d'échéances concernées, afin que chaque ligne de remboursement ou prime du compte 512 soit justifiée par ce même document, avec le rapprochement échéancier prévu/constaté.
 13. En tant qu'utilisateur, je veux connecter le compte bancaire de **n'importe quel établissement** (néobanque, banque régionale, banque en ligne) via l'intégrateur universel, sans me soucier de l'hébergeur du compte.
 14. En tant qu'utilisateur, je veux héberger l'application **en local** (serveur + base locale) et y accéder depuis le web via un **tunnel HTTPS** sécurisé, en conservant mon authentification forte.
+15. En tant qu'utilisateur expert, je veux exporter ma **balance après inventaire** dans un format accepté par le portail de télédéclaration de l'administration fiscale (TXT/CSV ou format « TELEDEC »), la **déposer manuellement** sur l'espace dédié et y faire **préremplir les tableaux comptables de ma liasse fiscale** (bilan, compte de résultat, immobilisations-amortissements…) sans ressaisie.
 
 ---
 
