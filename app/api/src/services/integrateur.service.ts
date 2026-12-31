@@ -6,6 +6,9 @@ import { dechiffrer } from "../chiffrement";
 
 import { audit } from "./compta.service";
 
+import { LigneCsvBancaire, persisterLignesBancaires } from "./csv-bancaire.service";
+import { rattacherVirementsInternes } from "./banque.service";
+
 /**
  * Intégrateur bancaire universel multi-établissements (BAN-19…22, STD §9.6 lot 2) —
  * client provider-agnostic (type EnableBanking, ou équivalent Powens/Bridge/Tink).
@@ -183,4 +186,102 @@ export async function finaliserConsentement(code: string, session: string, utili
   }
   await audit(utilisateurId, "INTEGRATEUR_CONSENTEMENT_FINALISE", `banque:${enAttente.banque} comptes:${connexions.length}`);
   return { ok: true, connexions, consentementDu, consentementExpireLe };
+}
+
+// ---------- Lot 3 : synchronisation des écritures via l'intégrateur (RG10, BAN-16/18, BAN-07) ----------
+
+/**
+ * Normalise une transaction de l'intégrateur vers LigneCsvBancaire (même cible que le
+ * connecteur Studio — persisterLignesBancaires réutilise l'anti-doublon BAN-16).
+ * Tolérant sur les formes (bookingDate/valueDate/date, amount/montant, indicator/side).
+ * Retourne null si la date est illisible ou hors de l'année demandée (BAN-18).
+ */
+function normaliserTransactionIntegrateur(tx: any, ibanConnexion: string, annee?: number): LigneCsvBancaire | null {
+  const rawDate = String(tx?.bookingDate ?? tx?.valueDate ?? tx?.date ?? tx?.entryDate ?? "");
+  let date = "";
+  const mIso = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const mFr = rawDate.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (mIso) date = `${mIso[3]}/${mIso[2]}/${mIso[1]}`; // AAAA-MM-JJ → JJ/MM/AAAA
+  else if (mFr) date = `${mFr[1]}/${mFr[2]}/${mFr[3]}`;
+  else return null;
+  if (annee && !date.endsWith(`/${annee}`)) return null; // BAN-18 : filtre année aussi côté app
+  const brut = Number(tx?.montant ?? tx?.amount ?? 0);
+  const sens = String(tx?.creditDebitIndicator ?? tx?.side ?? tx?.sens ?? "").toUpperCase();
+  // Convention PCG du projet : montant signé, négatif = débit. CRDT/CREDIT → positif, DBIT/DEBIT → négatif.
+  const montant =
+    sens.startsWith("CRDT") || sens === "CREDIT" || sens === "C"
+      ? Math.abs(brut)
+      : sens.startsWith("DBIT") || sens === "DEBIT" || sens === "D"
+        ? -Math.abs(brut)
+        : brut; // déjà signé par le fournisseur
+  const reference = tx?.id ?? tx?.transactionId ?? tx?.reference ?? null;
+  return {
+    reference: reference ? String(reference) : null,
+    date,
+    libelle: String(tx?.remittanceInformation ?? tx?.label ?? tx?.description ?? tx?.libelle ?? "Opération bancaire"),
+    montant,
+    iban: String(tx?.iban ?? tx?.accountIban ?? tx?.account_iban ?? ibanConnexion),
+    pieceNom: null,
+    contrepartie: tx?.counterpartyName ?? tx?.debtorName ?? tx?.creditorName ?? tx?.contrepartie ?? null,
+  };
+}
+
+/**
+ * Synchronise les écritures d'une connexion intégrateur (RG10 : referenceExterne requis,
+ * connexion ACTIF) : GET /accounts/{referenceExterne}/transactions → normalisation →
+ * persisterLignesBancaires (anti-doublon BAN-16) → rattacherVirementsInternes (BAN-07).
+ * Filtre année BAN-18 passé à l'intégrateur (date_from/date_to) ET appliqué côté app.
+ */
+export async function synchroniserViaIntegrateur(
+  societeId: number,
+  connexionId: number,
+  utilisateurId?: number,
+  annee?: number,
+) {
+  const connexion = await prisma.connexionBanque.findFirst({ where: { id: connexionId, societeId } });
+  if (!connexion) {
+    throw Object.assign(new Error("Connexion bancaire introuvable"), { status: 404, code: "CONNEXION_INCONNUE" });
+  }
+  // RG10 : une connexion intégrateur n'est synchronisable que si referenceExterne est renseigné
+  if (!connexion.referenceExterne) {
+    throw Object.assign(
+      new Error("Connexion sans referenceExterne — finalisez d'abord le consentement SCA via l'intégrateur (BAN-22) ou utilisez le connecteur natif de la banque"),
+      { status: 422, code: "SYNCHRO_SANS_REFERENCE_EXTERNE" },
+    );
+  }
+  if (connexion.statut !== "ACTIF") {
+    throw Object.assign(
+      new Error(`Connexion non active (statut ${connexion.statut}) — renouvelez le consentement SCA (BAN-02)`),
+      { status: 422, code: "CONNEXION_NON_ACTIVE" },
+    );
+  }
+  const cfg = await configurationIntegrateur(societeId);
+  const query = annee ? `?date_from=${annee}-01-01&date_to=${annee}-12-31` : ""; // BAN-18
+  const res = await appelIntegrateur(cfg, `/accounts/${encodeURIComponent(connexion.referenceExterne)}/transactions${query}`);
+  const body: any = await res.json();
+  const brutes = listeDe(body, ["transactions", "entries", "items", "operations"]);
+  const lignes: LigneCsvBancaire[] = [];
+  for (const tx of brutes) {
+    const n = normaliserTransactionIntegrateur(tx, connexion.compteIban, annee);
+    if (n) lignes.push(n);
+  }
+  const { importes, doublons, dejaEnComptabilite, ids } = await persisterLignesBancaires(societeId, lignes);
+  const virementsInternes = await rattacherVirementsInternes(societeId, ids);
+  await prisma.connexionBanque.update({ where: { id: connexion.id }, data: { dernierRafraichissement: fmtDate(new Date()) } });
+  await audit(
+    utilisateurId,
+    "SYNCHRO_BANQUE",
+    `mode:INTEGRATEUR banque:${connexion.banque} connexion:${connexion.id} annee:${annee ?? "toutes"} importes:${importes} doublons:${doublons} dejaEnComptabilite:${dejaEnComptabilite} virementsInternes:${virementsInternes}`,
+  );
+  return {
+    mode: "INTEGRATEUR",
+    connexionId: connexion.id,
+    banque: connexion.banque,
+    annee: annee ?? null,
+    transactions: lignes.length,
+    importes,
+    doublons,
+    dejaEnComptabilite,
+    virementsInternes,
+  };
 }
