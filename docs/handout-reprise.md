@@ -132,3 +132,44 @@ Piste singleton Prisma dans les tests **écartée le 31/12/2026** : `isolate` vi
 Évolutions CDC intégrées le 31/12/2026 (propositions P1–P8 de `CDC_Travail.md`, fichier **local non versionné**) : **intégrateur bancaire universel multi-établissements** (type EnableBanking) et **déploiement local mono-utilisateur + tunnel HTTPS**. Déclinées dans SFD **v1.22** (BAN-19…22, CFG-05 étendu, nouveau §6.15 DEP-01…05), STD **v2.30** (nouveaux §6.4, §9.6, §9.7), MCD/MLD/MPD (évolution **appliquée au lot 1, PR #77** : `ConnexionBanque.referenceExterne`/`sessionIntegrateur`, `CleApi` service `BANQUE_INTEGRATEUR`), maquette **18** + index/README (compteur 19). Plan opérationnel : `docs/mise-en-production-mvp-local.md` (priorisation P0…P3, 12 étapes, failles F1…F12 à instruire avant exposition).
 
 Prochaines pistes (développement) : P0 durcissement sécurité avant toute exposition par tunnel — **F7 (PR #71), F1 (PR #72), F6 (PR #73), F2 (PR #74), F3 (PR #75) et F4 (PR #76) livrées** ; côté code P0 terminé ; restent opérationnels : `ORIGINES_AUTORISEES` obligatoire, 2FA obligatoire en mode exposé, cookie `Secure` paramétrable, traversée de répertoire à lettre de lecteur dans `serveur_statique.py`, API liée à 127.0.0.1, sauvegardes chiffrées — STD §9.7), puis **P1 connecteur intégrateur universel** (STD §9.6) — **côté API TERMINÉ (lots 1–3, PR #77/#78/#79)** ; incrément 2 front engagé — **chantier P1 TERMINÉ (API + front, PR #77 à #82)** ; prochaine action : **mise en production MVP local** — étapes 4–12 de `docs/mise-en-production-mvp-local.md` (base prod + .gitignore, .env exposé, 2FA, tunnel, go/no-go §5 dont **F13 SameSite** à instruire avec un établissement pilote). Détail et check-list : `docs/mise-en-production-mvp-local.md` §2 à §5.
+
+## 9. RAF au 31/12/2026 (soir) — handover de reprise
+
+**État figé** : `main` @ `eb914aa`, CI verte (3 checks), **632 tests / 67 fichiers**, STD **v2.42**, SFD v1.23. **Chantier P1 intégrateur universel TERMINÉ (API + front)** — PR #77 (schéma), #78 (client + routes consentement SCA), #79 (synchronisation RG10/BAN-16/18/07), #80 (front CFG-05), #81 (écran `/banque/integrateur`), #82 (finition SCA : retour 302 API pattern OAuth Shine, badges consentement, Reconnecter). P0 sécurité côté code terminé (PR #71–#76).
+
+### 9.1 RAF prioritaire — mise en production MVP local (guide `docs/mise-en-production-mvp-local.md`)
+
+1. **F5 — audit des secrets** : `JWT_SECRET` actuel 36 caractères ; créer `CLE_CHIFFREMENT_HEX` indépendante (64 caractères hex) dans `app/api/.env` ; vérifier qu'aucun secret ne fuite (logs, git, `git ls-files -v | grep ^S`).
+2. **F10 — sauvegardes** : procédure chiffrée (base + `data/pieces`) sur disque externe + **restauration testée**.
+3. **Étapes 4–12 du guide** : base `prod.db` + `.gitignore` (F12) ; `.env` de production (`MODE_EXPOSE=true`, `ORIGINES_AUTORISEES`, `TOTP_OBLIGATOIRE=true`, `COOKIE_SECURE=true`, `HOST=127.0.0.1`, `FRONT_URL` = URL publique du front, `INTEGRATEUR_URL_RETOUR=https://<tunnel>/api/v1/connexions-bancaires/integrateur/retour`, `RATE_LIMIT_*` si besoin) ; build front ; activation 2FA TOTP en local (étape 10) ; tunnel Cloudflare (étape 8) ; déclaration des URL de retour (étape 9) ; **go/no-go §5** (dont `python app/verifier-securite-statique.py`).
+4. **F13 — SameSite=Strict (nouveau, PR #82)** : le cookie `compta_token` n'est pas joint au retour cross-site de la banque ; l'activation SCA se fait côté serveur (endpoint public à state token) mais l'`authGuard` peut renvoyer vers /login après la redirection 302 → **instruire le comportement réel avec un établissement pilote avant ouverture** ; même limite théorique sur le flux OAuth Shine ; évaluer `SameSite=Lax` si le besoin est confirmé.
+5. **F11 — dépendance intégrateur tiers** : RGPD / DPA / durée de conservation à traiter contractuellement avant de connecter un compte réel.
+
+### 9.2 RAF développement (ultérieur, non priorisé)
+
+- Synchronisation automatique/quotidienne et rappels SCA par email.
+- Adaptation à un fournisseur réel (EnableBanking) — **configuration seule** (URL + clé CFG-05), le code est provider-agnostic (BAN-20).
+- Tests unitaires front en CI (karma absent de la CI actuelle ; porte front = `ng build` + revue).
+- Chantiers P2/P3 du CDC (TVA CA3/CA12 avancée, facturation électronique, EDI télédéclaration…).
+
+### 9.3 Gotchas appris le 31/12 (soir) — à connaître avant de coder
+
+- **Angular** : apostrophe **interdite** dans les expressions de template (`[attr.aria-label]` avec `l\'intégrateur` → erreur NG5002) : le `\'` du template literal TypeScript est consommé AVANT le parsing de l'expression Angular. Reformuler sans apostrophe.
+- **markdownlint** : un `|` non échappé dans une **cellule de table** → MD056 + cascade de MD038 (93 erreurs sur la ligne de version STD). Échapper en `\|` dans les tables uniquement.
+- **Cookie SameSite=Strict** : toute activation SCA/OAuth au retour d'une redirection cross-site doit se faire sur un **endpoint public protégé par state token**, puis redirection 302 vers le front (pattern retenu PR #82, identique au callback OAuth Shine).
+- **Clone partagé avec l'autre session** : toujours `test "$(git branch --show-current)" = "<branche>"` dans la MÊME chaîne que `git add/commit/push` ; ne jamais réécrire la branche `docs/teledec-balance-liasse` de l'autre session (docs Teledec EDI-10…13, en attente).
+- **Tests vitest** : chaque fichier autonome (`assurerSocleTest()` en `beforeAll`) ; suite complète sur base fraîche (`rm -f prisma/test.db*` + `prisma db push` + `vitest run`) ; `npx prisma generate` après tout changement de `schema.prisma` ; migration validée sur base jetable (`migrate deploy` puis `migrate diff` vide).
+- **EOL mixtes** : scripts Python en mode binaire avec normalisation CRLF↔LF et assertions `count==1` par remplacement (atomique par fichier) ; ancres copiées par grep/sed, jamais de mémoire ; ne jamais piper un exit code vers `tail`.
+
+### 9.4 Commandes essentielles (rappel)
+
+- Suite API : `cd app/api && rm -f prisma/test.db prisma/test.db-journal && DATABASE_URL="file:./test.db" npx prisma db push --skip-generate && DATABASE_URL="file:./test.db" npx vitest run`.
+- Compile : `cd app/api && npx tsc --noEmit` ; build front : `cd app/web && npm run build`.
+- Lint : `npx markdownlint-cli2 <fichiers> > /tmp/x.txt 2>&1; echo "exit=$?"`.
+- PR : branche depuis `origin/main` → `gh pr create --base main --head <branche>` → `gh pr checks <n> --watch --interval 20` → `gh pr merge <n> --merge --delete-branch=false` → commit docs post-merge sur `main` (compteurs + handout §3/en-tête/§8 + version STD) → vérifier CI main → supprimer la branche locale.
+- Suffixe de commit obligatoire : `Generated by Mistral Vibe.` + `Co-Authored-By: Mistral Vibe <vibe@mistral.ai>`.
+
+### 9.5 Fichiers locaux à NE PAS committer
+
+- `CDC_Travail.md` (racine, non versionné) et `app/api/server.log.bak-20261231-utf16` (untracked, autre session).
+- Ne jamais toucher `app/api/prisma/dev.db` ni `app/api/.env` (données réelles ; SIREN interdit `909130999` dans les tests).
