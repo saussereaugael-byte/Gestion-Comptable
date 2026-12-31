@@ -2,7 +2,7 @@
 
 > **Objet** : plan opérationnel pour mettre en production le MVP de l'application comptable en **usage local mono-utilisateur** (serveur local + SQLite), avec **exposition web par tunnel HTTPS** — indispensable pour les URL de retour OAuth2/SCA des connecteurs bancaires (Shine) et de l'**intégrateur universel type EnableBanking** (récupération des exports comptables).
 > **Références** : CDC §1.5 (modes de déploiement), SFD §6.15 (DEP-01…05) et §6.5 (BAN-19…22), STD §6.4 et §9.6/§9.7 (v2.30), MCD/MLD/MPD (évolution spécifiée v1.22).
-> **Date** : 31/12/2026. **Statut** : plan — **P0 côté code livré (PR #71–#76)** ; **P1 côté API TERMINÉ (lots 1–3, PR #77/#78/#79)** ; incrément 2 front engagé (CFG-05 PR #80 + écran PR #81 livrés, finition à venir) (voir §2).
+> **Date** : 31/12/2026. **Statut** : plan — **P0 côté code livré (PR #71–#76)** ; **P1 TERMINÉ (API + front, PR #77 à #82)** (voir §2).
 
 ---
 
@@ -30,7 +30,7 @@ Un seul utilisateur (le dirigeant), sa ou ses sociétés, sur sa propre machine 
 | Priorité | Lot | Contenu | Références |
 | --- | --- | --- | --- |
 | **P0 — bloquant** | **Durcissement sécurité avant exposition** | Rate-limiting login/TOTP ; `ORIGINES_AUTORISEES` obligatoire ; 2FA TOTP obligatoire en mode exposé ; cookie `Secure` paramétrable ; correction de la traversée de répertoire du serveur statique ; API liée à 127.0.0.1 ; sauvegardes chiffrées + restauration testée | STD §9.7, §3 ci-dessous (F1…F12) |
-| **P1** | **Connecteur intégrateur universel** | Schéma (`ConnexionBanque.referenceExterne` / `sessionIntegrateur` + migration, `CleApi` service `BANQUE_INTEGRATEUR`) ; routes catalogue / sessions / retour ; synchronisation via intégrateur ; front (maquette 18) ; CFG-05 étendu (URL + clé) | SFD BAN-19…22, STD §9.6, MCD/MLD/MPD v1.22 — **côté API TERMINÉ (lots 1–3, PR #77/#78/#79)**, front engagé (CFG-05 PR #80 + écran PR #81 livrés, finition à venir) |
+| **P1** | **Connecteur intégrateur universel** | Schéma (`ConnexionBanque.referenceExterne` / `sessionIntegrateur` + migration, `CleApi` service `BANQUE_INTEGRATEUR`) ; routes catalogue / sessions / retour ; synchronisation via intégrateur ; front (maquette 18) ; CFG-05 étendu (URL + clé) | SFD BAN-19…22, STD §9.6, MCD/MLD/MPD v1.22 — **TERMINÉ (API + front, PR #77 à #82)** |
 | **P2** | **Installation locale outillée** | `.env` de production (secrets forts, `ORIGINES_AUTORISEES`, `FRONT_URL` = URL du tunnel) ; base SQLite dédiée (ex. `prod.db`, **ajoutée au `.gitignore`**) ; `db push` + seed PCG ; compte utilisateur + société réels ; scripts de démarrage/arrêt/sauvegarde | STD §6.4 |
 | **P3** | **Tunnel HTTPS + déclarations** | Cloudflare Tunnel (recommandé) ou ngrok ; URL de retour déclarée chez Shine (`SHINE_OAUTH_REDIRECT_URI`) et chez l'intégrateur ; tests de bout en bout via l'URL publique | SFD DEP-02, BAN-22 |
 | Hors MVP | Reports assumés | SaaS multi-sociétés PostgreSQL, facturation électronique PDP/PPF réelle, EDI impots réel, OCR images (BAN-05), multi-versions PCG (DOC-06), tableaux de bord avancés | STD §9.1…9.5 |
