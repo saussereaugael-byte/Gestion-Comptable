@@ -205,7 +205,7 @@ model CleApi {
   id             Int      @id @default(autoincrement())
   societeId      Int
   societe        Societe  @relation(fields: [societeId], references: [id])
-  service        String // IA | BANQUE | FACTURATION | EDI
+  service        String // IA | BANQUE | BANQUE_<FOURNISSEUR> | BANQUE_INTEGRATEUR (BAN-19/CFG-05 : JSON {urlApi, cleApi} chiffré) | FACTURATION | EDI
   valeurChiffree String // chiffrée au repos (AES-256-GCM)
   dateExpiration String?
   createdAt      DateTime @default(now())
@@ -274,14 +274,21 @@ model FluxBancaire {
 model ConnexionBanque {
   id                      Int      @id @default(autoincrement())
   societeId               Int
-  banque                  String // agrégateur PSD2 (ex. Powens/Bridge) ou nom de la banque
+  banque                  String // agrégateur PSD2, intégrateur universel (BAN-19) ou nom de la banque
   compteIban              String
   consentementDu          String // JJ/MM/AAAA — SCA (BAN-02)
   consentementExpireLe    String // JJ/MM/AAAA — renouvellement tous les 90 jours
-  statut                  String   @default("ACTIF") // ACTIF | SCA_A_RENOUVELER | EXPIRE | REVOCATION
+  statut                  String   @default("ACTIF") // ACTIF | EN_ATTENTE_CONSENTEMENT (BAN-22) | SCA_A_RENOUVELER | EXPIRE | REVOCATION
   dernierRafraichissement String?
   actif                   Boolean  @default(true)
+  // BAN-19/20 (P1 incrément 1, SFD v1.22) : id du compte chez l'intégrateur universel —
+  // requis pour synchroniser via l'intégrateur (RG10) ; indexé pour la recherche à la synchro.
+  referenceExterne        String?
+  // BAN-22 : id de session de consentement en cours chez l'intégrateur (effacé au retour SCA).
+  sessionIntegrateur      String?
   createdAt               DateTime @default(now())
+
+  @@index([referenceExterne])
 }
 
 model Facture {
