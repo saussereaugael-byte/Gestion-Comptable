@@ -40,13 +40,33 @@ import { ApiService } from "../api.service";
 
     <section aria-labelledby="t-integrateur">
       <h2 id="t-integrateur">Intégrateur bancaire universel (CFG-05, BAN-19)</h2>
-      <p class="muted">Connexion de n'importe quel établissement via un intégrateur provider-agnostic (type EnableBanking, ou équivalent Powens/Bridge/Tink). Saisissez l'URL de l'API de l'intégrateur et votre clé API : elles sont stockées ensemble en JSON chiffré AES-256-GCM (service <code>BANQUE_INTEGRATEUR</code>), jamais renvoyées ni journalisées, aucune valeur codée en dur. Pour le consentement SCA (BAN-22), l'URL de retour doit être <strong>HTTPS publique</strong> : en déploiement local elle passe par le tunnel HTTPS (variable <code>INTEGRATEUR_URL_RETOUR</code> côté API — voir <code>docs/mise-en-production-mvp-local.md</code>).</p>
+      <p class="muted">Connexion de n'importe quel établissement via un intégrateur (Enable Banking, ou équivalent Powens/Bridge/Tink). Les credentials sont stockés en JSON chiffré AES-256-GCM (service <code>BANQUE_INTEGRATEUR</code>), jamais renvoyés ni journalisés, aucune valeur codée en dur. Pour le consentement SCA (BAN-22), déclarer l'URL de retour dans le Control Panel de l'intégrateur : en local <code>http://127.0.0.1:5060/api/v1/connexions-bancaires/integrateur/retour</code> (le navigateur est sur la même machine), en mode exposé l'URL HTTPS du tunnel (variable <code>INTEGRATEUR_URL_RETOUR</code> côté API — voir <code>docs/mise-en-production-mvp-local.md</code> et <code>docs/integrateur-enablebanking.md</code>).</p>
       <p *ngIf="statutIntegrateur !== null">Statut : <span class="badge" [class.ok]="statutIntegrateur" [class.ko]="!statutIntegrateur">{{ statutIntegrateur ? "configuré" : "non configuré" }}</span></p>
       <form (ngSubmit)="enregistrerIntegrateur()">
+        <label for="integrateur-mode">Mode d'authentification</label>
+        <select id="integrateur-mode" name="integrateurMode" [(ngModel)]="integrateur.mode">
+          <option value="enablebanking">Enable Banking — JWT RS256 signé avec la clé privée de l'application</option>
+          <option value="statique">Clé API statique (Bearer) — autres intégrateurs</option>
+        </select>
         <label for="integrateur-url">URL de l'API de l'intégrateur</label>
-        <input id="integrateur-url" name="integrateurUrl" type="url" [(ngModel)]="integrateur.urlApi" placeholder="https://api.integrateur.exemple.fr" autocomplete="off" required />
-        <label for="integrateur-cle">Clé API de l'intégrateur</label>
-        <input id="integrateur-cle" name="integrateurCle" type="password" [(ngModel)]="integrateur.cleApi" autocomplete="new-password" required />
+        <input id="integrateur-url" name="integrateurUrl" type="url" [(ngModel)]="integrateur.urlApi" placeholder="https://api.enablebanking.com" autocomplete="off" required />
+        <ng-container *ngIf="integrateur.mode === 'enablebanking'">
+          <label for="integrateur-appid">ID de l'application (kid du JWT — nom du fichier .pem téléchargé lors de l'enregistrement de l'application)</label>
+          <input id="integrateur-appid" name="integrateurAppId" type="text" [(ngModel)]="integrateur.applicationId" placeholder="aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee" autocomplete="off" required />
+          <label for="integrateur-pem">Clé privée de l'application (contenu complet du fichier .pem — stockée chiffrée, jamais renvoyée)</label>
+          <textarea id="integrateur-pem" name="integrateurPem" rows="6" [(ngModel)]="integrateur.clePriveePem" placeholder="-----BEGIN PRIVATE KEY-----…" autocomplete="off" spellcheck="false" required></textarea>
+          <label for="integrateur-pays">Pays du catalogue ASPSP (code ISO 3166 alpha-2)</label>
+          <input id="integrateur-pays" name="integrateurPays" type="text" [(ngModel)]="integrateur.pays" maxlength="2" placeholder="FR" autocomplete="off" />
+          <label for="integrateur-psutype">Type d'utilisateur (psu_type demandé à la banque)</label>
+          <select id="integrateur-psutype" name="integrateurPsuType" [(ngModel)]="integrateur.psuType">
+            <option value="business">business (compte professionnel)</option>
+            <option value="personal">personal (compte personnel)</option>
+          </select>
+        </ng-container>
+        <ng-container *ngIf="integrateur.mode === 'statique'">
+          <label for="integrateur-cle">Clé API de l'intégrateur</label>
+          <input id="integrateur-cle" name="integrateurCle" type="password" [(ngModel)]="integrateur.cleApi" autocomplete="new-password" required />
+        </ng-container>
         <button type="submit" class="btn-primary">Enregistrer (chiffrée)</button>
       </form>
     </section>
@@ -135,9 +155,10 @@ import { ApiService } from "../api.service";
 })
 export class ConfigurationComponent implements OnInit {
   cle = { service: "IA", valeur: "" };
-  /** CFG-05 intégrateur universel (BAN-19) : URL + clé composant le JSON {urlApi, cleApi}
-   *  stocké chiffré sous le service BANQUE_INTEGRATEUR (route API existante, inchangée). */
-  integrateur = { urlApi: "", cleApi: "" };
+  /** CFG-05 intégrateur universel (BAN-19, lot 4 Enable Banking) : selon le mode, compose le
+   *  JSON {urlApi, applicationId, clePriveePem, pays, psuType} (JWT RS256) ou {urlApi, cleApi}
+   *  (clé statique), stocké chiffré sous le service BANQUE_INTEGRATEUR (route API inchangée). */
+  integrateur = { mode: "enablebanking" as "enablebanking" | "statique", urlApi: "", applicationId: "", clePriveePem: "", cleApi: "", pays: "FR", psuType: "business" };
   statutIntegrateur: boolean | null = null;
   servicesStatut: { nom: string; present: boolean }[] = [];
   avertissement: string | null = null;
@@ -220,19 +241,45 @@ export class ConfigurationComponent implements OnInit {
       error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),
     });
   }
-  /** CFG-05 intégrateur (BAN-19) : compose le JSON {urlApi, cleApi} et le stocke chiffré
+  /** CFG-05 intégrateur (BAN-19, lot 4) : compose le JSON du mode choisi et le stocke chiffré
    *  via la route Configuration existante PUT /configuration/cles/BANQUE_INTEGRATEUR. */
   enregistrerIntegrateur(): void {
     const urlApi = this.integrateur.urlApi.trim();
-    const cleApi = this.integrateur.cleApi.trim();
-    if (!urlApi || !cleApi) {
-      this.statut = "URL de l'API et clé API de l'intégrateur requises";
+    if (!urlApi) {
+      this.statut = "URL de l'API de l'intégrateur requise";
       return;
     }
-    this.api.setCle("BANQUE_INTEGRATEUR", JSON.stringify({ urlApi, cleApi })).subscribe({
+    let valeur: string;
+    if (this.integrateur.mode === "enablebanking") {
+      const applicationId = this.integrateur.applicationId.trim();
+      const clePriveePem = this.integrateur.clePriveePem.trim();
+      if (!applicationId || !clePriveePem) {
+        this.statut = "ID application et clé privée PEM requis (mode Enable Banking)";
+        return;
+      }
+      if (!clePriveePem.includes("PRIVATE KEY-----")) {
+        this.statut = "Clé privée invalide : collez le contenu complet du fichier .pem (bloc BEGIN…PRIVATE KEY)";
+        return;
+      }
+      valeur = JSON.stringify({
+        urlApi,
+        applicationId,
+        clePriveePem,
+        pays: (this.integrateur.pays.trim() || "FR").toUpperCase(),
+        psuType: this.integrateur.psuType || "business",
+      });
+    } else {
+      const cleApi = this.integrateur.cleApi.trim();
+      if (!cleApi) {
+        this.statut = "Clé API de l'intégrateur requise (mode clé statique)";
+        return;
+      }
+      valeur = JSON.stringify({ urlApi, cleApi });
+    }
+    this.api.setCle("BANQUE_INTEGRATEUR", valeur).subscribe({
       next: () => {
-        this.statut = "Intégrateur enregistré (JSON {urlApi, cleApi} chiffré au repos, service BANQUE_INTEGRATEUR)";
-        this.integrateur = { urlApi: "", cleApi: "" };
+        this.statut = "Intégrateur enregistré (JSON chiffré au repos, service BANQUE_INTEGRATEUR)";
+        this.integrateur = { mode: this.integrateur.mode, urlApi: "", applicationId: "", clePriveePem: "", cleApi: "", pays: "FR", psuType: "business" };
         this.ngOnInit();
       },
       error: (e) => (this.statut = `Erreur : ${e.error?.message ?? e.message}`),

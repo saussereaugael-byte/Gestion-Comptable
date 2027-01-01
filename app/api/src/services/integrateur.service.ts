@@ -35,7 +35,16 @@ export const SERVICE_INTEGRATEUR = "BANQUE_INTEGRATEUR";
 
 export interface ConfigurationIntegrateur {
   urlApi: string;
-  cleApi: string;
+  /** Mode « clé statique » (fournisseur générique, lots 2–3) — rétrocompatible. */
+  cleApi?: string;
+  /** Mode Enable Banking (lot 4) : ID d'application, utilisé comme `kid` du JWT RS256. */
+  applicationId?: string;
+  /** Mode Enable Banking (lot 4) : clé privée RSA au format PEM (PKCS#1/PKCS#8), chiffrée au repos. */
+  clePriveePem?: string;
+  /** Pays ISO 3166 alpha-2 du catalogue ASPSP (défaut « FR » en mode Enable Banking). */
+  pays?: string;
+  /** Type de PSU (« business » par défaut en mode Enable Banking, « personal » possible). */
+  psuType?: string;
 }
 
 /** URL de retour publique déclarée chez l'intégrateur (HTTPS via tunnel en mode exposé, DEP-02). */
@@ -59,18 +68,71 @@ export async function configurationIntegrateur(societeId: number): Promise<Confi
   } catch {
     throw Object.assign(new Error("Configuration intégrateur illisible (JSON {urlApi, cleApi} attendu)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
   }
-  if (!cfg?.urlApi || !cfg?.cleApi) {
-    throw Object.assign(new Error("Configuration intégrateur incomplète (urlApi et cleApi requis)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
+  if (!cfg?.urlApi) {
+    throw Object.assign(new Error("Configuration intégrateur incomplète (urlApi requis)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
   }
-  return { urlApi: String(cfg.urlApi).replace(/\/+$/, ""), cleApi: String(cfg.cleApi) };
+  const urlApi = String(cfg.urlApi).replace(/\/+$/, "");
+  // Lot 4 — mode Enable Banking : applicationId + clePriveePem → JWT RS256 signé à chaque appel.
+  if (cfg.applicationId || cfg.clePriveePem) {
+    if (!cfg.applicationId || !cfg.clePriveePem) {
+      throw Object.assign(new Error("Configuration Enable Banking incomplète (applicationId ET clePriveePem requis)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
+    }
+    try {
+      crypto.createPrivateKey(String(cfg.clePriveePem)); // valide le PEM RSA (PKCS#1/PKCS#8)
+    } catch {
+      throw Object.assign(new Error("Clé privée Enable Banking illisible (PEM RSA attendu — fichier <application-id>.pem téléchargé lors de l'enregistrement de l'application)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
+    }
+    return {
+      urlApi,
+      applicationId: String(cfg.applicationId),
+      clePriveePem: String(cfg.clePriveePem),
+      pays: String(cfg.pays ?? "FR").toUpperCase(),
+      psuType: String(cfg.psuType ?? "business"),
+    };
+  }
+  // Mode « clé statique » (fournisseur générique, lots 2–3) — inchangé.
+  if (!cfg?.cleApi) {
+    throw Object.assign(new Error("Configuration intégrateur incomplète (urlApi et cleApi requis, ou applicationId + clePriveePem pour Enable Banking)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
+  }
+  return { urlApi, cleApi: String(cfg.cleApi) };
+}
+
+// ---------- Lot 4 : authentification Enable Banking par JWT RS256 ----------
+
+const b64url = (data: Buffer | string): string =>
+  Buffer.from(data).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+
+/**
+ * JWT RS256 exigé par l'API Enable Banking (quick-start « Creating JWT for API
+ * authorisation », API reference « JWT format and signature ») : header
+ * {typ:"JWT", alg:"RS256", kid: applicationId}, payload {iss:"enablebanking.com",
+ * aud:"api.enablebanking.com", iat, exp: iat+3600}, signé RSASSA-PKCS1-v1_5/SHA-256
+ * avec la clé privée PEM de l'application. Régénéré à chaque appel (TTL 1 h).
+ */
+export function jwtEnableBanking(applicationId: string, clePriveePem: string, maintenant: number = Date.now()): string {
+  const iat = Math.floor(maintenant / 1000);
+  const header = b64url(JSON.stringify({ typ: "JWT", alg: "RS256", kid: applicationId }));
+  const payload = b64url(JSON.stringify({ iss: "enablebanking.com", aud: "api.enablebanking.com", iat, exp: iat + 3600 }));
+  const data = `${header}.${payload}`;
+  let signature: Buffer;
+  try {
+    signature = crypto.sign("RSA-SHA256", Buffer.from(data), crypto.createPrivateKey(clePriveePem));
+  } catch {
+    throw Object.assign(new Error("Clé privée Enable Banking illisible (PEM RSA attendu)"), { status: 422, code: "INTEGRATEUR_CONFIG_INVALIDE" });
+  }
+  return `${data}.${b64url(signature)}`;
 }
 
 async function appelIntegrateur(cfg: ConfigurationIntegrateur, chemin: string, init: RequestInit = {}) {
   let res: Response;
   try {
+    // Enable Banking : JWT RS256 frais à chaque appel ; fournisseur générique : clé statique.
+    const authorization = cfg.applicationId && cfg.clePriveePem
+      ? `Bearer ${jwtEnableBanking(cfg.applicationId, cfg.clePriveePem)}`
+      : `Bearer ${cfg.cleApi}`;
     res = await fetch(`${cfg.urlApi}${chemin}`, {
       ...init,
-      headers: { Authorization: `Bearer ${cfg.cleApi}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
+      headers: { Authorization: authorization, "Content-Type": "application/json", ...(init.headers ?? {}) },
     });
   } catch (err) {
     throw Object.assign(new Error(`Intégrateur injoignable sur ${chemin} : ${(err as Error).message}`), { status: 502, code: "INTEGRATEUR_INJOIGNABLE" });
@@ -88,8 +150,27 @@ const listeDe = (body: any, cles: string[]): any[] => {
   return Array.isArray(body) ? body : [];
 };
 
-const idCompte = (c: any): string => String(c?.id ?? c?.accountId ?? c?.account_id ?? c?.resourceId ?? "");
-const ibanCompte = (c: any): string => String(c?.iban ?? c?.accountIban ?? c?.account_iban ?? "");
+/** Identifiant du compte chez l'intégrateur. Enable Banking : `uid` (les appels
+ *  suivants se font sur /accounts/{uid}/...) ; `account_id` n'est retenu que s'il
+ *  est une chaîne (chez Enable Banking c'est un objet {iban, other}). */
+const idCompte = (c: any): string => {
+  const candidats = [c?.uid, c?.id, c?.accountId, c?.resourceId, typeof c?.account_id === "string" ? c.account_id : undefined];
+  for (const v of candidats) {
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (typeof v === "number" && Number.isFinite(v)) return String(v);
+  }
+  return "";
+};
+
+/** IBAN du compte. Enable Banking : `account_id.iban` (objet AccountIdentification). */
+const ibanCompte = (c: any): string => {
+  const direct = c?.iban ?? c?.accountIban ?? c?.account_iban;
+  if (typeof direct === "string" && direct.trim()) return direct.trim();
+  const aid = c?.account_id;
+  if (typeof aid === "string" && aid.trim()) return aid.trim();
+  if (aid && typeof aid === "object" && typeof aid.iban === "string" && aid.iban.trim()) return aid.iban.trim();
+  return "";
+};
 
 const fmtDate = (d: Date): string =>
   `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
@@ -98,7 +179,13 @@ const fmtDate = (d: Date): string =>
 
 export async function catalogueBanques(societeId: number) {
   const cfg = await configurationIntegrateur(societeId);
-  const res = await appelIntegrateur(cfg, "/aspsps");
+  return catalogueAvecCfg(cfg);
+}
+
+async function catalogueAvecCfg(cfg: ConfigurationIntegrateur) {
+  // Enable Banking exige le paramètre country (ISO 3166 alpha-2) sur GET /aspsps.
+  const chemin = `/aspsps${cfg.pays ? `?country=${encodeURIComponent(cfg.pays)}` : ""}`;
+  const res = await appelIntegrateur(cfg, chemin);
   const bruts = listeDe(await res.json(), ["aspsps", "institutions", "banques", "providers"]);
   const banques = bruts
     .map((b: any) => ({
@@ -115,10 +202,35 @@ export async function catalogueBanques(societeId: number) {
 export async function initierConsentement(societeId: number, banqueId: string, utilisateurId?: number, iban?: string) {
   const cfg = await configurationIntegrateur(societeId);
   const session = crypto.randomUUID(); // state token local, in-devignable
-  const redirectUrl = `${urlRetourIntegrateur()}?session=${encodeURIComponent(session)}`;
+  let corps: any;
+  if (cfg.applicationId && cfg.clePriveePem) {
+    // Lot 4 — format réel Enable Banking : aspsp {name, country} résolu dans le
+    // catalogue, access.valid_until (90 j, BAN-02), psu_type, state. L'URL de retour
+    // ne porte AUCUNE query string : elle doit matcher exactement l'URL whitelistée
+    // dans le Control Panel ; le state est retourné dans la query string du retour.
+    const catalogue = await catalogueAvecCfg(cfg);
+    const trouve = catalogue.banques.find((b) => b.id === banqueId || b.nom.trim().toLowerCase() === banqueId.trim().toLowerCase());
+    if (!trouve) {
+      throw Object.assign(
+        new Error(`Établissement « ${banqueId} » introuvable dans le catalogue de l'intégrateur (pays ${cfg.pays ?? "FR"})`),
+        { status: 422, code: "BANQUE_INTEGRATEUR_INCONNUE" },
+      );
+    }
+    corps = {
+      access: { valid_until: new Date(Date.now() + 90 * 86400000).toISOString() }, // BAN-02 : SCA 90 j
+      aspsp: { name: trouve.nom, country: trouve.pays ?? cfg.pays ?? "FR" },
+      state: session,
+      redirect_url: urlRetourIntegrateur(),
+      psu_type: cfg.psuType ?? "business",
+    };
+  } else {
+    // Fournisseur générique (lots 2–3) — comportement inchangé.
+    const redirectUrl = `${urlRetourIntegrateur()}?session=${encodeURIComponent(session)}`;
+    corps = { aspsp: banqueId, redirect_url: redirectUrl, state: session };
+  }
   const res = await appelIntegrateur(cfg, "/auth", {
     method: "POST",
-    body: JSON.stringify({ aspsp: banqueId, redirect_url: redirectUrl, state: session }),
+    body: JSON.stringify(corps),
   });
   const body: any = await res.json();
   const urlRedirection = body?.url ?? body?.auth_url ?? body?.authorization_url ?? body?.urlRedirection;
@@ -155,9 +267,15 @@ export async function finaliserConsentement(code: string, session: string, utili
   const bodySession: any = await resSession.json();
   let comptes = listeDe(bodySession, ["accounts", "comptes"]);
   if (comptes.length === 0) {
-    // repli : les comptes se récupèrent par GET /accounts (forme EnableBanking)
-    const resComptes = await appelIntegrateur(cfg, "/accounts");
-    comptes = listeDe(await resComptes.json(), ["accounts", "comptes"]);
+    // repli : les comptes se récupèrent par GET /accounts (fournisseurs génériques).
+    // Enable Banking retourne les comptes directement dans POST /sessions et n'expose
+    // pas de GET /accounts : un 404 y est normal et ne doit pas masquer le vrai message.
+    try {
+      const resComptes = await appelIntegrateur(cfg, "/accounts");
+      comptes = listeDe(await resComptes.json(), ["accounts", "comptes"]);
+    } catch {
+      comptes = [];
+    }
   }
   const utilisables = comptes.filter((c) => idCompte(c));
   if (utilisables.length === 0) {
@@ -165,7 +283,13 @@ export async function finaliserConsentement(code: string, session: string, utili
   }
   const maintenant = new Date();
   const consentementDu = fmtDate(maintenant);
-  const consentementExpireLe = fmtDate(new Date(maintenant.getTime() + 90 * 86400000)); // BAN-02 : SCA 90 j
+  // BAN-02 : SCA 90 j. Enable Banking retourne access.valid_until dans POST /sessions :
+  // on privilégie le consentement réel accordé, repli sur +90 j si absent/illisible.
+  const validUntilBrut = String(bodySession?.access?.valid_until ?? bodySession?.valid_until ?? "");
+  const validUntil = validUntilBrut ? new Date(validUntilBrut.replace(/(\.\d{3})\d+/, "$1")) : null;
+  const consentementExpireLe = validUntil && !Number.isNaN(validUntil.getTime())
+    ? fmtDate(validUntil)
+    : fmtDate(new Date(maintenant.getTime() + 90 * 86400000));
   const connexions: { id: number; compteIban: string; referenceExterne: string }[] = [];
   for (let i = 0; i < utilisables.length; i++) {
     const c = utilisables[i];
@@ -193,11 +317,17 @@ export async function finaliserConsentement(code: string, session: string, utili
 /**
  * Normalise une transaction de l'intégrateur vers LigneCsvBancaire (même cible que le
  * connecteur Studio — persisterLignesBancaires réutilise l'anti-doublon BAN-16).
- * Tolérant sur les formes (bookingDate/valueDate/date, amount/montant, indicator/side).
+ * Tolérant sur les formes (bookingDate/valueDate/date, amount/montant, indicator/side)
+ * et, depuis le lot 4, sur le snake_case de l'API Enable Banking (booking_date,
+ * transaction_amount {amount, currency}, credit_debit_indicator, remittance_information,
+ * entry_reference, creditor/debtor {name}).
  * Retourne null si la date est illisible ou hors de l'année demandée (BAN-18).
+ * Exportée pour tests unitaires (la contrepartie n'est pas persistée dans FluxBancaire).
  */
-function normaliserTransactionIntegrateur(tx: any, ibanConnexion: string, annee?: number): LigneCsvBancaire | null {
-  const rawDate = String(tx?.bookingDate ?? tx?.valueDate ?? tx?.date ?? tx?.entryDate ?? "");
+export function normaliserTransactionIntegrateur(tx: any, ibanConnexion: string, annee?: number): LigneCsvBancaire | null {
+  // Lot 4 : lecteurs snake_case de l'API Enable Banking en priorité, formes des
+  // lots 2–3 conservées en repli (booking_date/bookingDate, etc.).
+  const rawDate = String(tx?.booking_date ?? tx?.bookingDate ?? tx?.value_date ?? tx?.valueDate ?? tx?.transaction_date ?? tx?.date ?? tx?.entryDate ?? "");
   let date = "";
   const mIso = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
   const mFr = rawDate.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
@@ -205,8 +335,10 @@ function normaliserTransactionIntegrateur(tx: any, ibanConnexion: string, annee?
   else if (mFr) date = `${mFr[1]}/${mFr[2]}/${mFr[3]}`;
   else return null;
   if (annee && !date.endsWith(`/${annee}`)) return null; // BAN-18 : filtre année aussi côté app
-  const brut = Number(tx?.montant ?? tx?.amount ?? 0);
-  const sens = String(tx?.creditDebitIndicator ?? tx?.side ?? tx?.sens ?? "").toUpperCase();
+  // Enable Banking : transaction_amount = {amount: "123.45", currency: "EUR"} (chaîne).
+  const brutBrut = tx?.transaction_amount ?? tx?.transactionAmount ?? tx?.montant ?? tx?.amount ?? 0;
+  const brut = Number(brutBrut && typeof brutBrut === "object" ? (brutBrut.amount ?? brutBrut.value ?? 0) : brutBrut);
+  const sens = String(tx?.credit_debit_indicator ?? tx?.creditDebitIndicator ?? tx?.side ?? tx?.sens ?? "").toUpperCase();
   // Convention PCG du projet : montant signé, négatif = débit. CRDT/CREDIT → positif, DBIT/DEBIT → négatif.
   const montant =
     sens.startsWith("CRDT") || sens === "CREDIT" || sens === "C"
@@ -214,15 +346,27 @@ function normaliserTransactionIntegrateur(tx: any, ibanConnexion: string, annee?
       : sens.startsWith("DBIT") || sens === "DEBIT" || sens === "D"
         ? -Math.abs(brut)
         : brut; // déjà signé par le fournisseur
-  const reference = tx?.id ?? tx?.transactionId ?? tx?.reference ?? null;
+  const reference = tx?.entry_reference ?? tx?.transaction_id ?? tx?.id ?? tx?.transactionId ?? tx?.reference ?? tx?.reference_number ?? null;
+  // Libellé : remittance_information Enable Banking est une liste de lignes non structurées.
+  const remittance = tx?.remittance_information ?? tx?.remittanceInformation;
+  const libelleRemittance = Array.isArray(remittance)
+    ? remittance.filter((l: any) => typeof l === "string" && l.trim()).join(" ").trim()
+    : typeof remittance === "string"
+      ? remittance
+      : "";
+  const libelle = libelleRemittance || String(tx?.label ?? tx?.description ?? tx?.libelle ?? tx?.bank_transaction_code?.description ?? "") || "Opération bancaire";
+  // Contrepartie Enable Banking : creditor/debtor {name} — côté opposé au titulaire
+  // (DBIT = argent qui sort → le créditeur est la contrepartie ; CRDT → le débiteur).
+  const partieEB = sens.startsWith("DBIT") || sens === "DEBIT" || sens === "D" ? tx?.creditor : tx?.debtor;
+  const contrepartieEB = partieEB && typeof partieEB?.name === "string" && partieEB.name.trim() ? partieEB.name.trim() : null;
   return {
     reference: reference ? String(reference) : null,
     date,
-    libelle: String(tx?.remittanceInformation ?? tx?.label ?? tx?.description ?? tx?.libelle ?? "Opération bancaire"),
+    libelle,
     montant,
     iban: String(tx?.iban ?? tx?.accountIban ?? tx?.account_iban ?? ibanConnexion),
     pieceNom: null,
-    contrepartie: tx?.counterpartyName ?? tx?.debtorName ?? tx?.creditorName ?? tx?.contrepartie ?? null,
+    contrepartie: tx?.counterpartyName ?? tx?.debtorName ?? tx?.creditorName ?? tx?.contrepartie ?? contrepartieEB ?? null,
   };
 }
 
@@ -256,10 +400,30 @@ export async function synchroniserViaIntegrateur(
     );
   }
   const cfg = await configurationIntegrateur(societeId);
-  const query = annee ? `?date_from=${annee}-01-01&date_to=${annee}-12-31` : ""; // BAN-18
-  const res = await appelIntegrateur(cfg, `/accounts/${encodeURIComponent(connexion.referenceExterne)}/transactions${query}`);
-  const body: any = await res.json();
-  const brutes = listeDe(body, ["transactions", "entries", "items", "operations"]);
+  // BAN-18 : filtre année passé à l'intégrateur (date_from/date_to). Pagination
+  // Enable Banking par continuation_key (query string), bornée à 20 pages et protégée
+  // contre les boucles (clé répétée) — une synchro interactive ne doit pas tourner
+  // indéfiniment sur un ASPSP qui pagine très petit.
+  const MAX_PAGES = 20;
+  const brutes: any[] = [];
+  const clesVues = new Set<string>();
+  let continuation: string | null = null;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const params = new URLSearchParams();
+    if (annee) {
+      params.set("date_from", `${annee}-01-01`);
+      params.set("date_to", `${annee}-12-31`);
+    }
+    if (continuation) params.set("continuation_key", continuation);
+    const query = params.toString() ? `?${params.toString()}` : "";
+    const res = await appelIntegrateur(cfg, `/accounts/${encodeURIComponent(connexion.referenceExterne)}/transactions${query}`);
+    const body: any = await res.json();
+    brutes.push(...listeDe(body, ["transactions", "entries", "items", "operations"]));
+    const suivante = body?.continuation_key ?? body?.continuationKey ?? null;
+    if (typeof suivante !== "string" || !suivante || clesVues.has(suivante)) break;
+    clesVues.add(suivante);
+    continuation = suivante;
+  }
   const lignes: LigneCsvBancaire[] = [];
   for (const tx of brutes) {
     const n = normaliserTransactionIntegrateur(tx, connexion.compteIban, annee);
