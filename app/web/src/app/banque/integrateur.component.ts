@@ -239,7 +239,9 @@ export class IntegrateurComponent implements OnInit {
     const code = e?.error?.code;
     const messages: Record<string, string> = {
       INTEGRATEUR_NON_CONFIGURE: "Intégrateur non configuré — renseignez l'URL de l'API et la clé API dans Configuration (CFG-05).",
-      INTEGRATEUR_CONFIG_INVALIDE: "Configuration intégrateur invalide — vérifiez l'URL et la clé API dans Configuration (CFG-05).",
+      INTEGRATEUR_CONFIG_INVALIDE: "Configuration intégrateur invalide — vérifiez l'URL, l'ID application et la clé privée PEM dans Configuration (CFG-05).",
+      BANQUE_INTEGRATEUR_INCONNUE: "Établissement introuvable dans le catalogue de l'intégrateur — rechargez le catalogue et vérifiez le pays configuré (CFG-05).",
+      CONSENTEMENT_REFUSE: "Consentement SCA refusé ou annulé chez la banque — relancez une connexion depuis le catalogue.",
       INTEGRATEUR_INJOIGNABLE: "Intégrateur injoignable — vérifiez l'URL de l'API configurée (CFG-05) et votre connexion réseau.",
       ECHEC_INTEGRATEUR: "L'intégrateur a refusé la requête — réessayez ou vérifiez votre configuration (CFG-05).",
       SESSION_INTEGRATEUR_INCONNUE: "Session de consentement introuvable ou déjà consommée — relancez une connexion depuis le catalogue.",

@@ -76,8 +76,21 @@ router.get("/connexions-bancaires/integrateur/retour", async (req: AuthRequest, 
   const front = (process.env.FRONT_URL ?? "").replace(/\/$/, "");
   const versFront = (flag: "OK" | "ERREUR") => res.redirect(`${front}/banque/integrateur?integrateur=${flag}`);
   try {
+    // Lot 4 : Enable Banking retourne `state` (identique à celui envoyé dans POST /auth)
+    // dans la query string du retour — il tient lieu de session locale. Les fournisseurs
+    // génériques des lots 2–3 utilisaient le paramètre `session` : les deux sont lus.
     const code = String(req.query.code ?? "").trim();
-    const session = String(req.query.session ?? "").trim();
+    const session = String(req.query.session ?? req.query.state ?? "").trim();
+    // Annulation/refus côté banque : error + error_description (OAuth 2.0), sans code.
+    const erreurAmont = String(req.query.error ?? "").trim();
+    if (erreurAmont) {
+      const description = String(req.query.error_description ?? "").trim();
+      if (veutHtml) return versFront("ERREUR");
+      return res.status(400).json({
+        code: "CONSENTEMENT_REFUSE",
+        message: description || `Consentement SCA refusé ou annulé chez la banque (${erreurAmont})`,
+      });
+    }
     if (!code || !session) {
       if (veutHtml) return versFront("ERREUR");
       return res.status(400).json({ code: "BAD_REQUEST", message: "code et session requis (paramètres de l'URL de retour)" });
