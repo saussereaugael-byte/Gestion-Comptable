@@ -7,6 +7,7 @@ import {
 import {
   catalogueBanques, initierConsentement, finaliserConsentement, synchroniserViaIntegrateur,
 } from "../services/integrateur.service";
+import { limiteurRetourPublic } from "../http/rate-limit"; // Durcissement callbacks publics (STD §9.7)
 
 /**
  * Routes Connexions bancaires réelles Qonto / Shine (BAN-01/02/03/10, BAN-17/18) —
@@ -71,7 +72,12 @@ router.post("/connexions-bancaires/integrateur/sessions", authMiddleware, requir
 // OAuth Shine — pour ne jamais afficher de JSON brut ; le cookie de session SameSite=Strict
 // n'étant pas joint au retour cross-site, l'activation se fait ici côté serveur (sans cookie).
 // Un appel fetch/API (Accept json ou absent) conserve le JSON inchangé (rétrocompatibilité).
-router.get("/connexions-bancaires/integrateur/retour", async (req: AuthRequest, res) => {
+// Durcissement (STD §9.7, guide MEP §7.2) : rate-limit dédié (limiteurRetourPublic,
+// 30/15 min par IP par défaut, env RETOUR_RATE_LIMIT_MAX) — endpoint public exposé par
+// le tunnel cantonné. F13 : avec COOKIE_SAMESITE=lax, le cookie de session EST joint à
+// ce retour cross-site (navigation GET de premier niveau) ; l'activation reste côté
+// serveur (state token), le cookie sert au front après la redirection 302.
+router.get("/connexions-bancaires/integrateur/retour", limiteurRetourPublic(), async (req: AuthRequest, res) => {
   const veutHtml = !req.xhr && (req.headers.accept ?? "").includes("text/html");
   const front = (process.env.FRONT_URL ?? "").replace(/\/$/, "");
   const versFront = (flag: "OK" | "ERREUR") => res.redirect(`${front}/banque/integrateur?integrateur=${flag}`);

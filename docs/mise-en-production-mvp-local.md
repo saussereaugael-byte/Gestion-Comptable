@@ -59,7 +59,7 @@ Constats établis par revue du code le 31/12/2026. Le portail « accueil » (fil
 | F10 | **Sauvegardes absentes ou non testées** | Aucune procédure de sauvegarde/restauration documentée pour la base SQLite et `data/pieces` | **Élevée** | Sauvegarde **chiffrée** quotidienne (base + pièces) sur disque externe hors machine + **restauration testée** (DEP-04) |
 | F11 | **Dépendance à l'intégrateur tiers** | Données bancaires transitant chez un tiers (EnableBanking ou équivalent) : RGPD, DPA, durée de conservation, disponibilité | **Moyenne** | Vérifier DPA/sous-traitance RGPD du provider, minimisation des données, modes dégradés (BAN-21) et connecteurs natifs en repli |
 | F12 | **Secrets et données dans git** | `.env`, `dev.db`, `data/` sont ignorés ; en revanche une base de production nommée autrement (ex. `prod.db`) **ne le serait pas** | **Moyenne** | Ajouter le nom de la base de production au `.gitignore` dès P2 ; revue `git status` avant chaque commit |
-| F13 | **Retour cross-site et cookie `SameSite=Strict`** | Le cookie de session `compta_token` est `SameSite=Strict` (`routes/auth.ts`) : il n'est **pas joint** au retour cross-site de la banque ou de l'intégrateur (redirection du navigateur). L'activation du consentement se fait côté serveur (endpoint public à state token, PR #82) mais l'`authGuard` peut renvoyer vers /login après la redirection 302 vers le front — même limite théorique sur le flux OAuth Shine existant (callback public puis redirection) | **Moyenne** | Documenter le parcours de reconnexion (étape 11) ; **instruire le comportement réel avec un établissement pilote avant ouverture** ; évaluer `SameSite=Lax` si le besoin est confirmé |
+| F13 | **Retour cross-site et cookie `SameSite=Strict`** | Le cookie de session `compta_token` est `SameSite=Strict` (`routes/auth.ts`) : il n'est **pas joint** au retour cross-site de la banque ou de l'intégrateur (redirection du navigateur). L'activation du consentement se fait côté serveur (endpoint public à state token, PR #82) mais l'`authGuard` peut renvoyer vers /login après la redirection 302 vers le front — même limite théorique sur le flux OAuth Shine existant (callback public puis redirection) | **Moyenne** | **Livré (PR #85)** : `cookieSameSite()` (env `COOKIE_SAMESITE`, défaut Strict) — **besoin confirmé en sandbox le 02/01/2027** (retour /login après le SCA) ; renseigner `COOKIE_SAMESITE=lax` dans `.env` pour un parcours sans reconnexion ; audit Lax documenté (STD §9.7) ; 4 tests écrits avant |
 
 ---
 
@@ -146,10 +146,14 @@ le flux complet se teste donc **sans tunnel** en sandbox (valeur par défaut
   même pattern public à state token) est proxifiée vers `http://127.0.0.1:5060`.
 - **Pas de politique Cloudflare Access** sur ce hostname : l'interstitiel OTP casserait
   le retour SCA. La protection est le state token in-devignable.
-- `.env` : `INTEGRATEUR_URL_RETOUR=https://<hostname>/...` (voir `app/api/.env.example`),
-  `FRONT_URL` inchangé (local), `MODE_EXPOSE` désactivé.
-- Durcissement optionnel : rate-limit sur la route de retour (penser à `trust proxy`
-  derrière cloudflared) — risque résiduel faible (spam → 4xx sur simple lookup DB).
+- `.env` : `INTEGRATEUR_URL_RETOUR=https://<hostname>/...`, `COOKIE_SAMESITE=lax`
+  (F13, PR #85 — parcours SCA sans reconnexion), `TRUST_PROXY=1` (rate-limit par IP
+  réelle derrière cloudflared) ; `FRONT_URL` inchangé (local), `MODE_EXPOSE` désactivé
+  (voir `app/api/.env.example`).
+- Durcissement **livré (PR #85)** : rate-limit dédié sur les deux callbacks publics
+  (`limiteurRetourPublic()`, défaut 30/15 min par IP, env `RETOUR_RATE_LIMIT_MAX`) +
+  `TRUST_PROXY=1` derrière cloudflared pour compter par IP client réelle
+  (`trustProxyHops()`, `server.ts`).
 
 ### 7.3 Impact sur le plan
 
@@ -163,9 +167,11 @@ le flux complet se teste donc **sans tunnel** en sandbox (valeur par défaut
 
 ### 7.4 Reste à faire spécifique
 
-1. **Sandbox d'abord, sans tunnel** : configurer l'intégrateur (CFG-05) et tester le flux
-   complet avec l'URL de retour `127.0.0.1` par défaut.
-2. **Production** : créer le tunnel nommé + hostname, appliquer la config d'exemple,
-   renseigner `INTEGRATEUR_URL_RETOUR`, déclarer l'URL exacte dans le Control Panel,
-   tester avec un établissement pilote (F13 : comportement du cookie SameSite au retour).
+1. **Sandbox sans tunnel — FAIT le 02/01/2027** : flux SCA complet validé avec l'URL de
+   retour `127.0.0.1` par défaut ; F13 confirmé (retour /login, cookie Strict non joint
+   au retour cross-site) → correctif livré (PR #85) : renseigner `COOKIE_SAMESITE=lax`
+   dans `.env`, redémarrer l'API et re-tester le parcours.
+2. **Production** : créer le tunnel nommé + hostname, appliquer la config d'exemple
+   (`TRUST_PROXY=1` derrière cloudflared), renseigner `INTEGRATEUR_URL_RETOUR`, déclarer
+   l'URL exacte dans le Control Panel, tester avec un établissement pilote.
 3. F5/F10/F11/F12 restent à traiter avant tout compte réel, indépendamment du tunnel.

@@ -116,6 +116,7 @@ La redirection après consentement SCA se fait **dans le navigateur de l'utilisa
 | `AUCUN_COMPTE_INTEGRATEUR` | aucun compte autorisé dans la session | vérifier les comptes autorisés côté banque lors du SCA |
 | `SYNCHRO_SANS_REFERENCE_EXTERNE` | connexion créée manuellement sur `/banque` | refaire le parcours par `/banque/integrateur` (§5) |
 | Consentement expiré | SCA 90 j (BAN-02) | bouton **Reconnecter** |
+| Retour SCA puis page /login | cookie SameSite=Strict non joint au retour cross-site (F13, confirmé en sandbox le 02/01/2027) | mettre `COOKIE_SAMESITE=lax` dans `app/api/.env`, redémarrer l'API, relancer **Connecter** (PR #85) |
 
 ## 7. Limites connues
 

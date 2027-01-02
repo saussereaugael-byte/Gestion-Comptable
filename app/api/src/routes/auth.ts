@@ -7,7 +7,7 @@ import { prisma } from "../http/prisma";
 import { audit } from "../services/compta.service";
 import { initTotp, activerTotp, desactiverTotp, verifierTotp } from "../services/totp.service";
 import { limiteurDebit } from "../http/rate-limit"; // F1 : anti force brute (STD §9.7)
-import { totpObligatoire, cookieSecure } from "../http/exposition"; // F3/F4 : mode exposé (DEP-03)
+import { totpObligatoire, cookieSecure, cookieSameSite } from "../http/exposition"; // F3/F4/F13 : mode exposé (DEP-03)
 
 /**
  * Routes Auth (login, logout, moi, register AUT-01, admin/demandes AUT-02/03,
@@ -15,7 +15,7 @@ import { totpObligatoire, cookieSecure } from "../http/exposition"; // F3/F4 : m
  * chantier 4, étape 2 (docs/plan-decoupage-server.md). Déplacées à l'identique depuis
  * server.ts (2 régions) : comportement strictement inchangé, corps des handlers préservés
  * octet par octet. Domaine sensible (revue sécurité point 2 : cookie HttpOnly
- * `compta_token` SameSite=Strict posé au login et effacé au logout, contrôle TOTP au
+ * `compta_token` SameSite paramétrable (F13, défaut Strict) posé au login et effacé au logout, contrôle TOTP au
  * login) — ne pas modifier la logique en déplaçant.
  * Montage dans server.ts : app.use("/api/v1", authRouter), à la position d'origine de la
  * section Auth (premières routes du fichier) ; les chemins ci-dessous sont relatifs à
@@ -52,13 +52,14 @@ router.post("/auth/login", limiteurDebit(), async (req, res) => { // F1
     if (!verifierTotp(user.totpSecret, code)) return res.status(401).json({ code: "TOTP_INVALID", message: "Code TOTP invalide" });
   }
   const token = signToken({ id: user.id, email: user.email, role: user.role, societeId: user.societeId! });
-  // Revue sécurité point 2 : poser le JWT dans un cookie HttpOnly; SameSite=Strict
-  // (Secure en production) — invisible pour le JS, contrairement à localStorage.
+  // Revue sécurité point 2 : poser le JWT dans un cookie HttpOnly, SameSite paramétrable
+  // (F13 : défaut Strict ; Lax laisse le cookie au retour SCA cross-site) — invisible
+  // pour le JS, contrairement à localStorage.
   // Le token reste renvoyé dans le corps (rétrocompatibilité transitoire des appels directs).
   res.cookie(COOKIE_SESSION, token, {
     httpOnly: true,
     secure: cookieSecure(), // F4 : COOKIE_SECURE prime, repli NODE_ENV (compatibilité)
-    sameSite: "strict",
+    sameSite: cookieSameSite(), // F13 : COOKIE_SAMESITE prime, défaut strict (compatibilité)
     maxAge: 8 * 60 * 60 * 1000, // 8 h, aligné sur la durée de vie du JWT (signToken)
   });
   res.json({ token, user: { id: user.id, email: user.email, role: user.role, societeId: user.societeId } });
@@ -66,7 +67,7 @@ router.post("/auth/login", limiteurDebit(), async (req, res) => { // F1
 
 // Revue sécurité point 2 : déconnexion — efface le cookie de session HttpOnly.
 router.post("/auth/logout", (_req, res) => {
-  res.clearCookie(COOKIE_SESSION, { httpOnly: true, sameSite: "strict", secure: cookieSecure() }); // F4
+  res.clearCookie(COOKIE_SESSION, { httpOnly: true, sameSite: cookieSameSite(), secure: cookieSecure() }); // F4/F13
   res.json({ ok: true });
 });
 
