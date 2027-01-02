@@ -4,6 +4,8 @@
 > en environment **SANDBOX** puis production, avec l'application Compta Gestion.
 > État : lot 4 livré le 01/01/2027 (PR #83) — adaptation du client intégrateur à la
 > **vraie API Enable Banking** (quick-start + API reference enablebanking.com).
+> §3 mis à jour le 02/01/2027 : variante « tunnel cantonné à la seule URL de retour »
+> retenue pour la production (docs/mise-en-production-mvp-local.md §7).
 > Les lots 2–3 (PR #78/#79) avaient calé des formes « type EnableBanking » qui ne
 > correspondaient pas à l'API réelle : ce lot corrige l'authentification, les formats
 > de requêtes/réponses et la pagination. L'ancien format de configuration
@@ -44,14 +46,23 @@ Suite complète : **646/646** sur base fraîche (68 fichiers) — conditions CI
 
 La redirection après consentement SCA se fait **dans le navigateur de l'utilisateur** :
 
-- **Usage local (navigateur sur la même machine, sans tunnel)** :
+- **Usage local / sandbox (navigateur sur la même machine, sans tunnel)** :
   `http://127.0.0.1:5060/api/v1/connexions-bancaires/integrateur/retour`
   → c'est la valeur par défaut de `urlRetourIntegrateur()` ; rien à mettre dans `.env`.
-- **Mode exposé (tunnel HTTPS, ex. Cloudflare)** : déclarer
-  `https://<tunnel>/api/v1/connexions-bancaires/integrateur/retour` **et** renseigner
-  dans `app/api/.env` : `INTEGRATEUR_URL_RETOUR=https://<tunnel>/api/v1/connexions-bancaires/integrateur/retour`
-  et `FRONT_URL=https://<tunnel>` (redirection 302 vers le front après traitement,
-  pattern callback OAuth Shine — voir `docs/mise-en-production-mvp-local.md` étapes 8–9).
+  Enable Banking accepte **HTTP/localhost en sandbox** ; en **production, HTTPS est exigé**.
+- **Mode tunnel cantonné — RECOMMANDÉ en production** : le tunnel n'expose **que** ce
+  chemin de retour. Déclarer
+  `https://<hostname>/api/v1/connexions-bancaires/integrateur/retour` **et** renseigner
+  dans `app/api/.env` : `INTEGRATEUR_URL_RETOUR=https://<hostname>/api/v1/connexions-bancaires/integrateur/retour`.
+  **`FRONT_URL` reste LOCAL** (`http://localhost:4200`) : après traitement côté serveur,
+  la redirection 302 vers le front est suivie par le navigateur de l'utilisateur, sur la
+  même machine (pattern callback OAuth Shine). Le front et le reste de l'API ne sont pas
+  exposés (règle d'ingress filtrée + catch-all 404) — voir
+  `docs/mise-en-production-mvp-local.md` §7 et l'exemple
+  `docs/exemple-cloudflared-tunnel-cantonne.yml`.
+- **Mode exposé complet (non retenu)** : exposer tout le front via le tunnel avec
+  `FRONT_URL=https://<tunnel>` (étapes 8–9 du guide MEP) — implique tout le durcissement
+  d'exposition (MODE_EXPOSE, ORIGINES_AUTORISEES, TOTP obligatoire, cookie Secure).
 
 > **Piège** : l'URL déclarée doit correspondre **exactement** (schéma, hôte, port, chemin)
 > à celle envoyée dans `POST /auth` — ne pas y ajouter de query string. Une URL de type

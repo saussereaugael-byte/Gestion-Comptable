@@ -1,0 +1,50 @@
+# Exemple de configuration cloudflared — tunnel CANTONNÉ à la seule URL de retour
+# bancaire de Compta Gestion (variante retenue le 02/01/2027 —
+# docs/mise-en-production-mvp-local.md §7, docs/integrateur-enablebanking.md §3).
+#
+# Principe : seule la route publique /api/v1/connexions-bancaires/integrateur/retour
+# (retour SCA de la banque dans le navigateur de l'utilisateur, endpoint public à
+# state token UUID) transite par le tunnel. TOUT le reste — front Angular (4200),
+# reste de l'API, login, données — n'est PAS exposé : la règle catch-all répond 404.
+# L'application reste accessible en local/VPN via le portail « accueil »
+# (http://accueil/app/compta/).
+#
+# Prérequis :
+#   1. Un nom de domaine à vous : l'URL doit être STABLE car la whitelist Enable
+#      Banking exige une correspondance EXACTE (pas de quick tunnel type
+#      trycloudflare ou ngrok gratuit, dont l'URL change à chaque démarrage).
+#   2. cloudflared tunnel login
+#   3. cloudflared tunnel create compta-retour   (relever l'UUID affiché)
+#   4. cloudflared tunnel route dns compta-retour retour-compta.example.fr
+#   5. Déclarer l'URL exacte (SANS query string) dans le Control Panel Enable
+#      Banking (API applications → Redirect URLs) et renseigner
+#      INTEGRATEUR_URL_RETOUR dans app/api/.env (voir app/api/.env.example).
+#   6. Ne PAS associer de politique Cloudflare Access (OTP) à ce hostname :
+#      l'interstitiel casserait le retour SCA. La protection est le state token
+#      in-devignable porté par l'URL de retour.
+#
+# Validation : cloudflared tunnel ingress validate --config ce-fichier.yml
+# Démarrage  : cloudflared tunnel --config ce-fichier.yml run compta-retour
+# Test       : naviguer sur https://retour-compta.example.fr/ (→ 404, normal) puis
+#              faire un parcours de connexion bancaire complet (seul le chemin de
+#              retour doit aboutir).
+
+tunnel: <UUID-DU-TUNNEL>
+credentials-file: C:\Users\<vous>\.cloudflared\<UUID-DU-TUNNEL>.json
+
+ingress:
+  # Seule route exposée : le retour SCA de l'intégrateur bancaire.
+  # La query string (?code=…&state=…) n'entre pas dans le matching de path.
+  - hostname: retour-compta.example.fr
+    path: ^/api/v1/connexions-bancaires/integrateur/retour$
+    service: http://127.0.0.1:5060
+
+  # Optionnel — décommenter UNIQUEMENT si le connecteur natif Shine (OAuth2) est
+  # utilisé : même pattern public à state token (callback OAuth Shine).
+  # - hostname: retour-compta.example.fr
+  #   path: ^/api/v1/connexions-bancaires/SHINE/oauth/callback$
+  #   service: http://127.0.0.1:5060
+
+  # Catch-all OBLIGATOIRE, en dernier, sans hostname ni path : tout autre
+  # chemin sur ce hostname (ou tout autre hostname du tunnel) → 404.
+  - service: http_status:404
