@@ -12,7 +12,7 @@ MVP développé selon le CDC / la SFD / les STD du dépôt (`cahier-des-charges.
   - Banque : connecteurs **Qonto/Shine natifs** + PSD2 déclaratif (SCA 90 j), import CSV, rapprochement, lettrage (AFF-04)
   - **TVA** CA3/CA12, **facturation électronique** (cycle de vie, conformité), **EDI fiscal** (liasse, AR, calendrier)
   - Configuration : clés API chiffrées au repos AES-256-GCM, jamais renvoyées en clair
-  - Tests : vitest + supertest (646 tests, 68 fichiers — cf. `docs/indicateurs.md`)
+  - Tests : vitest + supertest (654 tests, 70 fichiers — cf. `docs/indicateurs.md`)
 - **Front** : Angular 18 (standalone) — `app/web/` — **13 écrans** (tableau de bord, écritures, saisie, balance, affectation, OD, états, banque, factures, FE, TVA, EDI, configuration, déclaration d'accessibilité), **4 visuels saisonniers** (Hiver Iceberg / Printemps / Été / Automne) à sélection auto + switch
 - **Base** : SQLite en local (démo) — schéma compatible **PostgreSQL** (changer `provider` dans `prisma/schema.prisma` et `DATABASE_URL` pour la production)
 
@@ -25,7 +25,7 @@ npm install
 npx prisma generate
 npx prisma db push
 npm run prisma:seed          # société démo, exercice 2026, PCG 2026, user demo@compta.local / demo1234
-npm test                     # 646 tests (68 fichiers)
+npm test                     # 654 tests (70 fichiers)
 npm run dev                  # http://127.0.0.1:5060
 
 # Front (dans un autre terminal)

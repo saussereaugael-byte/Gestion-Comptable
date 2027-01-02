@@ -45,7 +45,7 @@ app/api/src/chiffrement.ts   — AES-256-GCM (clés API)
 app/api/src/routes/          — routeurs montés dans server.ts (banque-oauth : flux OAuth2 Shine)
 app/api/src/services/        — logique métier (compta, affectation, banque + connecteurs Studio/Shine, IA, OCR, TVA, FEC, EDI, facturation, pièces, TOTP, CSV/OFX/QIF…)
 app/api/prisma/schema.prisma — schéma de données (source de vérité, 22 modèles, voir docs/modeles/)
-app/api/tests/               — 68 fichiers de tests Vitest + fixtures (cf. docs/indicateurs.md)
+app/api/tests/               — 70 fichiers de tests Vitest + fixtures (cf. docs/indicateurs.md)
 app/web/src/app/             — application Angular (PWA)
 maquettes/                   — maquettes HTML statiques
 docs/                        — CDC/SFD/STD, hébergement, plan de tests, modèles Merise (docs/modeles/)
