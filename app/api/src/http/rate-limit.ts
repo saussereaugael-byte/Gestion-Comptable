@@ -25,3 +25,16 @@ export function limiteurDebit(options?: { max?: number; fenetreMs?: number }): R
     message: { code: "DEBIT_EXCEDE", message: "Trop de tentatives — réessayez dans quelques minutes." },
   }) as RequestHandler;
 }
+
+// Durcissement des callbacks bancaires PUBLICS (STD §9.7, guide MEP §7.2 — tunnel
+// cantonné) : limite DÉDIÉE aux routes de retour exposées (endpoints publics à state
+// token) — GET /connexions-bancaires/integrateur/retour et GET
+// /connexions-bancaires/SHINE/oauth/callback, seuls chemins exposés par le tunnel.
+// Défaut 30/15 min par IP (usage légitime : ~1 appel par consentement SCA) ; env
+// RETOUR_RATE_LIMIT_MAX pour ajuster (valeur invalide → défaut). Derrière cloudflared,
+// régler TRUST_PROXY=1 (server.ts) pour compter par IP client réelle.
+export function limiteurRetourPublic(): RequestHandler {
+  const brut = Number(process.env.RETOUR_RATE_LIMIT_MAX || 30);
+  const max = Number.isFinite(brut) && brut > 0 ? Math.floor(brut) : 30;
+  return limiteurDebit({ max });
+}

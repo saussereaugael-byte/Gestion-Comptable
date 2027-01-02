@@ -51,3 +51,18 @@ export function cookieSecure(): boolean {
   if (v === "false") return false;
   return process.env.NODE_ENV === "production";
 }
+
+// F13 : SameSite du cookie de session PARAMÉTRABLE (COOKIE_SAMESITE) — le retour SCA
+// cross-site (redirection de la banque dans le navigateur) ne joint pas un cookie
+// SameSite=Strict : constaté en sandbox le 02/01/2027, le navigateur retombait sur
+// /login après la redirection 302 vers le front alors que le consentement était bien
+// activé côté serveur (F13 du guide MEP). « lax » laisse le cookie sur les navigations
+// GET de premier niveau (pattern callback OAuth) tout en bloquant les mutations
+// cross-site (POST/PUT/PATCH/DELETE — couverts par l'anti-CSRF) ; « strict » reste le
+// DÉFAUT (comportement inchangé). « none » est refusé (exige Secure + cross-site XHR,
+// hors besoin). Audit Lax (02/01/2027) : les seuls GET à effet de bord sont les deux
+// callbacks publics, protégés par state token et non par le cookie ; les GET
+// authentifiés par cookie sont des lectures (réponse illisible cross-site).
+export function cookieSameSite(): "strict" | "lax" {
+  return (process.env.COOKIE_SAMESITE || "").trim().toLowerCase() === "lax" ? "lax" : "strict";
+}

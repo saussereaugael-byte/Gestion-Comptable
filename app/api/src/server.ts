@@ -28,6 +28,20 @@ import etatsRouter from "./routes/etats";
 import facturesRouter from "./routes/factures";
 
 const app = express();
+
+// Durcissement callbacks publics (STD §9.7, guide MEP §7.2 — tunnel cantonné) : derrière
+// un tunnel/proxy (cloudflared), TRUST_PROXY=1 fait de req.ip l'IP client réelle pour le
+// rate-limit par IP — sans lui, tous les clients partagent l'IP du proxy. Entier N ≥ 1 =
+// nombre de sauts de confiance ; absent/« false »/« 0 »/invalide → ne rien régler
+// (défaut Express, req.ip = adresse du pair).
+export function trustProxyHops(): number | null {
+  const v = (process.env.TRUST_PROXY || "").trim().toLowerCase();
+  if (!v || v === "false" || v === "0") return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 ? n : null;
+}
+const sautsConfiance = trustProxyHops();
+if (sautsConfiance !== null) app.set("trust proxy", sautsConfiance);
 // Ordre de montage contractuel des middlewares globaux (helmet → cors → anti-CSRF →
 // express.json → routeurs) : ne pas modifier (docs/plan-decoupage-server.md §4).
 app.use(helmet());

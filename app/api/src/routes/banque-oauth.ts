@@ -3,6 +3,7 @@ import { Response, Router } from "express";
 import { AuthRequest, authMiddleware, requireRole } from "../auth";
 
 import { shineOauthAutorisation, shineOauthCallback } from "../services/banque-connecteurs.service";
+import { limiteurRetourPublic } from "../http/rate-limit"; // Durcissement callbacks publics (STD §9.7)
 
 /**
  * OAuth2 Shine par redirection (authorization_code) — BAN-01/03.
@@ -27,7 +28,10 @@ router.get("/SHINE/oauth/autoriser", authMiddleware, requireRole("CLOTURE"), asy
   }
 });
 
-router.get("/SHINE/oauth/callback", async (req, res) => {
+// Durcissement (STD §9.7, guide MEP §7.2) : rate-limit dédié (limiteurRetourPublic,
+// 30/15 min par IP par défaut) — endpoint public exposé par le tunnel cantonné,
+// protégé par state token.
+router.get("/SHINE/oauth/callback", limiteurRetourPublic(), async (req, res) => {
   try {
     const r = await shineOauthCallback(String(req.query.code ?? ""), String(req.query.state ?? ""));
     if (req.accepts("html") && !req.xhr) {
