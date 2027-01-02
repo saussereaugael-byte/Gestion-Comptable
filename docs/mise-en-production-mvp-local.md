@@ -2,7 +2,7 @@
 
 > **Objet** : plan opérationnel pour mettre en production le MVP de l'application comptable en **usage local mono-utilisateur** (serveur local + SQLite), avec **exposition web par tunnel HTTPS** — indispensable pour les URL de retour OAuth2/SCA des connecteurs bancaires (Shine) et de l'**intégrateur universel type EnableBanking** (récupération des exports comptables).
 > **Références** : CDC §1.5 (modes de déploiement), SFD §6.15 (DEP-01…05) et §6.5 (BAN-19…22), STD §6.4 et §9.6/§9.7 (v2.30), MCD/MLD/MPD (évolution spécifiée v1.22).
-> **Date** : 31/12/2026. **Statut** : plan — **P0 côté code livré (PR #71–#76)** ; **P1 TERMINÉ (API + front, PR #77 à #83)** (voir §2). **Variante retenue le 02/01/2027** : tunnel **cantonné à la seule URL de retour bancaire** (§7) — l'application n'est pas exposée sur le web.
+> **Date** : 31/12/2026. **Statut** : plan — **P0 côté code livré (PR #71–#76)** ; **P1 TERMINÉ (API + front, PR #77 à #83)** (voir §2). **Variante retenue le 02/01/2027** : tunnel **cantonné à la seule URL de retour bancaire** (§7) — l'application n'est pas exposée sur le web ; **F13 + durcissement callbacks livrés (PR #85)**, **F12 gitignore livré (PR #86)**.
 
 ---
 
@@ -58,7 +58,7 @@ Constats établis par revue du code le 31/12/2026. Le portail « accueil » (fil
 | F9 | **Exposition de la base et des pièces** | Le proxy `/api` et le serveur de fichiers doivent ne servir **que** le build Angular et l'API ; `data/` est bien ignoré par git (`app/api/.gitignore`) mais reste lisible par F6 | **Élevée** | Corrigé par F6 + revue des routes servies ; jamais de listing de répertoire |
 | F10 | **Sauvegardes absentes ou non testées** | Aucune procédure de sauvegarde/restauration documentée pour la base SQLite et `data/pieces` | **Élevée** | Sauvegarde **chiffrée** quotidienne (base + pièces) sur disque externe hors machine + **restauration testée** (DEP-04) |
 | F11 | **Dépendance à l'intégrateur tiers** | Données bancaires transitant chez un tiers (EnableBanking ou équivalent) : RGPD, DPA, durée de conservation, disponibilité | **Moyenne** | Vérifier DPA/sous-traitance RGPD du provider, minimisation des données, modes dégradés (BAN-21) et connecteurs natifs en repli |
-| F12 | **Secrets et données dans git** | `.env`, `dev.db`, `data/` sont ignorés ; en revanche une base de production nommée autrement (ex. `prod.db`) **ne le serait pas** | **Moyenne** | Ajouter le nom de la base de production au `.gitignore` dès P2 ; revue `git status` avant chaque commit |
+| F12 | **Secrets et données dans git** | `.env`, `dev.db`, `data/` sont ignorés ; en revanche une base de production nommée autrement (ex. `prod.db`) **ne le serait pas** | **Moyenne** | **Livré (PR #86)** : `prod.db` (+ journal) ajouté aux `.gitignore` racine et `app/api` ; revue `git status` avant chaque commit |
 | F13 | **Retour cross-site et cookie `SameSite=Strict`** | Le cookie de session `compta_token` est `SameSite=Strict` (`routes/auth.ts`) : il n'est **pas joint** au retour cross-site de la banque ou de l'intégrateur (redirection du navigateur). L'activation du consentement se fait côté serveur (endpoint public à state token, PR #82) mais l'`authGuard` peut renvoyer vers /login après la redirection 302 vers le front — même limite théorique sur le flux OAuth Shine existant (callback public puis redirection) | **Moyenne** | **Livré (PR #85)** : `cookieSameSite()` (env `COOKIE_SAMESITE`, défaut Strict) — **besoin confirmé en sandbox le 02/01/2027** (retour /login après le SCA) ; renseigner `COOKIE_SAMESITE=lax` dans `.env` pour un parcours sans reconnexion ; audit Lax documenté (STD §9.7) ; 4 tests écrits avant |
 
 ---
@@ -68,7 +68,7 @@ Constats établis par revue du code le 31/12/2026. Le portail « accueil » (fil
 1. **Livrer P0** (durcissement, §3 F1…F7, F10) sur une branche dédiée, avec tests vitest de non-régression pour chaque correctif (rate-limit, CSRF configuré, traversée de répertoire, host 127.0.0.1). **Condition bloquante** pour toute la suite.
 2. **Mettre à jour le poste** : `git pull` sur `main`, `npm ci` dans `app/api` et `app/web`, `npx prisma generate`.
 3. **Builder le front de production** : `cd app/web && npx ng build --configuration production` (le serveur statique sert `web/dist/web`).
-4. **Créer la base de production dédiée** : `DATABASE_URL="file:./prod.db"` dans `app/api/.env`, `npx prisma db push`, `npm run prisma:seed` (PCG), puis créer la société réelle et le compte utilisateur via l'application. **Ajouter `prod.db` au `.gitignore`** (F12).
+4. **Créer la base de production dédiée** : `DATABASE_URL="file:./prod.db"` dans `app/api/.env`, `npx prisma db push`, `npm run prisma:seed` (PCG), puis créer la société réelle et le compte utilisateur via l'application. **Ajouter `prod.db` au `.gitignore`** (F12) — **fait (PR #86)**.
 5. **Configurer `.env` de production** : `JWT_SECRET` et `CLE_CHIFFREMENT_HEX` longs aléatoires (F5), `DOSSIER_PIECES` dédié, `HOST=127.0.0.1` (F7). En **mode cantonné (§7, retenu)** : `FRONT_URL` reste local et `MODE_EXPOSE`/`ORIGINES_AUTORISEES`/`TOTP_OBLIGATOIRE`/`COOKIE_SECURE` restent désactivés (l'application n'est pas exposée) ; en exposition complète : `ORIGINES_AUTORISEES` (F2), `FRONT_URL` = URL publique du tunnel, `COOKIE_SECURE=true` (F4), `TOTP_OBLIGATOIRE=true` (F3).
 6. **Démarrer en local** (`python app/lancer_compta.py` : API 5060 + front statique 4200) et **valider en local** `http://127.0.0.1:4200` : login, 2FA, création d'une écriture, export FEC, dépôt d'une pièce.
 7. **Mettre en place les sauvegardes chiffrées** (base + `data/pieces`) sur disque externe avec tâche planifiée Windows, puis **tester une restauration** complète (F10).
@@ -162,7 +162,7 @@ le flux complet se teste donc **sans tunnel** en sandbox (valeur par défaut
 | Surface exposée | front + toute l'API | 1 endpoint GET public à state token |
 | MODE_EXPOSE / ORIGINES_AUTORISEES / TOTP_OBLIGATOIRE / COOKIE_SECURE | obligatoires | sans objet (app non exposée) |
 | Go/no-go §5 | tous les critères | critères réduits (note en §5) |
-| F5 secrets, F10 sauvegardes, F11 RGPD/DPA, F12 gitignore, F13 SameSite | requis | **requis inchangés** |
+| F5 secrets, F10 sauvegardes, F11 RGPD/DPA | requis | **requis inchangés** (F12 gitignore livré PR #86, F13 SameSite livré PR #85) |
 | Accès utilisateur | web via tunnel + local/VPN | **local/VPN uniquement** (portail « accueil ») |
 
 ### 7.4 Reste à faire spécifique
@@ -174,4 +174,4 @@ le flux complet se teste donc **sans tunnel** en sandbox (valeur par défaut
 2. **Production** : créer le tunnel nommé + hostname, appliquer la config d'exemple
    (`TRUST_PROXY=1` derrière cloudflared), renseigner `INTEGRATEUR_URL_RETOUR`, déclarer
    l'URL exacte dans le Control Panel, tester avec un établissement pilote.
-3. F5/F10/F11/F12 restent à traiter avant tout compte réel, indépendamment du tunnel.
+3. **F12 fait (PR #86)** : `prod.db` (+ journal) aux `.gitignore`. Restent **F5** (secrets : `CLE_CHIFFREMENT_HEX` indépendante, audit `JWT_SECRET`), **F10** (sauvegardes chiffrées + restauration testée) et **F11** (RGPD/DPA) avant tout compte réel, indépendamment du tunnel.
